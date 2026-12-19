@@ -21,8 +21,6 @@ Sekiya 是面向 Android 手机和平板、Android TV 的第三方 Flutter 客�
 
 想减少下载量时，可在发布页选择匹配处理器的 `arm64-v8a`、`armeabi-v7a` 或 `x86_64` 包。通用包和分架构包的版本号不同，覆盖升级请沿用同一种包。手机版与电视版可以共存。
 
-本仓库原名 PiliOtto。原 `main` 的完整代码和历史保存在 [archive/piliotto-main](https://github.com/CyaniAgent/sekiya/tree/archive/piliotto-main)。Sekiya 使用独立的应用 ID，旧版数据不会自动迁移。
-
 ## 当前实现
 
 目前包含推荐/热门/最新内容浏览、动态与发现页、搜索、视频详情和评论入口、弹幕、主站多账号切换、观看历史、稍后再看、下载缓存、直播入口，以及手机和电视两种导航与播放交互。
