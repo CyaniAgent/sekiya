@@ -115,6 +115,119 @@ void main() {
     expect(requests.length, count);
   });
 
+  test('主站黑名单按原始记录数翻页，解析被屏蔽者并去重，异常响应不冒充空名单', () async {
+    final pages = [
+      {
+        'block_list': [
+          {'uid': 7, 'blocked_id': '42', 'blocked_username': '甲'},
+          {
+            'id': 89,
+            'blocked_user': {'uid': 43, 'username': '乙'},
+          },
+          {'uid': 7, 'blocked_id': '42', 'blocked_username': '甲'},
+          {'id': 103},
+        ],
+        'total_count': 5,
+      },
+      {'block_list': <Object>[]},
+      {'wrong_list': <Object>[]},
+      {
+        'user_list': [
+          {'uid': '0'},
+        ],
+      },
+    ];
+    final offsets = <String?>[];
+    final api = fakeApi(
+      handler: (r) async {
+        if (r.url.path == '/api/auth/login') return response(login);
+        if (r.url.path == '/api/profile') return response(profile);
+        expect(r.url.path, '/api/block/list');
+        expect(r.url.queryParameters['num'], '10');
+        offsets.add(r.url.queryParameters['offset']);
+        return response(pages.removeAt(0));
+      },
+    );
+    final auth = Accounts(api);
+    addTearDown(auth.dispose);
+    await auth.login(Site.main, '7', 'sample', remember: false);
+    final version = auth.sessionVersion;
+    final first = await auth.blockedUsers(version);
+    expect(first.items.map((p) => (p.uid, p.name)), [('42', '甲'), ('43', '乙')]);
+    expect(first.more, isTrue);
+    final last = await auth.blockedUsers(version, offset: first.next);
+    expect(offsets, ['0', '4']);
+    expect(last.more, isFalse);
+    expect(last.items, isEmpty);
+    await expectLater(auth.blockedUsers(version), throwsFormatException);
+    await expectLater(auth.blockedUsers(version), throwsFormatException);
+  });
+
+  test('文件临时地址失效后重新取清单，无需登录或手动刷新', () async {
+    var manifest = 0;
+    final api = fakeApi(
+      handler: (r) async => response({
+        'documents': {'privacy_policy_url': 'https://file.ottohub.cn/privacy?v=${++manifest}'},
+      }),
+    );
+    final auth = Accounts(api);
+    addTearDown(auth.dispose);
+    final result = await http.runWithClient(
+      () => auth.document(ServiceDocument.privacy),
+      () => MockClient((r) async {
+        if (r.url.queryParameters['v'] == '1') return http.Response('expired', 403);
+        return http.Response.bytes(utf8.encode('# 隐私政策'), 200);
+      }),
+    );
+    expect(manifest, 2);
+    expect(result, (markdown: '# 隐私政策', fromDownloadCenter: false));
+  });
+
+  test('文件下载异常时标明下载中心版本，拒绝 HTML 页面，审核规范无替代文件', () async {
+    var downloads = 0;
+    final api = fakeApi(
+      handler: (r) async {
+        expect(r.url.queryParameters.containsKey('token'), isFalse);
+        if (r.url.path == '/api/data') {
+          downloads++;
+          expect(r.url.host, 'download.ottohub.cn');
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'legal': {
+                  'hub': {'userAgreement': '# 协议', 'privacyPolicy': '# 隐私'},
+                },
+              }),
+            ),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return response({
+          'documents': {
+            'terms_of_service_url': 'https://file.ottohub.cn/terms',
+            'privacy_policy_url': 'https://file.ottohub.cn/privacy',
+            'platform_content_review_specification_url': 'https://file.ottohub.cn/rules',
+          },
+        });
+      },
+    );
+    api.token = 'sample';
+    final auth = Accounts(api);
+    addTearDown(auth.dispose);
+    Future<DocumentBody> read(ServiceDocument type) => http.runWithClient(
+      () => auth.document(type),
+      () => MockClient((r) async {
+        if (r.url.path == '/terms') throw http.ClientException('offline');
+        return http.Response('<!DOCTYPE html><html>bad gateway</html>', 200);
+      }),
+    );
+    expect(await read(ServiceDocument.terms), (markdown: '# 协议', fromDownloadCenter: true));
+    expect(await read(ServiceDocument.privacy), (markdown: '# 隐私', fromDownloadCenter: true));
+    await expectLater(read(ServiceDocument.content), throwsFormatException);
+    expect(downloads, 2);
+  });
+
   test('平台协议限定 HTTPS、主机和端口，拒绝重定向或超长响应，文档请求不携带凭据', () async {
     var url = '';
     var status = 200;
@@ -129,7 +242,7 @@ void main() {
     addTearDown(auth.dispose);
     api.token = 'sample';
     Future<String> read() => http.runWithClient(
-      () => auth.document(ServiceDocument.content),
+      () async => (await auth.document(ServiceDocument.content)).markdown,
       () => MockClient((r) async {
         reads++;
         expect(r.followRedirects, isFalse);

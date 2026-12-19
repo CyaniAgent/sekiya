@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/accounts.dart';
+import '../data/mapping.dart';
 import '../data/preferences.dart';
 import '../domain/content.dart';
 import '../l10n/strings.dart';
@@ -266,7 +267,8 @@ class _SiteBlocksPageState extends State<SiteBlocksPage> {
   late final _version = _auth.sessionVersion;
   final _people = <String, Identity>{};
   int _offset = 0;
-  bool _busy = false, _more = true, _failed = false;
+  bool _busy = false, _more = true, _failedRefresh = false;
+  String? _error;
 
   @override
   void initState() {
@@ -278,7 +280,7 @@ class _SiteBlocksPageState extends State<SiteBlocksPage> {
     if (_busy) return;
     setState(() {
       _busy = true;
-      _failed = false;
+      _error = null;
     });
     try {
       final page = await _auth.blockedUsers(_version, offset: reset ? 0 : _offset);
@@ -288,8 +290,9 @@ class _SiteBlocksPageState extends State<SiteBlocksPage> {
       _people.addAll({for (final person in page.items) person.uid: person});
       _offset = page.next;
       _more = page.more && _people.length > before;
-    } catch (_) {
-      _failed = true;
+    } catch (e) {
+      _failedRefresh = reset;
+      _error = errorText(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -336,8 +339,10 @@ class _SiteBlocksPageState extends State<SiteBlocksPage> {
                       for (final person in _people.values)
                         ListTile(
                           leading: Avatar(person.avatar),
-                          title: Text(person.name),
-                          subtitle: Text('UID ${person.uid}'),
+                          title: Text(
+                            person.name.isEmpty ? l.accountNumber(person.uid) : person.name,
+                          ),
+                          subtitle: person.name.isEmpty ? null : Text(l.accountNumber(person.uid)),
                           trailing: TextButton(
                             onPressed: _busy ? null : () => _unblock(person),
                             child: Text(l.unblock),
@@ -345,11 +350,14 @@ class _SiteBlocksPageState extends State<SiteBlocksPage> {
                         ),
                       if (_busy)
                         const LinearProgressIndicator()
-                      else if (_failed || _more)
-                        TextButton(
-                          onPressed: _load,
-                          child: Text(_failed ? l.loadRetry : l.loadMore),
+                      else if (_error case final message?)
+                        StatusPanel(
+                          l.issue(message),
+                          action: l.retry,
+                          onTap: () => _load(reset: _failedRefresh),
                         )
+                      else if (_more)
+                        TextButton(onPressed: _load, child: Text(l.loadMore))
                       else if (_people.isEmpty)
                         StatusPanel(l.siteNoBlocks, icon: Icons.person_outline_rounded),
                     ],

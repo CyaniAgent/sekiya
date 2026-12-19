@@ -285,6 +285,108 @@ abstract class AppLocalizations {
   /// **'直播间'**
   String get liveRoom;
 
+  /// No description provided for @liveChat.
+  ///
+  /// In zh, this message translates to:
+  /// **'直播聊天'**
+  String get liveChat;
+
+  /// No description provided for @liveChatHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'发到直播间…'**
+  String get liveChatHint;
+
+  /// No description provided for @liveChatUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法刷新直播聊天'**
+  String get liveChatUnavailable;
+
+  /// No description provided for @liveChatDisabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个房间未开放聊天'**
+  String get liveChatDisabled;
+
+  /// No description provided for @liveChatSignIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录 otoo.live 参与聊天'**
+  String get liveChatSignIn;
+
+  /// No description provided for @liveChatCooldown.
+  ///
+  /// In zh, this message translates to:
+  /// **'请稍候再发送'**
+  String get liveChatCooldown;
+
+  /// No description provided for @systemPip.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统画中画'**
+  String get systemPip;
+
+  /// No description provided for @exitPip.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出画中画'**
+  String get exitPip;
+
+  /// No description provided for @resizePip.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整画中画大小'**
+  String get resizePip;
+
+  /// No description provided for @desktopAudioHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'最小化后继续播放，可用系统媒体控件暂停或停止'**
+  String get desktopAudioHelp;
+
+  /// No description provided for @desktopPipFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法调整播放窗口，请重试'**
+  String get desktopPipFailed;
+
+  /// No description provided for @systemPipFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法进入画中画，请检查系统的画中画权限'**
+  String get systemPipFailed;
+
+  /// No description provided for @autoPip.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回桌面时自动画中画'**
+  String get autoPip;
+
+  /// No description provided for @autoPipHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放页正在播放视频或直播时，按主页键或上滑回桌面可继续观看'**
+  String get autoPipHelp;
+
+  /// No description provided for @backgroundAudio.
+  ///
+  /// In zh, this message translates to:
+  /// **'后台音频'**
+  String get backgroundAudio;
+
+  /// No description provided for @backgroundAudioHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换应用或锁屏后继续播放，可从系统媒体控件暂停或停止'**
+  String get backgroundAudioHelp;
+
+  /// No description provided for @backgroundAudioFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法启动后台音频，离开应用时将暂停'**
+  String get backgroundAudioFailed;
+
   /// No description provided for @notifications.
   ///
   /// In zh, this message translates to:
@@ -5948,6 +6050,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'隐私政策'**
   String get servicePrivacy;
+
+  /// No description provided for @documentFromDownload.
+  ///
+  /// In zh, this message translates to:
+  /// **'主站文件暂不可用，当前显示 OTTOhub 下载中心版本。'**
+  String get documentFromDownload;
 
   /// No description provided for @accountNumber.
   ///

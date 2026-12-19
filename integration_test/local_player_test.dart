@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:sekiya/data/accounts.dart';
 import 'package:sekiya/data/library.dart';
 import 'package:sekiya/data/offline.dart';
 import 'package:sekiya/data/preferences.dart';
@@ -14,7 +15,9 @@ import 'package:sekiya/l10n/app_language.dart';
 import 'package:sekiya/domain/content.dart';
 import 'package:sekiya/main.dart';
 import 'package:sekiya/player/engine.dart';
+import 'package:sekiya/player/pip_layer.dart';
 import 'package:sekiya/player/playback.dart';
+import 'package:sekiya/player/system_playback.dart';
 import 'package:sekiya/player/watch.dart';
 import 'package:sekiya/ui/shell.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -100,6 +103,21 @@ void main() {
       final engine = p.controller! as MpvEngine;
       expect(engine.value.size, size);
       await tester.pump(const Duration(milliseconds: 550));
+      final system = shell.read<SystemPlayback>();
+      expect(system.supportsPip, isTrue);
+      await tester.tap(find.byKey(const ValueKey('enter-pip')));
+      await until(
+        tester,
+        () => system.pip && find.byKey(const ValueKey('system-pip-window')).evaluate().isNotEmpty,
+        '未显示桌面画中画',
+      );
+      final start = p.position;
+      await until(tester, () => p.position > start + const Duration(milliseconds: 350), '画中画未继续播放');
+      expect(p.controller, same(engine));
+      await system.exitPip();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(system.pip, isFalse);
+      expect(p.controller, same(engine));
       await tester.tap(find.byTooltip('暂停'));
       await until(tester, () => !p.playing, '未暂停');
       await tester.tap(find.byTooltip('全屏'));
@@ -289,13 +307,14 @@ void registerLivePlaybackTest() {
     });
     SharedPreferences.setMockInitialValues({'preferences': '{"privateMode":true,"hideDelay":0}'});
     final store = await SharedPreferences.getInstance();
-    final client = newClient();
+    final client = fakeApi();
     addTearDown(client.close);
     final library = _LoopbackLibrary(client, base);
     final prefs = Preferences(store, tv: false);
     final shelf = Shelf(store, 'guest');
     final files = Downloads(store, 'guest', directory: () async => dir);
     final playback = Playback(library, shelf, prefs, files);
+    final system = SystemPlayback(playback);
     unawaited(
       playback.start(
         const Entry(kind: Kind.live, id: 'demo', title: '测试直播', author: '测试主播', views: 35),
@@ -309,8 +328,13 @@ void registerLivePlaybackTest() {
           ChangeNotifierProvider(create: (_) => shelf),
           ChangeNotifierProvider(create: (_) => files, lazy: false),
           ChangeNotifierProvider(create: (_) => playback),
+          ChangeNotifierProvider(create: (_) => Accounts(client)),
+          ChangeNotifierProvider(create: (_) => system, lazy: false),
         ],
-        child: const MaterialApp(home: WatchPage()),
+        child: MaterialApp(
+          builder: (context, child) => PipLayer(child: child!),
+          home: const WatchPage(),
+        ),
       ),
     );
     Future<void> verify(String line) async {
@@ -335,6 +359,13 @@ void registerLivePlaybackTest() {
 
     await verify('默认线路');
     final original = playback.controller;
+    expect(await system.enterPip(playback), isTrue);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const ValueKey('system-pip-window')), findsOneWidget);
+    expect(playback.playing, isTrue);
+    await system.exitPip();
+    await tester.pump(const Duration(milliseconds: 550));
+    expect(playback.controller, same(original));
     await tester.tap(find.byTooltip('全屏'));
     await tester.pump(const Duration(milliseconds: 750));
     expect(find.byTooltip('退出全屏'), findsOneWidget);

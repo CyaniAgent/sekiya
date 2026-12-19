@@ -118,6 +118,8 @@ class TestVideo extends VideoPlayerPlatform {
   @override
   Future<void> setLooping(int playerId, bool looping) async {}
   @override
+  Future<void> setMixWithOthers(bool mixWithOthers) async {}
+  @override
   Future<void> seekTo(int playerId, Duration value) async {
     position = value;
   }

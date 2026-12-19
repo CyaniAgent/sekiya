@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/accounts.dart';
+import '../data/mapping.dart';
 import '../l10n/strings.dart';
 import 'core.dart';
 
@@ -40,8 +41,9 @@ class DocumentPage extends StatefulWidget {
 }
 
 class _DocumentPageState extends State<DocumentPage> {
-  Future<String> _load() => context.read<Accounts>().document(widget.type);
-  late Future<String> _data = _load();
+  Future<DocumentBody> _load() => context.read<Accounts>().document(widget.type);
+  late Future<DocumentBody> _data = _load();
+  void _retry() => setState(() => _data = _load());
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -50,7 +52,7 @@ class _DocumentPageState extends State<DocumentPage> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
-          child: FutureBuilder<String>(
+          child: FutureBuilder<DocumentBody>(
             future: _data,
             builder: (context, result) {
               if (result.connectionState != ConnectionState.done) {
@@ -58,16 +60,28 @@ class _DocumentPageState extends State<DocumentPage> {
               }
               if (result.hasError) {
                 return StatusPanel(
-                  context.l10n.loadFailed,
+                  context.l10n.issue(errorText(result.error!)),
                   action: context.l10n.retry,
-                  onTap: () => setState(() => _data = _load()),
+                  onTap: _retry,
                 );
               }
-              return Markdown(
-                data: result.requireData,
+              final document = result.requireData;
+              final body = Markdown(
+                data: document.markdown,
                 imageBuilder: (uri, title, alt) => Text(alt ?? ''),
                 selectable: true,
                 padding: const EdgeInsets.all(20),
+              );
+              if (!document.fromDownloadCenter) return body;
+              return Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.info_outline),
+                    title: Text(context.l10n.documentFromDownload),
+                    trailing: TextButton(onPressed: _retry, child: Text(context.l10n.retry)),
+                  ),
+                  Expanded(child: body),
+                ],
               );
             },
           ),

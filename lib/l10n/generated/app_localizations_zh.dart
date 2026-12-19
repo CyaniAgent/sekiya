@@ -109,6 +109,57 @@ class AppLocalizationsZh extends AppLocalizations {
   String get liveRoom => '直播间';
 
   @override
+  String get liveChat => '直播聊天';
+
+  @override
+  String get liveChatHint => '发到直播间…';
+
+  @override
+  String get liveChatUnavailable => '暂时无法刷新直播聊天';
+
+  @override
+  String get liveChatDisabled => '这个房间未开放聊天';
+
+  @override
+  String get liveChatSignIn => '登录 otoo.live 参与聊天';
+
+  @override
+  String get liveChatCooldown => '请稍候再发送';
+
+  @override
+  String get systemPip => '系统画中画';
+
+  @override
+  String get exitPip => '退出画中画';
+
+  @override
+  String get resizePip => '调整画中画大小';
+
+  @override
+  String get desktopAudioHelp => '最小化后继续播放，可用系统媒体控件暂停或停止';
+
+  @override
+  String get desktopPipFailed => '无法调整播放窗口，请重试';
+
+  @override
+  String get systemPipFailed => '无法进入画中画，请检查系统的画中画权限';
+
+  @override
+  String get autoPip => '返回桌面时自动画中画';
+
+  @override
+  String get autoPipHelp => '播放页正在播放视频或直播时，按主页键或上滑回桌面可继续观看';
+
+  @override
+  String get backgroundAudio => '后台音频';
+
+  @override
+  String get backgroundAudioHelp => '切换应用或锁屏后继续播放，可从系统媒体控件暂停或停止';
+
+  @override
+  String get backgroundAudioFailed => '无法启动后台音频，离开应用时将暂停';
+
+  @override
   String get notifications => '系统通知';
 
   @override
@@ -3129,6 +3180,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get servicePrivacy => '隐私政策';
+
+  @override
+  String get documentFromDownload => '主站文件暂不可用，当前显示 OTTOhub 下载中心版本。';
 
   @override
   String accountNumber(String id) {

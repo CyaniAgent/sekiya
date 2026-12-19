@@ -17,7 +17,6 @@ class PostActionBar extends StatelessWidget {
     required this.onLike,
     required this.onSave,
     required this.onComment,
-    this.commentLabel,
     required this.onShare,
     super.key,
   });
@@ -26,7 +25,6 @@ class PostActionBar extends StatelessWidget {
   final int likes;
   final VoidCallback? onLike, onSave, onShare;
   final VoidCallback onComment;
-  final String? commentLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +92,7 @@ class PostActionBar extends StatelessWidget {
                       builder: (context, prompt) {
                         if (prompt.maxWidth < 57 + scale.scale(66)) {
                           return IconButton.filledTonal(
-                            tooltip: commentLabel ?? l.writeComment,
+                            tooltip: l.writeComment,
                             onPressed: onComment,
                             icon: const Icon(Icons.edit_outlined),
                           );
@@ -108,11 +106,7 @@ class PostActionBar extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 14),
                           ),
                           icon: const Icon(Icons.edit_outlined, size: 19),
-                          label: Text(
-                            commentLabel ?? l.writeComment,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          label: Text(l.writeComment, maxLines: 1, overflow: TextOverflow.ellipsis),
                           onPressed: onComment,
                         );
                       },

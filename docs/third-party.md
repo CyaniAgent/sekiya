@@ -17,4 +17,6 @@ Sekiya 的项目许可见 [LICENSE](../LICENSE)。依赖包的版本和来源以
 
 ## 0.1.0 安装包的 SDK 来源
 
-本次发布的 Android 安装包在 SDK 标记为 1.2.0 前生成。与 [1.2.0 提交](https://github.com/SakuraCake/ottohub_sdk_dart/commit/079ea42f942dce5f96aaffb9de29e0a9a47d164c) 对比，SDK 的 `lib/` 下有两个文件存在差异。安装包沿用 1.1.0 的默认 User-Agent，正式 SDK 更新了该版本标识，并在已弃用的 `requestImageUpload` 方法中保留旧 JSON 上传方式。Sekiya 使用 `uploadImage` 流式上传。
+0.1.0 的 Android 安装包在 SDK 标记为 1.2.0 前生成。与 [1.2.0 提交](https://github.com/SakuraCake/ottohub_sdk_dart/commit/079ea42f942dce5f96aaffb9de29e0a9a47d164c) 对比，SDK 的 `lib/` 下有两个文件存在差异。旧安装包沿用 1.1.0 的默认 User-Agent，正式 SDK 更新了该版本标识，并在已弃用的 `requestImageUpload` 方法中保留旧 JSON 上传方式。Sekiya 使用 `uploadImage` 流式上传。
+
+从 0.2.0 起，Android 安装包使用 pub.dev 发布的 `ottohub_sdk_dart` 1.2.0。

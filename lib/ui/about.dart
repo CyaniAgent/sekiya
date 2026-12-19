@@ -9,7 +9,7 @@ import 'privacy_center.dart';
 
 class AboutSekiya extends StatelessWidget {
   const AboutSekiya({super.key});
-  static const _version = '0.1.0';
+  static const _version = '0.2.0';
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);

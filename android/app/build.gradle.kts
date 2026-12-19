@@ -54,6 +54,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (System.getenv("SEKIYA_ISOLATED_TEST") == "1") {
+                applicationIdSuffix = ".verification"
+            }
+        }
         release {
             if (sekiyaSigningPropertiesPath != null && sekiyaSigningProperties.isNotEmpty()) {
                 signingConfig = signingConfigs.create("sekiyaRelease") {

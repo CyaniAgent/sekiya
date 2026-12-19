@@ -9,9 +9,12 @@ import 'package:provider/provider.dart';
 import 'package:sekiya/data/accounts.dart';
 import 'package:sekiya/data/preferences.dart';
 import 'package:sekiya/domain/content.dart';
+import 'package:sekiya/l10n/strings.dart';
 import 'package:sekiya/player/playback.dart';
 import 'package:sekiya/player/surface.dart';
 import 'package:sekiya/ui/browse.dart';
+import 'package:sekiya/ui/comments.dart';
+import 'package:sekiya/ui/community.dart';
 import 'package:sekiya/ui/core.dart';
 import 'package:sekiya/ui/creator_editor.dart';
 import 'package:sekiya/ui/reading_selection.dart';
@@ -28,6 +31,92 @@ Future<void> tap(WidgetTester t, Finder f) async {
 }
 
 void main() {
+  testWidgets('黑名单翻页失败后续读原页，刷新失败后从第一页重试，退出后隐藏名单', (t) async {
+    final offsets = <String?>[];
+    await login(t, (r) async {
+      if (r.url.path != '/api/block/list') return null;
+      offsets.add(r.url.queryParameters['offset']);
+      if (offsets.length == 2 || offsets.length == 4) {
+        return http.Response('{"status":"error","message":"forbidden"}', 403);
+      }
+      final id = offsets.length == 1
+          ? 23
+          : offsets.length == 3
+          ? 24
+          : 25;
+      return response({
+        'user_list': [
+          {'uid': id, 'username': '已屏蔽$id'},
+        ],
+        'total_count': offsets.length == 1 ? 2 : 1,
+      });
+    });
+    final root = t.element(find.byType(Shell));
+    final l = root.l10n;
+    openPage<void>(root, const SiteBlocksPage());
+    await t.pumpAndSettle();
+    await tap(t, find.text(l.loadMore));
+    expect(find.text(l.forbidden), findsOneWidget);
+    await tap(t, find.text(l.retry));
+    expect(find.text('已屏蔽24'), findsOneWidget);
+    await tap(t, find.byTooltip(l.refresh));
+    expect(find.text('已屏蔽23'), findsOneWidget);
+    await tap(t, find.text(l.retry));
+    expect(offsets, ['0', '1', '1', '0', '0']);
+    expect(find.text('已屏蔽23'), findsNothing);
+    expect(find.text('已屏蔽25'), findsOneWidget);
+    await root.read<Accounts>().logout(Site.main);
+    await t.pumpAndSettle();
+    expect(find.text('已屏蔽25'), findsNothing);
+    expect(find.text(l.loginExpired), findsOneWidget);
+  });
+
+  testWidgets('楼中楼保留主评论滚动位置，切换身份后关闭旧底页', (t) async {
+    var roots = 0;
+    await login(t, (r) async {
+      if (r.url.path != '/api/comment/blogs/9') return null;
+      final top = r.url.queryParameters['parent_bcid'] == '0';
+      if (top) roots++;
+      return response({
+        'comment_list': [
+          if (top)
+            for (var i = 1; i <= 18; i++)
+              {'bcid': i, 'uid': 66, 'username': '作者$i', 'content': '评论$i', 'child_comment_num': i}
+          else
+            {'bcid': 46, 'uid': 67, 'username': '读者', 'content': '楼内内容'},
+        ],
+      });
+    });
+    final root = t.element(find.byType(Shell));
+    openPage<void>(
+      root,
+      const Scaffold(
+        body: CommentPanel(Entry(kind: Kind.post, id: '9', title: '')),
+      ),
+    );
+    await t.pumpAndSettle();
+    final list = find.descendant(
+      of: find.byType(CommentPanel),
+      matching: find.byType(CustomScrollView),
+    );
+    final target = find.textContaining('查看 9 条回复');
+    await t.dragUntilVisible(target, list, const Offset(0, -320));
+    await t.pumpAndSettle();
+    final y = t.getTopLeft(target).dy;
+    await t.tap(target);
+    await t.pumpAndSettle();
+    expect(find.text('楼内内容', findRichText: true), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(t.getTopLeft(target).dy, closeTo(y, .5));
+    expect(roots, 1);
+    await tap(t, target);
+    await root.read<Accounts>().logout(Site.main);
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(CommentPanel), findsOneWidget);
+  });
+
   testWidgets('关注全量、指定作者切换，后到响应不回写，退出后不保留私有列表', (t) async {
     final delay = Completer<http.Response>();
     await login(t, (r) async {
@@ -151,12 +240,20 @@ void main() {
     expect(find.text('吉吉国民'), findsNothing);
     expect(find.text('DUE'), findsOneWidget);
     await tap(t, find.textContaining('查看 1 条回复'));
-    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.text('楼内回复', findRichText: true), findsWidgets);
-    expect(
-      t.getTopLeft(find.text('全部回复')).dy,
-      greaterThanOrEqualTo(t.getBottomLeft(find.byType(PlayerSurface)).dy),
-    );
+    final original = t.view.physicalSize;
+    for (final size in [original, const Size(844, 390), const Size(420, 830)]) {
+      t.view.physicalSize = size;
+      await t.pumpAndSettle();
+      expect(find.text('楼内回复', findRichText: true), findsWidgets);
+      if (size.height > size.width) {
+        expect(
+          t.getTopLeft(find.byType(BottomSheet)).dy,
+          greaterThanOrEqualTo(t.getBottomLeft(find.byType(PlayerSurface)).dy),
+        );
+      }
+    }
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     expect(find.text('全部评论'), findsOneWidget);
@@ -193,7 +290,7 @@ void main() {
     );
     await t.pumpAndSettle();
     await tap(t, find.textContaining('查看 2 条回复'));
-    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(BottomSheet), findsOneWidget);
     final narrow = t.view.physicalSize;
     t.view.physicalSize = const Size(1120, 720);
     await t.pumpAndSettle();
@@ -205,13 +302,16 @@ void main() {
     expect(find.text('新回复', findRichText: true), findsOneWidget);
     await tap(
       t,
-      find.descendant(of: find.byType(BottomAppBar), matching: find.byIcon(Icons.edit_outlined)),
+      find.descendant(of: find.byType(BottomSheet), matching: find.byIcon(Icons.edit_outlined)),
     );
     await t.enterText(find.byType(TextField).last, '回复正文');
     await tap(t, find.text('发送'));
     expect(submitted, [13]);
-    await t.binding.handlePopRoute();
+    expect(find.text('全部回复'), findsOneWidget);
+    await t.fling(find.text('全部回复'), const Offset(0, 510), 1200);
     await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.textContaining('查看 3 条回复'), findsOneWidget);
     expect(find.text('全部评论'), findsOneWidget);
     expect(find.byType(PostPage), findsOneWidget);
   });

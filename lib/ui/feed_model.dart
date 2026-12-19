@@ -6,7 +6,17 @@ import '../data/mapping.dart';
 import '../domain/content.dart';
 
 class FeedModel extends ChangeNotifier {
-  FeedModel(this.library, this.query, {this.parent = 0, this.ascending});
+  FeedModel(this.library, this.query, {this.parent = 0, this.ascending, this.onReplySent});
+  final VoidCallback? onReplySent;
+  final _sentReplies = <String, int>{};
+
+  int replyCount(Entry item) => item.comments + (_sentReplies[item.id] ?? 0);
+
+  void recordReply(Entry item) {
+    _sentReplies[item.id] = (_sentReplies[item.id] ?? 0) + 1;
+    notifyListeners();
+  }
+
   final int parent;
   final bool? ascending;
   final Library library;
@@ -111,6 +121,7 @@ class FeedModel extends ChangeNotifier {
           for (final item in _items) item.key: item,
       };
       final count = entries.length;
+      if (reset) _sentReplies.clear();
       for (final item in result.entries) {
         entries[item.key] = item;
       }

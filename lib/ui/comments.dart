@@ -9,6 +9,7 @@ import '../data/library.dart';
 import '../data/preferences.dart';
 import '../domain/content.dart';
 import '../domain/inline_images.dart';
+import '../player/watch_column.dart';
 import 'browse.dart';
 import 'core.dart';
 import 'community.dart';
@@ -23,89 +24,23 @@ class CommentPanel extends StatelessWidget {
     this.subject, {
     this.showComposer = true,
     this.revision = 0,
-    this.split = false,
-    this.onThread,
+    this.onReplySent,
     super.key,
   });
   final Entry subject;
-  final bool showComposer, split;
+  final bool showComposer;
   final int revision;
-  final ValueChanged<Entry?>? onThread;
+  final VoidCallback? onReplySent;
 
   @override
   Widget build(BuildContext context) {
     final session = context.select<Accounts, int>((a) => a.sessionVersion);
-    return _Threads(this, key: ValueKey((session, subject.key)));
-  }
-}
-
-class _Threads extends StatefulWidget {
-  const _Threads(this.panel, {super.key});
-  final CommentPanel panel;
-
-  @override
-  State<_Threads> createState() => _ThreadsState();
-}
-
-class _ThreadsState extends State<_Threads> with AutomaticKeepAliveClientMixin {
-  Entry? _parent;
-  int _rootRevision = 0;
-
-  @override
-  bool get wantKeepAlive => true;
-
-  void _show(Entry? entry) {
-    if (entry != null) _rootRevision = widget.panel.revision;
-    setState(() => _parent = entry);
-    widget.panel.onThread?.call(entry);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    final panel = widget.panel;
-    final tabs = panel.split ? null : DefaultTabController.maybeOf(context);
-    final visible = TickerMode.valuesOf(context).enabled;
-    final parent = _parent;
-    final stack = Stack(
-      fit: StackFit.expand,
-      children: [
-        Visibility(
-          visible: parent == null,
-          maintainState: true,
-          child: _Comments(
-            panel.subject,
-            showComposer: panel.showComposer,
-            revision: parent == null ? panel.revision : _rootRevision,
-            onExpand: _show,
-          ),
-        ),
-        if (parent != null)
-          _Comments(
-            panel.subject,
-            key: ValueKey(parent.id),
-            parent: parent,
-            showComposer: panel.showComposer,
-            revision: panel.revision,
-            onClose: () => _show(null),
-          ),
-      ],
-    );
-    // Only intercept Back when this pane is visible, never in fullscreen
-    // or while reading the post / video description in another tab.
-    return AnimatedBuilder(
-      animation: tabs ?? kAlwaysCompleteAnimation,
-      child: stack,
-      builder: (context, child) {
-        final active = parent != null && visible && (tabs == null || tabs.index == 1);
-        return PopScope(
-          canPop: !active,
-          onPopInvokedWithResult: (popped, _) {
-            if (!popped && active) _show(null);
-          },
-          child: child!,
-        );
-      },
+    return _Comments(
+      subject,
+      key: ValueKey((session, subject.key)),
+      showComposer: showComposer,
+      revision: revision,
+      onReplySent: onReplySent,
     );
   }
 }
@@ -116,24 +51,88 @@ class _Comments extends StatefulWidget {
     required this.revision,
     required this.showComposer,
     this.parent,
-    this.onExpand,
-    this.onClose,
+    this.onReplySent,
     super.key,
   });
   final Entry subject;
   final bool showComposer;
   final int revision;
   final Entry? parent;
-  final ValueChanged<Entry>? onExpand;
-  final VoidCallback? onClose;
+  final VoidCallback? onReplySent;
   @override
   State<_Comments> createState() => _CommentsState();
 }
 
-class _CommentsState extends State<_Comments> {
+class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin {
   late bool _ascending = context.read<Preferences>().on(Option.oldestComments);
+  bool _showing = false;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  Future<void> _showReplies(BuildContext list, Entry parent) async {
+    if (_showing) return;
+    final subject = widget.subject;
+    final model = list.read<FeedModel>();
+    final session = list.read<Accounts>().sessionVersion;
+    final duration = list.read<Preferences>().timing(list, 230);
+    _showing = true;
+    try {
+      await showModalBottomSheet<void>(
+        context: list,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        constraints: const BoxConstraints(maxWidth: 720),
+        sheetAnimationStyle: AnimationStyle(duration: duration, reverseDuration: duration),
+        builder: (sheet) {
+          final current = sheet.select<Accounts, int>((a) => a.sessionVersion);
+          if (session != current) {
+            final route = ModalRoute.of(sheet)!;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (route.isActive) route.navigator?.removeRoute(route);
+            });
+            return const SizedBox.shrink();
+          }
+          final size = MediaQuery.sizeOf(sheet);
+          var height = size.height * .84;
+          if (subject.kind == Kind.video) {
+            // The modal's SafeArea consumes the top inset. Use the original
+            // insets when matching the player's layout after rotation.
+            final padding = MediaQueryData.fromView(View.of(sheet)).padding;
+            final playerHeight = WatchColumn.stackedHeight(padding.deflateSize(size));
+            if (playerHeight > 0) {
+              final remaining = size.height - padding.top - playerHeight - kTextTabBarHeight;
+              if (remaining < height) height = remaining;
+            }
+          }
+          return SizedBox(
+            height: height.clamp(140.0, double.infinity),
+            child: SafeArea(
+              top: false,
+              child: _Comments(
+                subject,
+                parent: parent,
+                showComposer: true,
+                revision: 0,
+                onReplySent: () {
+                  if (!list.mounted) return;
+                  model.recordReply(parent);
+                  widget.onReplySent?.call();
+                },
+              ),
+            ),
+          );
+        },
+      );
+    } finally {
+      _showing = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final item = widget.subject;
     final parent = widget.parent;
     final owner = context.select<Accounts, String>((auth) => auth.owner);
@@ -146,11 +145,13 @@ class _CommentsState extends State<_Comments> {
         (feed: feed, argument: item.id),
         parent: int.tryParse(parent?.id ?? '') ?? 0,
         ascending: _ascending,
+        onReplySent: widget.onReplySent,
       )..refresh(),
       builder: (context, _) {
         final model = context.read<FeedModel>();
         Future<void> send() async {
           if (await writeComment(context, item, reply: parent) && context.mounted) {
+            if (parent != null) widget.onReplySent?.call();
             await model.refresh();
           }
         }
@@ -167,7 +168,7 @@ class _CommentsState extends State<_Comments> {
                     IconButton(
                       tooltip: context.l10n.allComments,
                       autofocus: context.read<Preferences>().tv,
-                      onPressed: widget.onClose,
+                      onPressed: () => Navigator.of(context).pop(),
                       icon: const Icon(Icons.arrow_back_rounded),
                     ),
                   Expanded(
@@ -202,7 +203,7 @@ class _CommentsState extends State<_Comments> {
               child: FeedList(
                 subject: item,
                 thread: parent != null,
-                onExpand: widget.onExpand,
+                onExpand: parent == null ? (entry) => _showReplies(context, entry) : null,
                 header: parent == null
                     ? null
                     : Column(
@@ -266,6 +267,7 @@ class CommentTile extends StatelessWidget {
     final c = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final model = context.read<FeedModel>();
+    final comments = context.select<FeedModel, int>((m) => m.replyCount(item));
     final blockSensitive = context.watch<Preferences>().on(Option.blockSensitive);
     final hidden = item.sensitive && blockSensitive;
     final canReply = (int.tryParse(item.id) ?? 0) > 0;
@@ -273,7 +275,13 @@ class CommentTile extends StatelessWidget {
     final caption = tt.bodySmall?.copyWith(color: c.onSurfaceVariant);
     Future<void> reply() async {
       if (await writeComment(context, subject, reply: item) && context.mounted) {
-        await model.refresh();
+        if (thread) {
+          model.onReplySent?.call();
+          await model.refresh();
+        } else {
+          model.recordReply(item);
+          model.onReplySent?.call();
+        }
       }
     }
 
@@ -342,10 +350,7 @@ class CommentTile extends StatelessWidget {
                   Text(context.l10n.sensitiveHidden)
                 else if (item.description.isNotEmpty)
                   BodyText(item.description),
-                if (!thread &&
-                    !hidden &&
-                    canReply &&
-                    (item.comments > 0 || item.replies.isNotEmpty))
+                if (!thread && !hidden && canReply && (comments > 0 || item.replies.isNotEmpty))
                   Padding(
                     padding: const EdgeInsets.only(top: 9),
                     child: Material(
@@ -382,8 +387,8 @@ class CommentTile extends StatelessWidget {
                                   ),
                                 ),
                               Text(
-                                item.comments > 0
-                                    ? context.l10n.showReplies(item.comments)
+                                comments > 0
+                                    ? context.l10n.showReplies(comments)
                                     : context.l10n.expandReplies,
                                 style: tt.labelLarge?.copyWith(color: c.primary),
                               ),

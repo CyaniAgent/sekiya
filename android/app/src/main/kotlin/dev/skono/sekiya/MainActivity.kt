@@ -1,6 +1,7 @@
 package dev.skono.sekiya
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Build
@@ -15,6 +16,29 @@ import java.io.OutputStream
 import kotlin.math.roundToInt
 
 class MainActivity : FlutterActivity() {
+    private var playback: SystemPlayback? = null
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        playback?.onLeave()
+    }
+
+    override fun onPictureInPictureModeChanged(inPip: Boolean, config: Configuration) {
+        super.onPictureInPictureModeChanged(inPip, config)
+        playback?.onPip(inPip)
+    }
+
+    override fun onStop() {
+        playback?.onStop()
+        super.onStop()
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        playback?.dispose()
+        playback = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     private var fullscreen = false
     private data class Export(
         val result: MethodChannel.Result,
@@ -93,6 +117,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        playback = SystemPlayback(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.skono.sekiya/player")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

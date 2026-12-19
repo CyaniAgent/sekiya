@@ -11,6 +11,8 @@ import '../data/accounts.dart';
 import 'bullets.dart';
 import 'picture.dart';
 import 'playback.dart';
+import 'pip_layer.dart';
+import 'system_playback.dart';
 
 enum PlayerMenu {
   options,
@@ -130,13 +132,14 @@ class _MenuContentState extends State<_MenuContent> {
     final all = menu == PlayerMenu.options;
     final p = context.read<Playback>();
     context.select<Playback, Record>(
-      (p) => (p.details, p.line, p.rate, p.ready, p.loading, p.error),
+      (p) => (p.details, p.line, p.rate, p.ready, p.loading, p.error, p.controller?.value.size),
     );
     final prefs = context.watch<Preferences>();
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final sources = p.details?.sources.keys ?? const <String>[];
     final danmaku = prefs.on(Option.danmaku);
+    final system = context.watch<SystemPlayback?>();
     Widget heading(PlayerMenu section) => Padding(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
       child: Text(
@@ -202,6 +205,29 @@ class _MenuContentState extends State<_MenuContent> {
             padding: const EdgeInsets.only(bottom: 16),
             shrinkWrap: true,
             children: [
+              if (all && system != null && SystemPlayback.supported) ...[
+                if (system.supportsPip &&
+                    p.ready &&
+                    p.line != '仅音频' &&
+                    !p.controller!.value.size.isEmpty)
+                  ListTile(
+                    key: const ValueKey('menu-pip'),
+                    leading: const Icon(Icons.picture_in_picture_alt_rounded),
+                    title: Text(context.l10n.systemPip),
+                    onTap: () {
+                      Navigator.pop(context);
+                      unawaited(enterSystemPip(context));
+                    },
+                  ),
+                SwitchListTile(
+                  key: const ValueKey('menu-background-audio'),
+                  secondary: const Icon(Icons.headphones_rounded),
+                  title: Text(context.l10n.backgroundAudio),
+                  subtitle: system.audioFailed ? Text(context.l10n.backgroundAudioFailed) : null,
+                  value: prefs.on(Option.backgroundAudio),
+                  onChanged: (value) => prefs.toggle(Option.backgroundAudio, value),
+                ),
+              ],
               if ((all || menu == PlayerMenu.source) && sources.isNotEmpty) ...[
                 if (all) heading(PlayerMenu.source),
                 for (final name in sources)

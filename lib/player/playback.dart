@@ -11,6 +11,7 @@ import '../data/preferences.dart';
 import '../domain/content.dart';
 import '../domain/media_expiry.dart';
 import 'engine.dart';
+import 'system_playback.dart';
 
 bool shouldMinimize(
   ReturnMode mode, {
@@ -22,6 +23,8 @@ bool shouldMinimize(
 /// Navigation can pass through search, a profile or a new incoming link.
 /// Keep one playback state per watch route, but only one active decoder.
 class WatchStack {
+  WatchStack(this._system);
+  final SystemPlayback _system;
   final _pages = <Playback>[];
 
   Playback enter(Playback root) {
@@ -37,13 +40,17 @@ class WatchStack {
             platformPlayer: parent.platformPlayer,
           ).._nested = true);
     _pages.add(player);
+    _system.bind(player);
     return player;
   }
 
   void exit(Playback player) {
     final wasTop = _pages.lastOrNull == player;
     _pages.remove(player);
-    if (wasTop && _pages.isNotEmpty) unawaited(_pages.last._resumePage());
+    if (wasTop && _pages.isNotEmpty) {
+      _system.bind(_pages.last);
+      unawaited(_pages.last._resumePage());
+    }
   }
 }
 
@@ -133,6 +140,15 @@ class Playback extends ChangeNotifier {
   bool _closed = false, _awake = false;
   Timer? _progress, _reconnect, _stall;
   bool _wantPlay = false;
+  bool get wantsPlayback => _wantPlay && item != null;
+  bool _allowPlayback = true;
+
+  // Opening a stream or reconnecting can race a background transition.
+  void allowPlayback(bool allowed) {
+    _allowPlayback = allowed;
+    if (!allowed && (playing || _wantPlay)) unawaited(setPlaying(false));
+  }
+
   Duration _checkpoint = Duration.zero;
   double _volume = 1, _speed = 1, _audibleVolume = 1;
   bool _boosting = false;
@@ -172,14 +188,7 @@ class Playback extends ChangeNotifier {
     _changed();
     try {
       if (!live && !local && bullets.isEmpty) unawaited(_loadBullets(n, entry.id));
-      await _activate(
-        n,
-        line,
-        resume: _checkpoint,
-        play: _wantPlay,
-        volume: _volume,
-        speed: _speed,
-      );
+      await _activate(n, line, resume: _checkpoint, volume: _volume, speed: _speed);
       if (_current(n) && error != null && !local) {
         await start(entry, refresh: true);
       }
@@ -208,7 +217,7 @@ class Playback extends ChangeNotifier {
     final n = ++_generation;
     _release();
     mini = false;
-    _wantPlay = shouldPlay;
+    _wantPlay = shouldPlay && _allowPlayback;
     _checkpoint = resumeAt;
     if (!retry) {
       _volume = _audibleVolume = 1;
@@ -225,7 +234,7 @@ class Playback extends ChangeNotifier {
     try {
       if (!live && downloads.has(entry) && !refresh) {
         details = Playable(entry, const {});
-        await _activate(n, '离线缓存', resume: _resume(entry), play: prefs.on(Option.autoplay));
+        await _activate(n, '离线缓存', resume: _resume(entry));
         return;
       }
       final data = await _library.resolve(entry, private: retry || prefs.on(Option.privateMode));
@@ -241,11 +250,10 @@ class Playback extends ChangeNotifier {
       }
       final resume = retry ? resumeAt : _resume(entry, cloud: data.progress);
       _checkpoint = resume;
-      final play = shouldPlay;
       final first = preferred != null && data.sources.containsKey(preferred)
           ? preferred
           : data.sources.keys.first;
-      await _activate(n, first, resume: resume, play: play, volume: _volume, speed: _speed);
+      await _activate(n, first, resume: resume, volume: _volume, speed: _speed);
       // A paused player also needs a valid source. Retry a single video
       // address from fresh details without turning autoplay back on.
       if (!_current(n) ||
@@ -255,7 +263,7 @@ class Playback extends ChangeNotifier {
         return;
       }
       var backup = alternateLine;
-      if (!live && backup == null && !play && prefs.on(Option.recoverVideo)) {
+      if (!live && backup == null && !_wantPlay && prefs.on(Option.recoverVideo)) {
         final fresh = await _library.resolve(entry, private: true);
         if (!_current(n)) return;
         details = fresh;
@@ -266,7 +274,7 @@ class Playback extends ChangeNotifier {
       error = null;
       notice = first == backup ? null : '$first不可用，已切换至$backup';
       _changed();
-      await _activate(n, backup, resume: resume, play: play, volume: _volume, speed: _speed);
+      await _activate(n, backup, resume: resume, volume: _volume, speed: _speed);
       if (_current(n) && error != null) notice = null;
     } catch (e) {
       if (_current(n)) error = errorText(e);
@@ -323,7 +331,6 @@ class Playback extends ChangeNotifier {
     final resume = position;
     final oldVolume = _volume;
     final oldRate = _speed;
-    final play = _wantPlay;
     _attempts = 0;
     notice = null;
     final n = ++_generation;
@@ -333,7 +340,7 @@ class Playback extends ChangeNotifier {
     error = null;
     _changed();
     try {
-      await _activate(n, name, resume: resume, play: play, volume: oldVolume, speed: oldRate);
+      await _activate(n, name, resume: resume, volume: oldVolume, speed: oldRate);
       if (!_current(n) || error == null) return;
       if (live && prefs.on(Option.autoReconnect)) {
         _scheduleReconnect();
@@ -347,7 +354,7 @@ class Playback extends ChangeNotifier {
         _release(save: false);
         details = fresh;
         error = null;
-        await _activate(n, name, resume: resume, play: play, volume: oldVolume, speed: oldRate);
+        await _activate(n, name, resume: resume, volume: oldVolume, speed: oldRate);
       }
     } on Exception catch (e) {
       if (_current(n)) error = errorText(e);
@@ -363,12 +370,10 @@ class Playback extends ChangeNotifier {
     int n,
     String name, {
     required Duration resume,
-    required bool play,
     double? volume,
     double? speed,
   }) async {
     line = name;
-    _wantPlay = play;
     _checkpoint = resume;
     try {
       var uri = details!.sources[name];
@@ -382,6 +387,9 @@ class Playback extends ChangeNotifier {
       } else if (uri == null && !local) {
         throw const FormatException();
       }
+      final options = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+          ? VideoPlayerOptions(allowBackgroundPlayback: true)
+          : null;
       final next = _useMpv
           ? MpvEngine(
               uri ?? await downloads.fileUri(item!),
@@ -395,9 +403,10 @@ class Playback extends ChangeNotifier {
             )
           : PlatformEngine(
               uri == null
-                  ? await downloads.controller(item!)
+                  ? await downloads.controller(item!, options: options)
                   : VideoPlayerController.networkUrl(
                       uri,
+                      videoPlayerOptions: options,
                       formatHint: uri.path.endsWith('.m3u8') ? VideoFormat.hls : null,
                     ),
             );
@@ -424,7 +433,7 @@ class Playback extends ChangeNotifier {
       }
       if (!live) {
         if (resume > Duration.zero &&
-            (resume < next.value.duration || !play && resume == next.value.duration)) {
+            (resume < next.value.duration || !_wantPlay && resume == next.value.duration)) {
           await next.seekTo(resume);
         }
         if (!_current(n)) return;
@@ -432,7 +441,7 @@ class Playback extends ChangeNotifier {
         if (initialRate != 1) await setRate(initialRate);
       }
       if (!_current(n)) return;
-      if (play) await next.play();
+      if (_wantPlay && _allowPlayback) await next.play();
       if (!_current(n)) return;
       if (next.value.hasError) throw StateError('播放初始化失败');
       next.addListener(_observe);
@@ -592,14 +601,7 @@ class Playback extends ChangeNotifier {
           return;
         }
         if (bullets.isEmpty) unawaited(_loadBullets(n, entry.id));
-        await _activate(
-          n,
-          target,
-          resume: _checkpoint,
-          play: _wantPlay,
-          volume: _volume,
-          speed: _speed,
-        );
+        await _activate(n, target, resume: _checkpoint, volume: _volume, speed: _speed);
         if (_current(n) && error == null && previous != target) notice = '已切换至$target';
       } catch (_) {
         if (_current(n)) error = '视频播放中断，请重试';
@@ -667,11 +669,21 @@ class Playback extends ChangeNotifier {
     }
   }
 
-  Future<void> toggle() async {
+  Future<void> toggle() => setPlaying(!playing);
+
+  Future<void> setPlaying(bool play) async {
+    if (_closed || _suspended || play && !_allowPlayback) return;
     final player = controller;
-    if (player == null || !ready) return;
+    if (!play) _stall?.cancel();
+    if (player == null || !ready) {
+      if (item != null && _wantPlay != play && (loading || !play)) {
+        _wantPlay = play;
+        _changed();
+      }
+      return;
+    }
     try {
-      _wantPlay = !playing;
+      _wantPlay = play;
       _armStallTimer();
       if (_wantPlay) {
         if (!local && needsRenewal(details?.sources[line])) {
@@ -778,6 +790,7 @@ class Playback extends ChangeNotifier {
   void stop({bool save = true}) {
     _generation++;
     _release(save: save);
+    _wantPlay = false;
     item = null;
     details = null;
     _suspended = mini = loading = false;

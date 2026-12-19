@@ -30,6 +30,7 @@ import 'fullscreen.dart';
 import 'playback.dart';
 import 'live_panel.dart';
 import 'surface.dart';
+import 'system_playback.dart';
 import 'watch_column.dart';
 
 Future<void> watch(
@@ -103,6 +104,7 @@ class _WatchPageState extends State<WatchPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    context.read<SystemPlayback?>()?.setRoute(_player, ModalRoute.isCurrentOf(context) ?? true);
     final animation = ModalRoute.of(context)?.animation;
     if (_route == animation) return;
     _route?.removeStatusListener(_status);
@@ -219,7 +221,7 @@ class _WatchPageState extends State<WatchPage> {
                         child: LayoutBuilder(
                           builder: (context, box) {
                             final short = box.maxHeight < 430;
-                            final wide = box.maxWidth >= 880 || short && box.maxWidth >= 590;
+                            final playerHeight = WatchColumn.stackedHeight(box.biggest);
                             final details = KeyedSubtree(
                               key: _detailsKey,
                               child: _player.live
@@ -255,7 +257,7 @@ class _WatchPageState extends State<WatchPage> {
                                       ),
                                     ),
                             );
-                            if (wide) {
+                            if (playerHeight == 0) {
                               return SplitView(
                                 ratio: _player.live ? Choice.liveSplit : Choice.watchSplit,
                                 minLeft: short ? 280 : 390,
@@ -266,13 +268,7 @@ class _WatchPageState extends State<WatchPage> {
                             }
                             return WatchColumn(
                               key: ValueKey(item.key),
-                              height: (box.maxWidth * 9 / 16).clamp(
-                                0,
-                                (box.maxHeight - 210).clamp(
-                                  box.maxHeight * .32,
-                                  box.maxHeight * .60,
-                                ),
-                              ),
+                              height: playerHeight,
                               player: (collapse) =>
                                   _full ? const SizedBox.shrink() : player(collapse),
                               details: details,

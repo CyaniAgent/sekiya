@@ -177,8 +177,8 @@ class Downloads extends ChangeNotifier {
 
   Future<Uri> fileUri(Entry item) async => (await _file(item.id)).uri;
 
-  Future<VideoPlayerController> controller(Entry item) async =>
-      VideoPlayerController.file(await _file(item.id));
+  Future<VideoPlayerController> controller(Entry item, {VideoPlayerOptions? options}) async =>
+      VideoPlayerController.file(await _file(item.id), videoPlayerOptions: options);
 
   void cancel(Entry item) => _tasks[item.id]?.cancel();
 

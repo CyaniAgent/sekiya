@@ -257,7 +257,7 @@ class _PostPageState extends State<PostPage> {
   late Future<Entry> _detail;
   int? _session;
   int _posted = 0;
-  Entry? _thread;
+  int _replies = 0;
   final _commentsKey = GlobalKey();
   bool _acting = false;
   bool? _saved;
@@ -268,7 +268,6 @@ class _PostPageState extends State<PostPage> {
     final session = Provider.of<Accounts>(context).sessionVersion;
     if (_session != session) {
       _session = session;
-      _thread = null;
       _acting = false;
       _load();
     }
@@ -276,16 +275,15 @@ class _PostPageState extends State<PostPage> {
 
   void _load() {
     _saved = null;
-    _posted = 0;
+    _posted = _replies = 0;
     _detail = context.read<Library>().postDetail(widget.item.id);
   }
 
   void _refresh() => setState(_load);
 
   Future<void> _comment(Entry item, TabController? tabs) async {
-    final reply = tabs == null || tabs.index == 1 ? _thread : null;
     final session = _session;
-    if (!await writeComment(context, item, reply: reply) || !mounted || _session != session) return;
+    if (!await writeComment(context, item) || !mounted || _session != session) return;
     setState(() => _posted++);
     tabs?.animateTo(1);
   }
@@ -430,7 +428,9 @@ class _PostPageState extends State<PostPage> {
       builder: (context, data) {
         final item = data.data ?? widget.item;
         final post = _body(item, data);
-        final label = context.l10n.commentCount(context.l10n.countText(item.comments + _posted));
+        final label = context.l10n.commentCount(
+          context.l10n.countText(item.comments + _posted + _replies),
+        );
         final reaction = context.select<Shelf, ({bool liked, int count})?>((s) => s.likeOf(item));
         final liked = reaction?.liked ?? item.liked;
         final saved = _saved ?? item.favorited;
@@ -446,8 +446,7 @@ class _PostPageState extends State<PostPage> {
               key: _commentsKey,
               showComposer: false,
               revision: _posted,
-              split: split,
-              onThread: (entry) => setState(() => _thread = entry),
+              onReplySent: () => setState(() => _replies++),
             );
             return Scaffold(
               appBar: AppBar(
@@ -463,22 +462,14 @@ class _PostPageState extends State<PostPage> {
                       ),
               ),
               bottomNavigationBar: Builder(
-                builder: (context) => AnimatedBuilder(
-                  animation: DefaultTabController.of(context),
-                  builder: (context, _) => PostActionBar(
-                    commentLabel:
-                        _thread != null && (split || DefaultTabController.of(context).index == 1)
-                        ? context.l10n.replyTo(_thread!.author)
-                        : null,
-                    liked: liked,
-                    saved: saved,
-                    likes: likes,
-                    onLike: enabled ? () => _act(item, false) : null,
-                    onSave: enabled ? () => _act(item, true) : null,
-                    onShare: link == null ? null : () => shareContent(context, link, item.title),
-                    onComment: () =>
-                        _comment(item, split ? null : DefaultTabController.of(context)),
-                  ),
+                builder: (context) => PostActionBar(
+                  liked: liked,
+                  saved: saved,
+                  likes: likes,
+                  onLike: enabled ? () => _act(item, false) : null,
+                  onSave: enabled ? () => _act(item, true) : null,
+                  onShare: link == null ? null : () => shareContent(context, link, item.title),
+                  onComment: () => _comment(item, split ? null : DefaultTabController.of(context)),
                 ),
               ),
               body: SafeArea(

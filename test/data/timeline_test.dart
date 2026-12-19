@@ -8,6 +8,46 @@ import 'package:sekiya/ui/feed_model.dart';
 import '../support.dart';
 
 void main() {
+  test('关注、粉丝及活跃作者的备用列表按主站上限分页，尾页停止', () async {
+    for (final feed in [Feed.followingUsers, Feed.fans, null]) {
+      final calls = <String>[];
+      final api = fakeApi(
+        handler: (r) async {
+          final query = r.url.queryParameters;
+          final offset = int.parse(query['offset']!);
+          final type = r.url.pathSegments[2];
+          calls.add('$type/$offset/${query['num']}');
+          if (type == 'active') return response({'content_list': <Object>[]});
+          return response({
+            'user_list': [
+              for (int n = 1; n <= (offset == 0 ? 10 : 2); n++)
+                {'uid': offset + n, 'username': '第${offset + n}人'},
+            ],
+          });
+        },
+      );
+      addTearDown(api.close);
+      final library = Library(api);
+      final token = OttohubCancellationToken();
+      Future<PageData> load(int offset) => feed == null
+          ? library.creators('7', offset, token)
+          : library.load((feed: feed, argument: '7'), offset, token);
+      final first = await load(0);
+      expect(first.more, isTrue);
+      final last = await load(first.next);
+      expect(last.entries.first.id, '11');
+      expect(last.next, 12);
+      expect(last.more, isFalse);
+      final type = feed == Feed.fans ? 'fans' : 'list';
+      expect(calls, [
+        if (feed == null) 'active/0/24',
+        '$type/0/10',
+        if (feed == null) 'active/10/24',
+        '$type/10/10',
+      ]);
+    }
+  });
+
   test('关注和全站混排，同号视频和图文均可见，空列表和结构错误分开', () async {
     for (final feed in Feed.timeline) {
       final key = feed == Feed.following ? 'timeline_list' : 'post_list';

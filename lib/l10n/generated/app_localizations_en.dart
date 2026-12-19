@@ -109,6 +109,60 @@ class AppLocalizationsEn extends AppLocalizations {
   String get liveRoom => 'Live room';
 
   @override
+  String get liveChat => 'Live chat';
+
+  @override
+  String get liveChatHint => 'Message this room…';
+
+  @override
+  String get liveChatUnavailable => 'Couldn’t refresh live chat';
+
+  @override
+  String get liveChatDisabled => 'Chat is disabled in this room';
+
+  @override
+  String get liveChatSignIn => 'Sign in to otoo.live to chat';
+
+  @override
+  String get liveChatCooldown => 'Please wait before sending again';
+
+  @override
+  String get systemPip => 'Picture-in-picture';
+
+  @override
+  String get exitPip => 'Exit picture-in-picture';
+
+  @override
+  String get resizePip => 'Resize picture-in-picture';
+
+  @override
+  String get desktopAudioHelp =>
+      'Keep listening when minimized. Pause or stop with system media controls.';
+
+  @override
+  String get desktopPipFailed => 'Couldn’t resize the player window. Try again.';
+
+  @override
+  String get systemPipFailed => 'Can’t open picture-in-picture. Check Android permissions.';
+
+  @override
+  String get autoPip => 'Picture-in-picture on Home';
+
+  @override
+  String get autoPipHelp => 'Keep watching when you go Home from a playing video or live stream';
+
+  @override
+  String get backgroundAudio => 'Background audio';
+
+  @override
+  String get backgroundAudioHelp =>
+      'Keep listening in other apps or with the screen locked. Pause or stop from system media controls.';
+
+  @override
+  String get backgroundAudioFailed =>
+      'Background audio is unavailable. Playback will pause when you leave the app.';
+
+  @override
   String get notifications => 'Notices';
 
   @override
@@ -3204,6 +3258,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get servicePrivacy => 'Privacy policy';
+
+  @override
+  String get documentFromDownload =>
+      'The main site is unavailable. Showing the OTTOhub Download Center edition.';
 
   @override
   String accountNumber(String id) {

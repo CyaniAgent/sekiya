@@ -5,6 +5,7 @@ import 'package:ottohub_sdk_dart/ottohub_sdk_dart.dart';
 import '../domain/content.dart';
 import '../domain/media_expiry.dart';
 import 'chat_room.dart';
+import 'live_chat.dart';
 import 'mapping.dart';
 import 'submission.dart';
 import 'video_upload.dart';
@@ -25,7 +26,11 @@ class Library {
 
   ChatRoom chatRoom(String owner) => ChatRoom(_api, owner);
 
+  LiveChat liveChat(String room, {required bool signedIn}) =>
+      LiveChat(_api, room, signedIn: signedIn);
+
   static const size = 24;
+  static const _peopleLimit = 10;
 
   // Cache mapped public summaries only. Never reuse playback, chat, search,
   // personal recommendations, reactions, or account-specific feeds.
@@ -82,9 +87,11 @@ class Library {
       _api.withCancellationToken(token, () async {
         final response = await _api.following.activeUsers(owner, offset: offset, limit: size);
         final data = response.raw['data'];
-        final page = data is Map && data['user_list'] is List
+        final active = data is Map && data['user_list'] is List;
+        final limit = active ? size : _peopleLimit;
+        final page = active
             ? response.data
-            : (await _api.following.followingUsers(owner, offset: offset, limit: size)).data;
+            : (await _api.following.followingUsers(owner, offset: offset, limit: limit)).data;
         final next = offset + page.items.length;
         return PageData(
           [
@@ -95,7 +102,7 @@ class Library {
           more:
               page.items.isNotEmpty &&
               (page.hasMore ??
-                  (page.totalCount == null ? page.items.length >= size : next < page.totalCount!)),
+                  (page.totalCount == null ? page.items.length >= limit : next < page.totalCount!)),
         );
       });
 
@@ -135,13 +142,8 @@ class Library {
     final m = _api.messages;
     final limit = switch (feed) {
       Feed.inbox => MessageService.conversationPageSize,
-      Feed.followingUsers ||
-      Feed.fans ||
-      Feed.following ||
-      Feed.notices ||
-      Feed.replies ||
-      Feed.mentions ||
-      Feed.conversation => 20,
+      Feed.followingUsers || Feed.fans => _peopleLimit,
+      Feed.following || Feed.notices || Feed.replies || Feed.mentions || Feed.conversation => 20,
       _ => size,
     };
     if (feed == Feed.live) {

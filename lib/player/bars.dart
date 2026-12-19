@@ -57,6 +57,7 @@ extension _PlayerBars on _PlayerSurfaceState {
     final full = widget.full;
     final title = full || width >= 550;
     final video = p.ready && !p.live && !p.local;
+    final pip = context.read<SystemPlayback?>()?.supportsPip ?? false;
     final danmaku = _preferences.on(Option.danmaku);
     final item = p.item;
     return Padding(
@@ -126,6 +127,18 @@ extension _PlayerBars on _PlayerSurfaceState {
                   iconSize: 23,
                   onPressed: collapse,
                   child: const Icon(Icons.keyboard_arrow_up_rounded),
+                ),
+              if (pip &&
+                  p.ready &&
+                  p.line != '仅音频' &&
+                  width >= (full ? 520 : 300) &&
+                  !p.controller!.value.size.isEmpty)
+                PlayerControlButton(
+                  key: const ValueKey('enter-pip'),
+                  label: context.l10n.systemPip,
+                  onPressed: () => enterSystemPip(context),
+                  iconSize: 21,
+                  child: const Icon(Icons.picture_in_picture_alt_rounded),
                 ),
               if (video && width >= 325)
                 PlayerControlButton(

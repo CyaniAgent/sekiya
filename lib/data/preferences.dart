@@ -46,6 +46,8 @@ enum Option {
   miniOnTap(true),
   autoplay(true),
   autoplayLive(true),
+  autoPip(false),
+  backgroundAudio(false),
   splitLine(true),
   useMpv(true),
   resume(true),

@@ -20,6 +20,8 @@ import 'options.dart';
 import 'picture.dart';
 import 'controls.dart';
 import 'playback.dart';
+import 'pip_layer.dart';
+import 'system_playback.dart';
 import 'volume_slide.dart';
 
 part 'bars.dart';
@@ -440,6 +442,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
   Widget build(BuildContext context) {
     final p = _playback;
     final prefs = context.watch<Preferences>();
+    context.select<SystemPlayback?, bool>((s) => s?.supportsPip ?? false);
     // Progress ticks only invalidate the timeline, timecode and active danmaku.
     context.select<Playback, Record>(
       (p) => (
@@ -456,6 +459,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
         p.duration,
         p.controller?.value.isCompleted,
         p.controller?.value.volume,
+        p.controller?.value.size,
       ),
     );
     final colors = Theme.of(context).colorScheme;

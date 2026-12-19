@@ -15,6 +15,8 @@ import 'data/preferences.dart';
 import 'l10n/app_language.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'player/playback.dart';
+import 'player/system_playback.dart';
+import 'player/pip_layer.dart';
 import 'data/offline.dart';
 import 'data/unread.dart';
 import 'ui/shell.dart';
@@ -108,7 +110,6 @@ class Sekiya extends StatelessWidget {
           dispose: (_, files) => files.dispose(),
           lazy: false,
         ),
-        Provider(create: (_) => WatchStack()),
         ChangeNotifierProxyProvider2<Shelf, Downloads, Playback>(
           create: (ctx) => Playback(
             ctx.read<Library>(),
@@ -119,6 +120,11 @@ class Sekiya extends StatelessWidget {
           ),
           update: (_, shelf, files, player) => player!..bindAccount(shelf, files),
         ),
+        ChangeNotifierProvider(
+          create: (ctx) => SystemPlayback(ctx.read<Playback>()),
+          lazy: false,
+        ),
+        Provider(create: (ctx) => WatchStack(ctx.read<SystemPlayback>())),
       ],
       child: _Application(links, setup),
     ),
@@ -239,7 +245,7 @@ class _ApplicationState extends State<_Application> {
           if (prefs.value(Choice.motionStyle) == 2) {
             media = media.copyWith(disableAnimations: true);
           }
-          return MediaQuery(data: media, child: child!);
+          return MediaQuery(data: media, child: PipLayer(child: child!));
         },
         navigatorObservers: [_incoming],
         home: _setup

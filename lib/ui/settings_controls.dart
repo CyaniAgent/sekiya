@@ -2,6 +2,7 @@ part of 'settings.dart';
 
 List<Widget> _controls(BuildContext context, _Section section, {String query = ''}) {
   final prefs = context.watch<Preferences>();
+  final system = context.watch<SystemPlayback?>();
   final c = Theme.of(context).colorScheme;
   final mpv =
       !kIsWeb &&
@@ -587,6 +588,18 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
       group(context.l10n.playback, [
         toggle(Option.autoplay, context.l10n.autoplay, context.l10n.videoAutoplayHelp),
         toggle(Option.autoplayLive, context.l10n.liveAutoplay),
+        if (SystemPlayback.android && system?.supportsPip == true)
+          toggle(Option.autoPip, context.l10n.autoPip, context.l10n.autoPipHelp),
+        if (SystemPlayback.supported)
+          toggle(
+            Option.backgroundAudio,
+            context.l10n.backgroundAudio,
+            system?.audioFailed == true
+                ? context.l10n.backgroundAudioFailed
+                : SystemPlayback.desktop
+                ? context.l10n.desktopAudioHelp
+                : context.l10n.backgroundAudioHelp,
+          ),
         toggle(Option.resume, context.l10n.resumePlayback),
         if (!prefs.tv)
           toggle(Option.relatedTab, context.l10n.relatedTab, context.l10n.relatedTabHelp),

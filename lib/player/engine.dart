@@ -202,8 +202,15 @@ class MpvEngine implements PlaybackEngine {
   }
 
   @override
-  Widget view() =>
-      mk.Video(key: ObjectKey(_video), controller: _video, controls: null, wakelock: false);
+  Widget view() => mk.Video(
+    key: ObjectKey(_video),
+    controller: _video,
+    controls: null,
+    wakelock: false,
+    pauseUponEnteringBackgroundMode:
+        defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.windows,
+  );
   @override
   Future<void> play() {
     _requestedPlay = true;

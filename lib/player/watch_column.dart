@@ -22,6 +22,13 @@ class WatchColumn extends StatefulWidget {
   final Widget details;
   final VoidCallback onBack;
 
+  /// Zero when the player and details are side by side.
+  static double stackedHeight(Size available) {
+    final Size(:width, :height) = available;
+    if (width >= 880 || height < 430 && width >= 590) return 0;
+    return (width * 9 / 16).clamp(0, (height - 210).clamp(height * .32, height * .60));
+  }
+
   @override
   State<WatchColumn> createState() => _WatchColumnState();
 }
