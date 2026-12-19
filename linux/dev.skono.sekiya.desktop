@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Sekiya
+Exec=sekiya %u
+Icon=sekiya
+Terminal=false
+Categories=AudioVideo;Player;
+MimeType=x-scheme-handler/sekiya;

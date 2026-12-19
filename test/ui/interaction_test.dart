@@ -1,0 +1,361 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:sekiya/data/accounts.dart';
+import 'package:sekiya/data/preferences.dart';
+import 'package:sekiya/domain/content.dart';
+import 'package:sekiya/player/playback.dart';
+import 'package:sekiya/player/surface.dart';
+import 'package:sekiya/ui/browse.dart';
+import 'package:sekiya/ui/core.dart';
+import 'package:sekiya/ui/creator_editor.dart';
+import 'package:sekiya/ui/reading_selection.dart';
+import 'package:sekiya/ui/shell.dart';
+
+import '../support.dart';
+import 'social_flow_test.dart' show login;
+
+Future<void> tap(WidgetTester t, Finder f) async {
+  await t.ensureVisible(f.first);
+  await t.pumpAndSettle();
+  await t.tap(f.first);
+  await t.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('关注全量、指定作者切换，后到响应不回写，退出后不保留私有列表', (t) async {
+    final delay = Completer<http.Response>();
+    await login(t, (r) async {
+      switch (r.url.path) {
+        case '/api/following/active/7':
+          return response({
+            'user_list': [
+              {'uid': 42, 'username': '甲'},
+              {'uid': 43, 'username': '乙'},
+              {'uid': 44, 'username': '第三位'},
+            ],
+          });
+        case '/api/following/timeline':
+          return response({
+            'timeline_list': [
+              {'bid': 7, 'title': '原时间线', 'uid': 42},
+            ],
+          });
+        case '/api/following/timeline/42':
+          return delay.future;
+        case '/api/following/timeline/43':
+          return response({
+            'timeline_list': [
+              {'content_type': 2, 'bid': 9, 'uid': 43, 'title': '乙的动态', 'experience': 8000},
+              {'content_type': 1, 'vid': 22, 'uid': 43, 'title': '乙的视频'},
+            ],
+          });
+      }
+      return null;
+    });
+    await tap(t, find.text('动态'));
+    expect(find.text('原时间线'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('creator-42')));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('creator-43')));
+    await t.pump();
+    delay.complete(
+      response({
+        'timeline_list': [
+          {'uid': 42, 'bid': 90, 'title': '迟到的时间线'},
+        ],
+      }),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('乙的动态'), findsOneWidget);
+    expect(find.text('乙的视频'), findsOneWidget);
+    expect(find.text('CINQUE'), findsOneWidget);
+    expect(find.text('迟到的时间线'), findsNothing);
+    await t.tap(find.byIcon(Icons.expand_more_rounded).hitTestable().first);
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, '第三');
+    await t.pumpAndSettle();
+    expect(find.text('第三位').hitTestable(), findsOneWidget);
+    await t.tap(find.widgetWithText(ListTile, '全部').last);
+    await t.pumpAndSettle();
+    expect(find.text('原时间线'), findsOneWidget);
+    await t.element(find.byType(Shell)).read<Accounts>().logout(Site.main);
+    await t.pumpAndSettle();
+    expect(find.text('原时间线'), findsNothing);
+    expect(find.byKey(const ValueKey('creator-42')), findsNothing);
+  });
+
+  testWidgets('卡片点赞读取真实初始状态，防连点，视频评论直达且楼中楼不会覆盖播放器', (t) async {
+    final mutation = Completer<http.Response>();
+    final reads = <String?>[];
+    int writes = 0;
+    final engine = await login(t, (r) async {
+      switch (r.url.path) {
+        case '/api/following/timeline':
+          return response({
+            'timeline_list': [
+              {...video(9), 'content_type': 'video'},
+            ],
+          });
+        case '/api/following/active/7':
+          return response({'user_list': <Object>[]});
+        case '/api/video/9':
+          reads.add(r.url.queryParameters['no_history']);
+          return response({...video(9), 'if_like': writes == 0 ? 1 : 0});
+        case '/api/video/like/9':
+          writes++;
+          return mutation.future;
+        case '/api/comment/videos/9':
+          final root = r.url.queryParameters['parent_vcid'] == '0';
+          return response({
+            'comment_list': [
+              if (root)
+                {
+                  'vcid': 23,
+                  'uid': 52,
+                  'username': '云',
+                  'content': '原评论',
+                  'child_comment_num': 1,
+                  'honour': '吉吉国民,画师',
+                  'experience': 500,
+                }
+              else
+                {'vcid': 24, 'uid': 53, 'username': '雨', 'content': '楼内回复'},
+            ],
+          });
+      }
+      return null;
+    });
+    await tap(t, find.text('动态'));
+    final like = find.byIcon(Icons.thumb_up_alt_outlined);
+    await t.tap(like);
+    await t.pump();
+    await t.tap(like);
+    await t.pump();
+    expect(reads, ['1']);
+    expect(writes, 1);
+    expect(engine.created, 0);
+    mutation.complete(response({}));
+    await t.pumpAndSettle();
+    expect(find.text('32'), findsOneWidget);
+    await tap(t, find.byIcon(Icons.mode_comment_outlined));
+    final p = t.element(find.byType(PlayerSurface)).read<Playback>();
+    final controller = p.controller;
+    expect(p.ready, isTrue);
+    expect(find.text('画师'), findsOneWidget);
+    expect(find.text('吉吉国民'), findsNothing);
+    expect(find.text('DUE'), findsOneWidget);
+    await tap(t, find.textContaining('查看 1 条回复'));
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('楼内回复', findRichText: true), findsWidgets);
+    expect(
+      t.getTopLeft(find.text('全部回复')).dy,
+      greaterThanOrEqualTo(t.getBottomLeft(find.byType(PlayerSurface)).dy),
+    );
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('全部评论'), findsOneWidget);
+    expect(p.controller, same(controller));
+    expect(engine.created, 1);
+    p.stop();
+  });
+
+  testWidgets('动态楼中楼从固定底栏回复正确的父评论，返回保持动态详情', (t) async {
+    final submitted = <Object?>[];
+    await login(t, (r) async {
+      if (r.url.path == '/api/blog/2/detail') {
+        return response({'bid': 2, 'title': '详情', 'content': '正文'});
+      }
+      if (r.url.path == '/api/comment/blogs/2') {
+        if (r.method == 'POST') {
+          submitted.add(jsonDecode(r.body)['parent_bcid']);
+          return response({});
+        }
+        return response({
+          'comment_list': [
+            if (r.url.queryParameters['parent_bcid'] == '0')
+              {'bcid': 13, 'uid': 77, 'username': '小海', 'content': '原文', 'child_comment_num': 2}
+            else
+              {'bcid': 14, 'uid': 78, 'username': '小月', 'content': '新回复'},
+          ],
+        });
+      }
+      return null;
+    });
+    openPage<void>(
+      t.element(find.byType(Shell)),
+      const PostPage(Entry(kind: Kind.post, id: '2', title: ''), showComments: true),
+    );
+    await t.pumpAndSettle();
+    await tap(t, find.textContaining('查看 2 条回复'));
+    expect(find.byType(BottomSheet), findsNothing);
+    final narrow = t.view.physicalSize;
+    t.view.physicalSize = const Size(1120, 720);
+    await t.pumpAndSettle();
+    expect(find.text('正文', findRichText: true), findsOneWidget);
+    expect(find.text('新回复', findRichText: true), findsOneWidget);
+    t.view.physicalSize = narrow;
+    await t.pumpAndSettle();
+    expect(find.text('全部回复'), findsOneWidget);
+    expect(find.text('新回复', findRichText: true), findsOneWidget);
+    await tap(
+      t,
+      find.descendant(of: find.byType(BottomAppBar), matching: find.byIcon(Icons.edit_outlined)),
+    );
+    await t.enterText(find.byType(TextField).last, '回复正文');
+    await tap(t, find.text('发送'));
+    expect(submitted, [13]);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('全部评论'), findsOneWidget);
+    expect(find.byType(PostPage), findsOneWidget);
+  });
+
+  testWidgets('标题、Markdown 加粗及图片两侧文本一起复制，保留段落', (t) async {
+    await mountApp(
+      t,
+      client: fakeApi(
+        handler: (r) async {
+          if (r.url.path == '/api/blog/4/detail') {
+            return response({
+              'bid': 4,
+              'title': '跨段标题',
+              'content': '第一段**加粗**\n\n第二段\n\n![](https://example.org/x.jpg)\n\n第三段',
+            });
+          }
+          return response({
+            'video_list': [video(1)],
+          });
+        },
+      ),
+    );
+    openPage<void>(
+      t.element(find.byType(Shell)),
+      const PostPage(Entry(kind: Kind.post, id: '4', title: '')),
+    );
+    await t.pumpAndSettle();
+    String? copied;
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final area = find
+        .descendant(of: find.byType(ReadingSelection), matching: find.byType(SelectionArea))
+        .first;
+    final region = t.state<SelectionAreaState>(area).selectableRegion;
+    region.selectAll();
+    await t.pump();
+    region.contextMenuButtonItems
+        .firstWhere((b) => b.type == ContextMenuButtonType.copy)
+        .onPressed!();
+    await t.pump();
+    expect(copied, '跨段标题\n第一段加粗\n第二段\n第三段');
+  });
+
+  testWidgets('编辑工具栏修改选区后预览和草稿保持一致', (t) async {
+    await login(t, (r) async => null);
+    final ctx = t.element(find.byType(Shell));
+    openPage<void>(ctx, const CreatorEditor(owner: '7', video: false, cloud: false));
+    await t.pumpAndSettle();
+    final field = find.byType(TextField).at(1);
+    await t.enterText(field, '一段文字');
+    final ctrl = t.widget<TextField>(field).controller!;
+    ctrl.selection = const TextSelection(baseOffset: 2, extentOffset: 4);
+    await tap(t, find.byTooltip('粗体'));
+    expect(ctrl.text, '一段**文字**');
+    expect(ctx.read<Shelf>().creatorDrafts['studio:post']!.draft.body, ctrl.text);
+    await tap(t, find.text('预览'));
+    expect(find.text('一段文字', findRichText: true), findsWidgets);
+    await tap(t, find.text('编辑'));
+    expect(t.widget<TextField>(field).controller!.text, '一段**文字**');
+  });
+  testWidgets('旧地址在开播前续期，第二次解析不产生观看历史，保留暂停状态', (t) async {
+    final reads = <String?>[];
+    final platform = await mountApp(
+      t,
+      values: {'preferences': '{"autoplay":false}'},
+      client: fakeApi(
+        handler: (r) async {
+          if (r.url.path == '/api/video/6') {
+            reads.add(r.url.queryParameters['no_history']);
+            return response({
+              ...video(6),
+              'video_url': reads.length == 1
+                  ? 'https://example.org/6.mp4?expires=1200000000'
+                  : 'https://example.org/6.mp4?expires=2100000000',
+            });
+          }
+          if (r.url.path.startsWith('/api/danmaku/')) return response([]);
+          return response({
+            'video_list': [video(6)],
+          });
+        },
+      ),
+    );
+    final p = t.element(find.byType(Shell)).read<Playback>();
+    unawaited(p.start(const Entry(kind: Kind.video, id: '6', title: '测试续期')));
+    await t.pumpAndSettle();
+    expect(reads, [null, '1']);
+    expect(p.ready, isTrue);
+    expect(p.playing, isFalse);
+    expect(platform.created, 1);
+    expect(p.details!.sources.values.single.queryParameters['expires'], '2100000000');
+    p.stop();
+  });
+
+  testWidgets('直播首条线路失败后使用备线，重新获取房间保留音量和线路', (t) async {
+    var rooms = 0;
+    final platform = await mountApp(
+      t,
+      client: fakeApi(
+        handler: (r) async {
+          if (r.url.path == '/api/live/list') {
+            rooms++;
+            return response({
+              'list': [
+                {
+                  'uuid': 'room',
+                  'owner_uid': 77,
+                  'online': true,
+                  'hls': 'https://example.org/main.m3u8',
+                  'stream': 'channel',
+                  'viewers': rooms * 80,
+                },
+              ],
+            });
+          }
+          if (r.url.path == '/api/live/play-lines') {
+            return response({
+              'lines': [
+                {'name': '边缘节点', 'base': 'https://edge.example/'},
+              ],
+            });
+          }
+          return response({
+            'video_list': [video(1)],
+          });
+        },
+      ),
+    );
+    platform.failedStarts = 1;
+    final p = t.element(find.byType(Shell)).read<Playback>();
+    unawaited(p.start(const Entry(kind: Kind.live, id: 'room', title: '直播测试')));
+    await t.pumpAndSettle();
+    expect(p.ready, isTrue);
+    expect(p.line, '边缘节点');
+    await p.volume(.35);
+    unawaited(p.start(p.item!, refresh: true));
+    await t.pumpAndSettle();
+    expect(p.line, '边缘节点');
+    expect(p.item!.views, 160);
+    expect(p.controller!.value.volume, closeTo(.35, .001));
+    p.stop();
+  });
+}

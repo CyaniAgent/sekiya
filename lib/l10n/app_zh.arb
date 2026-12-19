@@ -1,0 +1,1971 @@
+{
+  "@@locale": "zh",
+  "liveSessionExpired": "本机登录已失效，请重新登录 otoo.live",
+  "liveUidMismatch": "直播账号与主站 UID 不一致，请单独登录",
+  "sessionNotSaved": "已登录，但系统无法更新安全存储",
+  "invalidLogin": "登录失败，请检查账号和密码",
+  "serviceUnavailable": "服务暂不可用，请稍后重试",
+  "missingAccountDetails": "账号信息不完整，请稍后重试",
+  "liveExpired": "直播登录已过期，请重新登录 otoo.live",
+  "secureStorageUnavailable": "无法访问系统安全存储",
+  "draft": "草稿",
+  "sourceNotDownloadable": "该线路未返回可缓存的视频文件",
+  "lengthUnavailable": "无法校验视频长度，请切换线路",
+  "invalidSegment": "视频分段信息错误，请重试或切换线路",
+  "noDownloadSource": "此视频暂无可缓存的直连线路",
+  "emptyVideo": "没有收到视频数据，请重试",
+  "expiredVideoLink": "视频地址已失效，请重试",
+  "offsetMismatch": "视频分段偏移错误，请切换线路",
+  "videoChanged": "视频已变更，请重新缓存",
+  "downloadIncomplete": "视频未完整下载，请重试",
+  "invalidHeader": "文件头无效",
+  "fileSizeMismatch": "视频大小与服务器不一致",
+  "officialChannel": "官方频道",
+  "media": "素材",
+  "defaultSource": "默认线路",
+  "overseasSource": "海外线路",
+  "audioOnly": "仅音频",
+  "backupSource": "备用线路",
+  "noImageUrl": "图床未返回有效的 HTTPS 图片地址",
+  "none": "无",
+  "following": "关注",
+  "followers": "粉丝",
+  "likesReceived": "获赞",
+  "play": "播放",
+  "liveRoom": "直播间",
+  "notifications": "系统通知",
+  "loginExpired": "需要重新登录，请到「我的」检查账号",
+  "forbidden": "当前账号没有访问权限",
+  "contentUnavailable": "内容已移除或暂不可用",
+  "tooManyRequests": "请求太频繁，请稍后再试",
+  "requestTimedOut": "连接超时，请检查网络后重试",
+  "noConnection": "无法连接服务器，请检查网络",
+  "invalidResponse": "暂时无法解析这条内容",
+  "loadFailed": "加载失败，请稍后重试",
+  "skippedDownload": "跳过损坏的下载记录",
+  "offlineFolderUnavailable": "无法访问离线目录",
+  "skippedPartial": "跳过无效续传记录",
+  "segmentUnavailable": "无法访问缓存片段",
+  "resumeUnavailable": "无法恢复未完成的缓存",
+  "indexNotSaved": "离线索引保存失败",
+  "temporaryFilesFailed": "无法清理临时文件，请检查存储权限",
+  "resumeCleanupFailed": "清理已完成的续传记录失败",
+  "offlineSaveFailed": "离线记录保存失败，请检查设备存储后重试",
+  "offlineWriteFailed": "无法写入缓存，请检查剩余空间和存储权限",
+  "downloadTimedOut": "缓存超时，请检查网络后重试",
+  "downloadInterrupted": "缓存中断，请检查网络后重试",
+  "invalidDownload": "无效的视频或账号信息",
+  "selectVideoFirst": "请选择投稿视频",
+  "chooseValidDuration": "视频时长应在 1 秒到 8 小时之间，请重新选择视频",
+  "selectCoverFirst": "请选择视频封面",
+  "chooseCopyright": "请选择版权类型",
+  "damagedFile": "文件为空或已损坏",
+  "invalidImage": "请选择有效的 JPG、PNG、GIF 或 WebP 图片",
+  "invalidVideo": "请选择 MP4、MOV 或 M4V 视频",
+  "durationLimit": "视频时长应在 1 秒到 8 小时之间",
+  "unknownDuration": "无法读取视频时长，请检查文件是否完整",
+  "invalidUploadUrl": "上传地址无效，请重试",
+  "uploadCancelled": "已取消上传",
+  "accountChanged": "账号已切换",
+  "fileChanged": "文件已变更，请重新选择",
+  "missingChunkReceipt": "未收到分片回执，请重试",
+  "uploadInterrupted": "上传中断，请检查网络后重试",
+  "live": "直播",
+  "recommended": "推荐",
+  "popular": "热门",
+  "latest": "最新",
+  "sections": "分区",
+  "allPosts": "全站",
+  "illustrations": "静画",
+  "channels": "频道",
+  "mediaLibrary": "素材库",
+  "chatRoom": "聊天室",
+  "videos": "视频",
+  "posts": "动态",
+  "users": "用户",
+  "channelItems": "频道内容",
+  "uploads": "投稿",
+  "relatedVideos": "相关推荐",
+  "comments": "评论",
+  "favorites": "我的收藏",
+  "cloudHistory": "云端历史",
+  "inbox": "私信",
+  "replies": "回复我的",
+  "mentions": "提到我",
+  "manageVideos": "视频管理",
+  "managePosts": "动态管理",
+  "manageArt": "静画管理",
+  "manageMedia": "素材管理",
+  "myChannels": "我的频道",
+  "imagePlaceholder": "[图片]",
+  "unlike": "取消点赞",
+  "like": "点赞",
+  "removeFavorite": "取消收藏",
+  "favorite": "收藏",
+  "share": "分享",
+  "back": "返回",
+  "backHome": "返回主页",
+  "sendBullet": "发弹幕",
+  "hideBullets": "关闭弹幕",
+  "enableBullets": "开启弹幕",
+  "collapseVideo": "收起视频",
+  "bulletSettings": "弹幕设置",
+  "playbackOptions": "播放选项",
+  "playAgain": "重新播放",
+  "resume": "继续播放",
+  "pause": "暂停",
+  "replay": "重播",
+  "liveNow": "直播中",
+  "unmute": "取消静音",
+  "mute": "静音",
+  "aspectRatio": "画面比例",
+  "playbackSpeed": "播放速度",
+  "playbackSource": "播放线路",
+  "exitFullscreen": "退出全屏",
+  "fullscreen": "全屏",
+  "directionPad": "方向键",
+  "select": "选择",
+  "ok": "确定",
+  "activate": "操作",
+  "backToVideo": "回到画面",
+  "selectControls": "选择控件",
+  "unplayable": "媒体无法播放",
+  "mediaFailed": "媒体加载失败",
+  "notLive": "暂未开播",
+  "removeSaved": "移出稍后再看",
+  "saveForLater": "加入稍后再看",
+  "otherStreams": "其他直播",
+  "started": "开播",
+  "lastStream": "上次开播",
+  "closeMini": "关闭小窗",
+  "restorePlayer": "恢复播放页",
+  "closePanel": "关闭面板",
+  "showBullets": "显示弹幕",
+  "bulletArea": "显示区域",
+  "opacity": "不透明度",
+  "bulletSize": "弹幕字号",
+  "moreSettings": "更多设置",
+  "playerVolume": "播放器音量",
+  "fitInside": "适应",
+  "cropFill": "裁剪铺满",
+  "stretch": "拉伸",
+  "reload": "重新加载",
+  "downloads": "离线缓存",
+  "streamOffline": "主播暂未开播",
+  "noSource": "没有可用的播放地址",
+  "bulletsUnavailable": "弹幕暂时不可用",
+  "playerTimeout": "播放器初始化超时",
+  "playerFailed": "播放初始化失败",
+  "localFailed": "离线文件无法播放，可尝试在线播放",
+  "playbackFailed": "播放失败，请重试或切换线路",
+  "liveInterrupted": "直播连接中断",
+  "videoInterrupted": "视频播放中断",
+  "stalled": "视频长时间未响应，请重试或切换线路",
+  "videoRetry": "视频播放中断，请重试",
+  "progressLocal": "已保存本机进度，云端同步失败",
+  "toggleFailed": "无法切换播放状态",
+  "rateUnsupported": "此设备不支持该倍速",
+  "volumeFailed": "无法调节音量",
+  "seekFailed": "无法跳转到该位置",
+  "captureUnavailable": "当前画面无法截图",
+  "captureSaved": "截图已保存",
+  "captureFailed": "截图未保存，请重试",
+  "fastForward": "快进",
+  "rewind": "快退",
+  "unlock": "解锁",
+  "lock": "锁定",
+  "screenshot": "截图",
+  "fragmentUnavailable": "暂时无法读取片段",
+  "useVolumeKeys": "请使用设备音量键",
+  "mediaVolume": "媒体音量",
+  "volume": "音量",
+  "description": "简介",
+  "related": "相关",
+  "bulletHint": "发弹幕…",
+  "liked": "已点赞",
+  "favorited": "已收藏",
+  "added": "已加入",
+  "watchLater": "稍后再看",
+  "expandVideo": "展开视频",
+  "about": "关于 Sekiya",
+  "aboutSummary": "OTTOhub 与 otoo.live 第三方客户端",
+  "appVersion": "应用版本",
+  "tvEdition": "电视版",
+  "standardEdition": "标准版",
+  "versionCopied": "已复制版本号",
+  "licenses": "开源许可",
+  "contentSensitive": "这条内容含有敏感画面",
+  "viewAnyway": "继续查看",
+  "linkCopied": "链接已复制",
+  "sensitiveHidden": "敏感内容已隐藏",
+  "playLinkedVideo": "播放关联视频",
+  "postLoadRetry": "完整动态加载失败，重试",
+  "copyBody": "复制正文",
+  "bodyCopied": "正文已复制",
+  "postDetails": "动态详情",
+  "mediaDetails": "素材详情",
+  "copyMediaLink": "复制素材链接",
+  "mediaCopied": "素材链接已复制",
+  "enterRoom": "进入直播间",
+  "open": "打开",
+  "addToWatchLater": "添加到稍后再看",
+  "copyTitle": "复制标题",
+  "titleCopied": "标题已复制",
+  "blockVideo": "屏蔽此视频",
+  "blockCreator": "屏蔽这位 UP 主的视频",
+  "blockKeyword": "屏蔽标题关键词",
+  "moreActions": "更多操作",
+  "customColor": "自定义主题色",
+  "fallbackColor": "备用色 ",
+  "colorValue": "色值",
+  "invalidHex": "输入 6 位十六进制色值",
+  "hue": "色相",
+  "saturation": "饱和度",
+  "brightness": "亮度",
+  "colorPreview": "主题配色预览",
+  "cancel": "取消",
+  "apply": "应用",
+  "allComments": "全部评论",
+  "allReplies": "全部回复",
+  "oldestFirst": "最早优先",
+  "newestFirst": "最新优先",
+  "writeComment": "发表评论",
+  "pinned": "置顶",
+  "author": "作者",
+  "me": "我",
+  "expandReplies": "展开回复  ›",
+  "reply": "回复",
+  "copyComment": "复制评论",
+  "commentCopied": "评论已复制",
+  "commentSent": "评论已发送",
+  "replySent": "回复已发送",
+  "white": "白色",
+  "coral": "珊瑚红",
+  "gold": "金黄",
+  "mint": "薄荷绿",
+  "skyBlue": "天蓝",
+  "lilac": "淡紫",
+  "pink": "粉色",
+  "accountSwitched": "账号已切换，请重新打开发送面板",
+  "videoSwitched": "视频已切换，请重新打开发送面板",
+  "scrolling": "滚动",
+  "top": "顶部",
+  "bottom": "底部",
+  "close": "关闭",
+  "bulletPrompt": "这一刻，想说点什么？",
+  "commentPrompt": "写下你的评论…",
+  "replyPrompt": "写下你的回复…",
+  "retry": "重试",
+  "send": "发送",
+  "memberProfile": "个人主页",
+  "conversationUnavailable": "当前会话不可用",
+  "recallQuestion": "撤回这条消息？",
+  "confirmRecall": "确认撤回",
+  "recallNotice": "撤回后，双方都将无法在会话中看到这条消息。",
+  "messageRecalled": "消息已撤回",
+  "firstMessage": "发一条消息，开始聊天吧",
+  "earlierMessages": "更早的消息",
+  "latestMessage": "回到最新消息",
+  "cancelQuote": "取消引用",
+  "messageHint": "发消息…",
+  "sendMessage": "发送私信",
+  "cover": "封面",
+  "fileReadFailed": "无法读取文件，请重新选择",
+  "uploadCover": "上传封面",
+  "uploadVideo": "上传视频",
+  "titleRequired": "请填写标题",
+  "tagLimit": "最多可以添加 10 个标签",
+  "tagRequired": "请至少添加一个标签",
+  "postRequired": "请填写动态正文",
+  "videoIdRequired": "请输入有效的视频 OV 号",
+  "saveToCloudQuestion": "保存到云端？",
+  "confirmSubmit": "确认提交",
+  "confirmSave": "确认保存",
+  "channelOnly": "仅频道可见",
+  "reviewAfterSave": "保存到云端后提交审核",
+  "publishAfterSubmit": "提交后将进入发布流程",
+  "uploadDraftDescription": "将上传所选文件并保存视频草稿。",
+  "submitting": "提交中",
+  "saving": "保存中",
+  "saveDraft": "保存草稿",
+  "savedToCloud": "已保存到云端",
+  "cancelledWithDraft": "上传已取消，内容已保留",
+  "submit": "提交",
+  "save": "保存",
+  "submitVideo": "视频投稿",
+  "postDraft": "动态草稿",
+  "writePost": "写动态",
+  "edit": "编辑",
+  "preview": "预览",
+  "cancelUpload": "取消上传",
+  "noCloudDraft": "暂无云端草稿，可以从这里开始写。",
+  "channelOnlySuffix": " · 仅频道可见",
+  "sensitive": "包含敏感内容",
+  "noPreview": "还没有预览内容",
+  "previewInstructions": "切回编辑，填写标题或正文后就能在这里查看。",
+  "title": "标题",
+  "postBody": "动态正文",
+  "tags": "标签",
+  "tagsHint": "逗号分隔，最多 10 个",
+  "linkedVideo": "关联视频（可选）",
+  "enterOv": "输入 OV 号",
+  "submitForReview": "提交审核",
+  "submitPost": "提交动态",
+  "downloadResumed": "已继续缓存",
+  "downloadQueued": "已加入离线缓存",
+  "downloading": "缓存中",
+  "savingDownload": "正在保存",
+  "pauseDownload": "暂停缓存",
+  "downloaded": "已缓存",
+  "continueAction": "继续",
+  "resumeDownload": "继续缓存",
+  "download": "缓存",
+  "retryDownload": "重试缓存",
+  "paused": "已暂停",
+  "cancelDownload": "取消缓存",
+  "removeTask": "移除缓存任务",
+  "createPost": "发动态",
+  "search": "搜索",
+  "noSections": "暂无分区",
+  "signIn": "登录",
+  "filteredOut": "当前内容已被屏蔽",
+  "continueLoading": "继续加载",
+  "manageFilters": "管理屏蔽规则",
+  "noFavorites": "还没有收藏视频",
+  "noLiveRooms": "暂无直播间",
+  "noChannelItems": "这个频道还没有内容",
+  "noArt": "暂无静画",
+  "noChannels": "暂无频道",
+  "noMedia": "暂无素材",
+  "noFollowingUpdates": "关注的作者还没有发布新内容",
+  "noComments": "还没有评论，来聊聊吧",
+  "noMessages": "还没有私信",
+  "noNotices": "暂无系统通知",
+  "noReplies": "还没有收到回复",
+  "noMentions": "还没有人提到你",
+  "noContent": "这里还没有内容",
+  "favoritesHelp": "在播放页点「收藏」，就能在这里找到视频。",
+  "followingHelp": "也可以去全站动态看看。",
+  "messagesHelp": "在用户主页点「私信」即可开始聊天。",
+  "browseAll": "浏览全站",
+  "refresh": "刷新",
+  "all": "全部",
+  "unread": "未读",
+  "refreshInbox": "刷新私信",
+  "noUnreadHere": "当前列表没有未读私信",
+  "noUnread": "没有未读私信",
+  "showAll": "查看全部",
+  "loadMore": "加载更多",
+  "backToTop": "回到顶部",
+  "closeImage": "关闭图片",
+  "previousImage": "上一张",
+  "nextImage": "下一张",
+  "zoomOut": "缩小",
+  "fitWindow": "适应窗口",
+  "zoomIn": "放大",
+  "retryOriginal": "原图加载失败，重试",
+  "noImages": "暂无图片",
+  "artDetails": "静画详情",
+  "fullscreenGallery": "全屏看图",
+  "reloadOriginal": "原图加载失败，重新加载",
+  "viewImage": "查看图片",
+  "collapseText": "收起正文",
+  "expandText": "展开全文",
+  "pickImage": "从设备选择图片",
+  "imageHost": "上传至 OTTOhub 图床 · JPG、PNG、GIF、WebP",
+  "insertImageLink": "插入图片链接",
+  "insertHttpsImage": "插入 HTTPS 图片链接",
+  "invalidImageLink": "请填写有效的 HTTPS 图片链接",
+  "image": "图片",
+  "imageTooLong": "插入图片后会超出字数限制，请缩短正文",
+  "cancelImage": "取消插入图片",
+  "insertImage": "插入图片",
+  "history": "观看历史",
+  "historyHelp": "播放过的视频会出现在这里。",
+  "watchLaterHelp": "点视频卡片的更多操作，选择「添加到稍后再看」。",
+  "downloadHelp": "在视频播放页点「缓存」，下载完成后可以离线观看。",
+  "clearHistoryQuestion": "清空本机观看历史和进度？",
+  "clear": "清空",
+  "keepCloud": "云端记录会继续显示。",
+  "removedFromSaved": "已从稍后再看移除",
+  "undo": "撤销",
+  "deleteDownloadQuestion": "删除这份离线缓存？",
+  "delete": "删除",
+  "deleteDownloadFailed": "无法删除此缓存",
+  "tasksFirst": "任务优先",
+  "recentlyWatched": "最近观看",
+  "recentlyAdded": "最近添加",
+  "longestFirst": "时长从长到短",
+  "largestFirst": "文件从大到小",
+  "finished": "已看完",
+  "deleteDownload": "删除离线缓存",
+  "remove": "移除",
+  "cloudFailed": "云端历史加载失败",
+  "privateHistory": "无痕浏览已开启，观看进度不会记录在本机。",
+  "unfinished": "未完成",
+  "inProgress": "未看完",
+  "sort": "排序",
+  "cloudRetry": "云端历史加载失败 · 重试",
+  "matches": "匹配 ",
+  "localUnit": "项",
+  "noMatches": "没有匹配的记录",
+  "olderHelp": "可继续加载更早的记录。",
+  "clearFilters": "清除筛选",
+  "loadEarlier": "加载更早记录",
+  "filterHint": "标题、作者或编号",
+  "clearInput": "清空输入",
+  "clearLocalHistory": "清空本地历史",
+  "removeLiveQuestion": "移除直播账号？",
+  "logoutLiveQuestion": "退出 otoo.live？",
+  "removeCredentials": "将删除此设备上的直播登录凭据。",
+  "quickLiveLogin": "一键登录 otoo.live",
+  "liveLogin": "登录 otoo.live",
+  "checkingLive": "正在验证直播账号…",
+  "useSavedLive": "使用本机保存的直播账号",
+  "useMainAccount": "使用 OTTOhub 账号登录",
+  "liveOptions": "直播账号选项",
+  "useOtherAccount": "使用其他账号",
+  "removeLocalLive": "移除本机直播账号",
+  "retryInSettings": "请在「设置 → 账号管理」中重试",
+  "bothSignedIn": "已登录 OTTOhub 和 otoo.live",
+  "accountLogin": "账号登录",
+  "liveLoginHelp": "使用 OTTOhub 的 UID 或邮箱和密码登录直播平台。",
+  "loginHelp": "查看关注动态、消息和云端收藏。",
+  "enterAccount": "请填写 UID 或邮箱",
+  "accountId": "UID 或邮箱",
+  "enterPassword": "请输入密码",
+  "password": "密码",
+  "showPassword": "显示密码",
+  "hidePassword": "隐藏密码",
+  "alsoSignInLive": "同时登录 otoo.live",
+  "keepLive": "直播账号已登录，将保留当前账号",
+  "replaceLive": "使用同一账号和密码，成功后替换本机直播账号",
+  "sameLogin": "用同一账号和密码登录直播平台",
+  "quickNextTime": "下次一键登录",
+  "staySignedIn": "保持登录",
+  "sessionOnly": "仅本次有效，关闭后重新登录",
+  "storeBothSessions": "分别保存两站凭据，不保存密码",
+  "storeSession": "仅保存登录凭据，不保存密码",
+  "signingInLive": "正在登录 otoo.live…",
+  "signingIn": "登录中…",
+  "home": "首页",
+  "discover": "发现",
+  "profile": "我的",
+  "noPublicWorks": "暂无公开作品",
+  "profileImage": "查看空间图片",
+  "copyUid": "复制 UID",
+  "uidCopied": "UID 已复制",
+  "unfollow": "取消关注",
+  "followed": "已关注",
+  "followBack": "回关",
+  "mutual": "互相关注",
+  "retryFollow": "重试关注状态",
+  "unblockVideos": "解除视频屏蔽",
+  "messageHidden": "私信内容已隐藏",
+  "read": "对方已读",
+  "sent": "已发送",
+  "messageActions": "消息操作",
+  "quoteReply": "引用回复",
+  "copy": "复制",
+  "recall": "撤回",
+  "messageCopied": "消息已复制",
+  "chooseChat": "选择左侧会话查看消息",
+  "collapse": "收起",
+  "expand": "展开",
+  "restorePrevious": "恢复以前保存的设置",
+  "homeChannels": "首页频道",
+  "homeChannelHint": "点按频道设为启动页，至少保留一个。",
+  "startPage": "启动页",
+  "loginMain": "登录 OTTOhub",
+  "checkingAccount": "正在验证账号…",
+  "guest": "游客模式",
+  "profileTitle": "个人中心",
+  "messages": "消息",
+  "switchLight": "切换浅色",
+  "switchDark": "切换深色",
+  "settings": "设置",
+  "storageFailed": "本地记录读写失败，请检查设备存储",
+  "recentHistory": "最近看过",
+  "recentFavorites": "最近收藏",
+  "queuedVideos": "待看视频",
+  "studio": "创作中心",
+  "videoFilters": "视频屏蔽",
+  "privateMode": "无痕浏览",
+  "privateSummary": "已暂停记录，已隐藏内容预览",
+  "pauseRecording": "暂停记录搜索和观看进度",
+  "showKeyboard": "打开系统输入法",
+  "enterVideoId": "输入视频号",
+  "searchScope": "搜索范围",
+  "searchExamples": "输入关键词、OV 视频号、OID 用户号或站内链接",
+  "privateSearch": "无痕浏览 · 不显示或记录搜索历史",
+  "searchPaused": "已暂停记录搜索历史",
+  "searchHistory": "搜索历史",
+  "doneEditing": "完成编辑",
+  "editHistory": "编辑搜索历史",
+  "popularArtTags": "静画热门标签",
+  "appearance": "外观",
+  "appearanceSummary": "主题模式、配色、字体、界面语言",
+  "navigation": "导航与首页",
+  "navigationSummary": "启动页、导航顺序、底栏文字和滚动隐藏",
+  "motion": "动效与交互",
+  "motionSummary": "Hero 过渡、动画速度、触觉反馈",
+  "accounts": "账号管理",
+  "accountSummary": "主站账号、直播账号、自动登录",
+  "playerSummary": "全屏、暂停收起、倍速与手势",
+  "danmaku": "弹幕",
+  "bulletSummary": "样式、显示区域、屏蔽关键词",
+  "searchSummary": "默认范围、历史记录和热门标签",
+  "cards": "卡片与动态",
+  "cardsSummary": "卡片信息、动态预览、评论顺序和快捷语",
+  "viewer": "看图与小窗",
+  "viewerSummary": "缩放、下滑关闭、小窗位置和大小",
+  "privacy": "隐私与个人中心",
+  "privacySummary": "快捷入口、内容预览、屏蔽和无痕浏览",
+  "searchSettings": "搜索设置",
+  "resetSettings": "恢复默认设置",
+  "resetQuestion": "恢复默认设置？",
+  "restore": "恢复",
+  "resetNotice": "保留账号、观看历史和下载。",
+  "preferencesFailure": "无法保存偏好，重启后部分设置可能丢失",
+  "tvNavigationSummary": "启动页、侧栏、边距和遥控器焦点",
+  "tvPlayerSummary": "直接全屏、倍速与快进",
+  "tvViewerSummary": "看图工具栏和缩放",
+  "tvMotionSummary": "页面过渡和动画速度",
+  "aboutDetails": "应用版本、开源许可",
+  "signInHint": "使用 UID 或邮箱登录",
+  "signOutMain": "退出 OTTOhub",
+  "signOutQuestion": "退出 OTTOhub？",
+  "signOut": "退出",
+  "signOutDetails": "退出后切换到游客记录，直播账号可单独管理。",
+  "clearSearchQuestion": "清除搜索历史？",
+  "clearAction": "清除",
+  "clearSearchDetails": "将移除此账号在本机的全部搜索记录。",
+  "clearSearchHistory": "清除搜索历史",
+  "noSearchHistory": "暂无搜索历史",
+  "navigationOrder": "导航排序与显示",
+  "moveUp": "上移",
+  "moveDown": "下移",
+  "colorKeywords": "自定义主题色 色值 HEX",
+  "liveKeywords": "登录 直播账号 otoo.live",
+  "accountKeywords": "登录 主站账号 OTTOhub",
+  "defaultFont": "系统默认",
+  "serif": "衬线",
+  "monospace": "等宽",
+  "motionPreferences": "动效偏好",
+  "motionStyle": "动效风格",
+  "heroTransitions": "共享元素 · Hero",
+  "pageTransitions": "仅页面过渡",
+  "reduceMotion": "减少动态效果",
+  "motionSpeed": "动画速度",
+  "navigationMotion": "主导航切换",
+  "slide": "顺向滑动",
+  "fade": "淡入淡出",
+  "instant": "即时切换",
+  "reducedMotion": "已减少动态效果",
+  "motionDetails": "遵循系统及应用的动效偏好",
+  "animateBars": "导航栏收起动画",
+  "haptics": "轻触反馈",
+  "hapticsHelp": "切换导航、调整设置和播放手势",
+  "videoCovers": "视频封面",
+  "heroVideoHelp": "从点按的卡片展开到播放器",
+  "liveCovers": "直播封面",
+  "imagesAndArt": "图片和静画",
+  "galleryHelp": "翻页后回到当前图片",
+  "profilePhotos": "头像与个人主页",
+  "homeSearch": "首页搜索框",
+  "miniTransitions": "播放器与小窗",
+  "miniBackHelp": "返回行为可在「播放」中调整",
+  "showToolbar": "默认显示工具栏",
+  "toolbarHelp": "单击图片切换显示",
+  "swipeClose": "下滑关闭图集",
+  "swipeCloseHelp": "仅在图片未放大时生效",
+  "zoomFactor": "双击放大倍数",
+  "miniPlayer": "播放小窗",
+  "miniWidth": "小窗宽度",
+  "widthSmall": "小 · 40%",
+  "widthNormal": "标准 · 54%",
+  "widthLarge": "大 · 65%",
+  "widthHuge": "特大 · 80%",
+  "miniCorner": "小窗初始位置",
+  "bottomRight": "右下角",
+  "bottomLeft": "左下角",
+  "topRight": "右上角",
+  "topLeft": "左上角",
+  "snapMini": "拖动松手后吸附到侧边",
+  "miniOnTap": "点按小窗恢复播放页",
+  "miniTapHelp": "关闭后点按用于播放或暂停",
+  "themeColors": "主题与色彩",
+  "themeMode": "主题模式",
+  "tvTheme": "电视默认（深色）",
+  "systemDefault": "跟随系统",
+  "lightMode": "浅色",
+  "darkMode": "深色",
+  "dynamicColor": "系统动态取色",
+  "dynamicColorHelp": "不可用时采用所选主题色",
+  "purple": "藤紫",
+  "berry": "莓红",
+  "teal": "青绿",
+  "indigo": "靛蓝",
+  "amber": "琥珀",
+  "moss": "苔绿",
+  "expressiveColors": "表现力配色",
+  "expressiveHelp": "手动主题色使用对比更强的配色方案",
+  "blackBackground": "深色模式纯黑背景",
+  "textOptions": "文字",
+  "interfaceFont": "界面字体",
+  "legacySettings": "旧版偏好",
+  "bars": "底栏与侧栏",
+  "bottomLabels": "底栏文字",
+  "alwaysShow": "始终显示",
+  "selectedOnly": "仅选中时显示",
+  "alwaysHide": "始终隐藏",
+  "barStyle": "导航栏样式",
+  "adaptive": "自适应",
+  "floating": "悬浮",
+  "wideRail": "侧栏（宽屏）",
+  "railLabels": "宽屏侧栏显示文字",
+  "scrollGestures": "滚动与手势",
+  "hideBottomBar": "滚动时隐藏底栏",
+  "hideBottomHelp": "适用于底部导航和悬浮导航",
+  "hideSearch": "滚动时隐藏首页搜索栏",
+  "quickTop": "显示回到顶部按钮",
+  "quickTopHelp": "列表向上回滚时显示，适用于首页、动态、发现和搜索结果",
+  "barDistance": "导航栏收起距离",
+  "sensitiveScroll": "灵敏 · 12",
+  "normalScroll": "标准 · 28",
+  "slowScroll": "舒缓 · 48",
+  "longScroll": "长距离 · 80",
+  "tvNavigation": "电视与遥控器",
+  "tvColumns": "电视每行卡片数",
+  "safeMargin": "屏幕安全边距",
+  "smallMargin": "小 · 2%",
+  "mediumMargin": "中 · 3%",
+  "largeMargin": "大 · 5%",
+  "tvRailLabels": "侧栏常显文字",
+  "tvRailHelp": "宽屏时保持展开，方便辨认入口",
+  "remoteTips": "显示遥控器提示",
+  "remoteTipsHelp": "在全屏播放时显示常用按键",
+  "animateFocus": "焦点放大和侧栏动画",
+  "focusZoom": "焦点放大幅度",
+  "pageLayout": "页面布局",
+  "cardWidth": "视频卡片宽度",
+  "denseWidth": "紧凑 · 160",
+  "narrowWidth": "较密 · 200",
+  "normalWidth": "标准 · 240",
+  "roomyWidth": "宽松 · 280",
+  "largeWidth": "大卡片 · 360",
+  "videoCards": "视频卡片",
+  "homeList": "首页使用横向列表",
+  "homeListHelp": "首页、频道和收藏使用左图右文布局",
+  "searchList": "搜索视频使用横向列表",
+  "searchListHelp": "关闭后使用网格布局",
+  "coverRatio": "封面比例",
+  "cornerRadius": "卡片圆角",
+  "squareCorners": "直角",
+  "smallRadius": "小 · 6",
+  "normalRadius": "标准 · 14",
+  "largeRadius": "大 · 20",
+  "hugeRadius": "特大 · 28",
+  "titleLines": "标题行数",
+  "oneLine": "一行",
+  "twoLines": "两行",
+  "threeLines": "三行",
+  "titleSize": "标题字号",
+  "boldTitles": "加粗标题",
+  "showAuthor": "显示作者",
+  "showProgress": "显示观看进度",
+  "showStats": "显示卡片统计信息",
+  "overlayStats": "把统计放在封面上",
+  "overlayHelp": "紧凑显示，隐藏发布日期",
+  "oldestComments": "默认最早评论优先",
+  "commentOrderHelp": "关闭后默认最新优先，评论区仍可临时切换",
+  "postPreview": "动态预览",
+  "postLines": "最多显示正文",
+  "postImages": "最多显示图片",
+  "playback": "播放行为",
+  "autoplay": "自动播放",
+  "resumePlayback": "从上次进度继续播放",
+  "relatedTab": "相关推荐使用独立标签页",
+  "relatedTabHelp": "关闭时接在视频简介下方",
+  "tvFullscreen": "进入视频时直接全屏",
+  "collapsePaused": "暂停时上滑收起视频",
+  "collapsePausedHelp": "浏览简介或评论时收起，继续播放时自动展开",
+  "backFromVideo": "从播放页返回",
+  "miniWhenPlaying": "播放时转小窗，暂停时关闭",
+  "alwaysStop": "始终停止播放",
+  "alwaysMini": "始终转为小窗",
+  "fullscreenControls": "全屏与控件",
+  "fullscreenDirection": "全屏方向",
+  "followVideo": "跟随视频",
+  "landscape": "始终横屏",
+  "portrait": "始终竖屏",
+  "autoHideControls": "播放控件自动隐藏",
+  "stayVisible": "常驻",
+  "twoSeconds": "2 秒",
+  "threeSeconds": "3 秒",
+  "fourSeconds": "4 秒",
+  "sixSeconds": "6 秒",
+  "tenSeconds": "10 秒",
+  "thirtySeconds": "30 秒",
+  "lockPosition": "全屏锁定按钮",
+  "left": "左侧",
+  "right": "右侧",
+  "hidden": "隐藏",
+  "captureButton": "全屏截图按钮",
+  "captureHelp": "保存当前视频画面，按钮位于锁定键另一侧",
+  "fullscreenActions": "全屏互动按钮",
+  "fullscreenClock": "全屏显示时间",
+  "batteryHelp": "横屏时在顶部显示时间和剩余电量",
+  "clockHelp": "横屏时显示在顶部",
+  "progressHint": "控件收起后的细进度条",
+  "inlineOnly": "仅非全屏显示",
+  "fullscreenOnly": "仅全屏显示",
+  "engineOptions": "播放内核与默认值",
+  "useMpv": "使用 MPV 播放",
+  "mpvHelp": "关闭后使用系统播放器，下次打开视频或直播时生效",
+  "preload": "分段预加载",
+  "preloadHelp": "MPV 直连点播时提前读取后续片段，改善弱网播放",
+  "autoResume": "视频中断自动续播",
+  "autoResumeHelp": "长时间缓冲或断线时，从原进度重试或切换视频线路",
+  "reconnect": "直播断线自动重连",
+  "defaultSpeed": "默认倍速",
+  "seekStep": "快进与快退",
+  "fiveSeconds": "5 秒",
+  "fifteenSeconds": "15 秒",
+  "sixtySeconds": "60 秒",
+  "gestures": "手势",
+  "gestureHelp": "横滑调节进度，右侧竖滑调节音量",
+  "doubleTap": "双击播放或暂停",
+  "doubleTapSeek": "两侧双击快进或快退",
+  "centerTap": "中间双击仍为播放或暂停",
+  "holdSpeed": "长按临时加速",
+  "holdRate": "长按临时倍速",
+  "bulletFilters": "显示与过滤",
+  "mergeBullets": "合并短时间内的重复弹幕",
+  "coloredBullets": "保留彩色弹幕",
+  "quarter": "顶部 25%",
+  "half": "顶部 50%",
+  "threeQuarters": "顶部 75%",
+  "small": "小",
+  "standard": "标准",
+  "large": "大",
+  "extraLarge": "特大",
+  "bulletFont": "弹幕字体",
+  "contentFilters": "内容屏蔽",
+  "blockedWords": "屏蔽关键词",
+  "wordsHelp": "每行一个关键词",
+  "wordsPrompt": "屏蔽关键词（每行一个）",
+  "liveAccount": "直播账号",
+  "autoLive": "自动登录 otoo.live",
+  "autoLiveHelp": "仅对已保存的直播账号生效，关闭后可手动一键登录",
+  "videoRules": "标题关键词、UP 主与单个视频",
+  "privacyProtection": "隐私保护",
+  "privateModeHelp": "暂停记录搜索和视频进度，并请求主站不记录播放历史",
+  "sensitiveFilter": "遮盖敏感画面并在打开时确认",
+  "showMessagePreview": "显示私信摘要",
+  "messagePreviewHelp": "无痕浏览时自动隐藏会话列表中的消息正文",
+  "showRecent": "显示最近看过",
+  "recentHelp": "在个人中心预览最近观看的视频",
+  "showQueue": "显示待看视频",
+  "queueHelp": "在个人中心预览稍后再看的视频",
+  "showFavoritesPreview": "显示最近收藏",
+  "favoritesPreviewHelp": "无痕浏览时隐藏收藏预览",
+  "showStudio": "显示创作中心",
+  "searchRecords": "搜索记录",
+  "recordSearch": "记录搜索历史",
+  "recordSearchHelp": "无痕浏览时不记录，也不显示历史",
+  "searchDiscovery": "搜索发现",
+  "artTagsHelp": "点按标签后直接查找静画",
+  "resetPage": "恢复本页默认值",
+  "barPreview": "底栏预览",
+  "previewTitle": "从山脚到云端，和朋友一起去看一场迟来的日落",
+  "previewAuthor": "山间来信",
+  "cardPreview": "卡片预览",
+  "motionPreview": "动效预览",
+  "previewTransition": "预览封面动效",
+  "previewHelp": "点按展开，返回收起",
+  "previewPage": "预览当前页面过渡",
+  "clearSearch": "清空搜索",
+  "commonSettings": "常用设置",
+  "noSettings": "未找到匹配的设置，试试其他关键词",
+  "remote": "遥控器",
+  "motionKeyword": "动效",
+  "radiusKeyword": "圆角",
+  "themeColor": "主题色",
+  "miniKeyword": "小窗",
+  "speedKeyword": "倍速",
+  "privateKeyword": "无痕",
+  "barKeyword": "底栏",
+  "systemShare": "系统分享",
+  "copyLink": "复制链接",
+  "shareFailed": "此设备无法调起系统分享，请选择复制链接",
+  "searchHome": "搜索视频、动态、用户",
+  "splitRatio": "分栏比例",
+  "resizeHelp": "左右调整，双击恢复默认比例",
+  "studioLogin": "登录后管理作品和草稿",
+  "resumeUpload": "继续投稿",
+  "resumeWriting": "继续写",
+  "workAndDrafts": "创作与草稿",
+  "pending": "审核中",
+  "approved": "已通过",
+  "rejected": "未通过",
+  "noWorks": "这里还没有作品",
+  "members": "成员",
+  "views": "浏览",
+  "noMatchingWorks": "没有匹配的作品",
+  "moreWorks": "可继续加载更多作品。",
+  "loadRetry": "加载失败 · 重试",
+  "workActions": "作品操作",
+  "copied": "已复制",
+  "copyWorkTitle": "复制作品标题",
+  "copyDescription": "复制简介或正文",
+  "repost": "转载",
+  "original": "自制",
+  "other": "其他",
+  "remix": "鬼畜",
+  "vocaloid": "人力 VOCALOID",
+  "drama": "剧场",
+  "game": "游戏",
+  "nostalgia": "怀旧",
+  "music": "音乐",
+  "changeCover": "更换封面",
+  "chooseCover": "选择封面",
+  "videoUploaded": "已上传视频",
+  "replaceVideo": "更换视频",
+  "chooseVideo": "选择视频",
+  "copyright": "版权类型",
+  "anonymous": "匿名用户",
+  "backspace": "退格",
+  "offline": "未开播",
+  "savedForLater": "已加入稍后再看",
+  "titleKeyword": "标题关键词",
+  "creator": "UP 主",
+  "individualVideo": "单个视频",
+  "enterKeyword": "输入标题关键词",
+  "enterCreatorId": "输入 UP 主 UID",
+  "enterVideoNumber": "输入视频 OV 号",
+  "duplicateRule": "这条规则已存在",
+  "unblocked": "已解除屏蔽",
+  "blocked": "已屏蔽",
+  "blockHelp": "在浏览、搜索和相关推荐中隐藏匹配的视频。关键词不区分大小写，UP 主按 UID 识别。仅对本机当前账号生效。",
+  "unblock": "解除屏蔽",
+  "language": "界面语言",
+  "languageGroup": "语言",
+  "playbackSection": "播放",
+  "playCount": "播放",
+  "viewedAt": "看到 {time}",
+  "@viewedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "today": "今天 {time}",
+  "@today": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "yesterday": "昨天 {time}",
+  "@yesterday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "videoLink": "视频 OV{id}",
+  "@videoLink": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      }
+    }
+  },
+  "postLink": "动态 OB{id}",
+  "@postLink": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      }
+    }
+  },
+  "userLink": "用户 OID{id}",
+  "@userLink": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      }
+    }
+  },
+  "mediaLink": "素材 OMID{id}",
+  "@mediaLink": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      }
+    }
+  },
+  "channelLink": "频道 {id}",
+  "@channelLink": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      }
+    }
+  },
+  "artLink": "静画 {id}",
+  "@artLink": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      }
+    }
+  },
+  "liveLink": "直播间 {id}",
+  "@liveLink": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      }
+    }
+  },
+  "sourceNumber": "线路 {number}",
+  "@sourceNumber": {
+    "placeholders": {
+      "number": {
+        "type": "Object"
+      }
+    }
+  },
+  "downloadStatus": "视频请求失败（{code}），请重试",
+  "@downloadStatus": {
+    "placeholders": {
+      "code": {
+        "type": "Object"
+      }
+    }
+  },
+  "sizeLimit": "文件超过限制（最大 {limit} MB）",
+  "@sizeLimit": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "uploadStatus": "文件上传失败（{code}）",
+  "@uploadStatus": {
+    "placeholders": {
+      "code": {
+        "type": "Object"
+      }
+    }
+  },
+  "skipSeconds": "快退 / 快进 {seconds} 秒",
+  "@skipSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "playingAt": "{speed} 播放中",
+  "@playingAt": {
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "secondsDelta": "{delta} 秒",
+  "@secondsDelta": {
+    "placeholders": {
+      "delta": {
+        "type": "String"
+      }
+    }
+  },
+  "liveViewers": "直播中  ·  {count} 人观看",
+  "@liveViewers": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "switchSource": "切换至{source}",
+  "@switchSource": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "backupNotice": "{source}不可用，已切换至{backup}",
+  "@backupNotice": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "backup": {
+        "type": "String"
+      }
+    }
+  },
+  "sourceChanged": "已切换至{source}",
+  "@sourceChanged": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "skipAhead": "快进 {seconds} 秒",
+  "@skipAhead": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "skipBack": "快退 {seconds} 秒",
+  "@skipBack": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "videoViews": "{count} 次播放",
+  "@videoViews": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "postViews": "{count} 浏览",
+  "@postViews": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "commentCount": "评论 {count}",
+  "@commentCount": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "replyTo": "回复 {author}",
+  "@replyTo": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "showReplies": "查看 {count} 条回复  ›",
+  "@showReplies": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulletSent": "弹幕已发送 · {time}",
+  "@bulletSent": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "sendFailed": "发送失败 · {reason}",
+  "@sendFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "sendBulletAt": "发送弹幕 · {time}",
+  "@sendBulletAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "recallFailed": "撤回失败 · {reason}",
+  "@recallFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "notSent": "未发送 · {reason}",
+  "@notSent": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "retryIssue": "{reason} · 重试",
+  "@retryIssue": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "videoSingular": "视频",
+  "postSingular": "动态",
+  "submitQuestion": "提交这条{type}？",
+  "@submitQuestion": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "updateDraft": "云端已有的{type}草稿将被更新。",
+  "@updateDraft": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "submitted": "{type}已提交",
+  "@submitted": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "checkSubmission": "草稿已保存，投稿未确认，请先检查作品列表 · {reason}",
+  "@checkSubmission": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "saveUnconfirmed": "{action}失败，内容已保留 · {reason}",
+  "@saveUnconfirmed": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "tagsAdded": "已添加 {count} 个标签，最多 10 个",
+  "@tagsAdded": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "forwarded": "转发自 OB{id}",
+  "@forwarded": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      }
+    }
+  },
+  "linkedId": "关联视频 · {id}",
+  "@linkedId": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      }
+    }
+  },
+  "mediaNumber": "素材 #{id}",
+  "@mediaNumber": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      }
+    }
+  },
+  "membersJoined": "{count} 人加入",
+  "@membersJoined": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "imageCount": "{count} 张",
+  "@imageCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "viewCount": "{count} 次浏览",
+  "@viewCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadComplete": "缓存完成 · {title}",
+  "@downloadComplete": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryId": "分区 {id}",
+  "@categoryId": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      }
+    }
+  },
+  "loginToView": "登录后查看{section}",
+  "@loginToView": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "noResults": "没有找到相关{section}，试试其他关键词",
+  "@noResults": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "imageIndex": "第 {index} 张，共 {count} 张",
+  "@imageIndex": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "artIndex": "静画，第 {index} 张",
+  "@artIndex": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "imageInsertFailed": "图片插入失败 · {reason}",
+  "@imageInsertFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "noLocal": "暂无{section}",
+  "@noLocal": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "historyLoaded": "已加载 {count} 条",
+  "@historyLoaded": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "matchingRows": "匹配 {count} 条",
+  "@matchingRows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyRows": "{count} 条",
+  "@historyRows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "matchingItems": "匹配 {count} 项",
+  "@matchingItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsTotal": "{count} 项",
+  "@itemsTotal": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "usedSpace": "已占用 {size}",
+  "@usedSpace": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "searchIn": "搜索{category}",
+  "@searchIn": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "partialLogin": "OTTOhub 已登录，otoo.live 未登录。{issue}",
+  "@partialLogin": {
+    "placeholders": {
+      "issue": {
+        "type": "String"
+      }
+    }
+  },
+  "liveWarning": "OTTOhub 已登录，otoo.live：{issue}",
+  "@liveWarning": {
+    "placeholders": {
+      "issue": {
+        "type": "String"
+      }
+    }
+  },
+  "loginTo": "登录 {site}",
+  "@loginTo": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "profileFailed": "资料加载失败 · {reason}",
+  "@profileFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "unfollowQuestion": "取消关注 {name}？",
+  "@unfollowQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "messageSource": "来自 · {title}",
+  "@messageSource": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "restored": "已恢复「{name}」",
+  "@restored": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "moveUpName": "上移{name}",
+  "@moveUpName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "moveDownName": "下移{name}",
+  "@moveDownName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hideName": "隐藏{name}",
+  "@hideName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tvSearchHint": "搜索{category}、输入编号或粘贴链接",
+  "@tvSearchHint": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "searchHint": "搜索{category}或粘贴链接",
+  "@searchHint": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "openLink": "直达{label}",
+  "@openLink": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "searchFor": "搜{category}  “{query}”",
+  "@searchFor": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteWord": "删除 {word}",
+  "@deleteWord": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "localRecords": "本机共 {count} 条记录",
+  "@localRecords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "columns": "{count} 列",
+  "@columns": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "rows": "{count} 行",
+  "@rows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "localRules": "本机 · {count} 条规则",
+  "@localRules": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "loadingSection": "正在加载{section}",
+  "@loadingSection": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "leftWidth": "左侧 {percent}%",
+  "@leftWidth": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsLoaded": "已加载 {count} 项",
+  "@itemsLoaded": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "totalLikes": "{count} 获赞",
+  "@totalLikes": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "likesCount": "{count} 赞",
+  "@likesCount": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "commentsCount": "{count} 评论",
+  "@commentsCount": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "copyId": "复制编号 · {id}",
+  "@copyId": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      }
+    }
+  },
+  "collaboration": "联合投稿 · {count} 位参与者",
+  "@collaboration": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "showImage": "查看第 {index} 张图片",
+  "@showImage": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "watching": "{count} 人观看",
+  "@watching": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "likeCount": "{count} 个赞",
+  "@likeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "promptRequired": "请{prompt}",
+  "@promptRequired": {
+    "placeholders": {
+      "prompt": {
+        "type": "String"
+      }
+    }
+  },
+  "addRule": "添加{type}",
+  "@addRule": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "noRules": "暂无屏蔽的{type}",
+  "@noRules": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "follow": "关注",
+  "registerLink": "还没有账号？注册",
+  "resetLink": "忘记密码？",
+  "returnToLogin": "返回登录",
+  "registerAccount": "注册账号",
+  "resetPassword": "重置密码",
+  "registrationHelp": "使用邮箱注册 OTTOhub 账号，注册成功后返回登录。",
+  "passwordHelp": "使用绑定的邮箱重置 OTTOhub 主站密码。",
+  "email": "邮箱",
+  "invalidEmail": "请输入有效的邮箱地址",
+  "verificationCode": "邮箱验证码",
+  "checkCode": "请输入邮箱验证码",
+  "sendCode": "获取验证码",
+  "sentCode": "验证码已发送，请检查邮箱",
+  "resendCode": "{seconds} 秒后重发",
+  "@resendCode": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "newPassword": "新密码",
+  "confirmPassword": "确认密码",
+  "passwordMismatch": "两次输入的密码不一致",
+  "registerSuccess": "注册成功，请登录",
+  "resetSuccess": "密码已重置，请重新登录",
+  "invalidCode": "验证码错误或已过期，请重新获取",
+  "emailTaken": "该邮箱已注册，可直接登录或找回密码",
+  "emailUnknown": "该邮箱尚未注册",
+  "passwordRejected": "密码不符合要求，请换一个密码",
+  "accountRequestFailed": "操作失败，请检查填写的内容后重试",
+  "agreeDocuments": "我已阅读并同意 OTTOhub 的隐私政策和用户协议",
+  "serviceTerms": "用户协议",
+  "servicePrivacy": "隐私政策",
+  "accountNumber": "UID {id}",
+  "@accountNumber": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "phraseHero": "厉害！",
+  "phraseLove": "很喜欢！",
+  "phraseNice": "不错",
+  "phraseNutrition": "学到了",
+  "creatorIntroHint": "简单介绍视频内容，支持 Markdown",
+  "postEditorHint": "支持 Markdown",
+  "openDestination": "启动时打开的页面",
+  "lastDestination": "上次使用的页面（无痕时除外）",
+  "homeStartTab": "首页默认频道",
+  "timelineStartTab": "动态默认栏目",
+  "discoverStartTab": "发现默认栏目",
+  "smartTimeline": "登录后看关注，游客看全部",
+  "navigationHint": "按顺序显示入口，至少保留两项。「我的」保留设置入口。",
+  "availableItems": "可添加",
+  "selectedItems": "已显示",
+  "addName": "添加{name}",
+  "@addName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileShortcuts": "我的快捷入口",
+  "profileShortcutHint": "选择账号卡片下方的入口并排序。可以全部隐藏。",
+  "profileColumns": "每行最多显示",
+  "previewLimit": "每组预览视频数",
+  "previewAmount": "{count} 个",
+  "@previewAmount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "themeShortcut": "显示明暗切换按钮",
+  "showSearchAvatar": "搜索栏显示头像",
+  "showSearchMessages": "搜索栏显示消息入口",
+  "fullscreenShortcuts": "全屏按钮排序与显示",
+  "fullscreenShortcutHint": "选择全屏右上角的操作并排序。不能缓存的视频会自动略过缓存按钮。",
+  "defaultSearchTab": "默认搜索范围",
+  "focusSearch": "打开搜索时自动聚焦输入框",
+  "displaySearchHistory": "显示搜索历史",
+  "displaySearchHistoryHelp": "隐藏后保留历史记录，无痕浏览时始终隐藏",
+  "quickBullets": "弹幕快捷语",
+  "quickPhraseHelp": "点按填入光标位置，确认后再发送",
+  "editPhrases": "编辑常用语",
+  "customPhraseHint": "每行一句，最多 8 句，每句最多 24 个字。仅保存在本机当前账号下，留空恢复默认。",
+  "invalidPhrases": "最多 8 句，每句不超过 24 个字",
+  "builtinPhrases": "使用当前语言的默认短语",
+  "customPhrases": "已自定义 {count} 句",
+  "@customPhrases": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "phraseTooLong": "剩余字数不足，无法插入整句",
+  "tvHistory": "侧栏显示观看历史",
+  "tvSaved": "侧栏显示稍后再看",
+  "showViews": "显示播放量和直播人数",
+  "showLikes": "显示点赞数",
+  "showDuration": "显示视频时长",
+  "showDate": "显示发布日期",
+  "showDateHelp": "显示在封面下方或右侧，宽度不足时自动省略",
+  "queueBadge": "封面显示稍后再看标记",
+  "submitVideoHint": "向 OTTOhub 投稿视频",
+  "noChatMessages": "聊天室还没有消息",
+  "channelHeading": "频道广场",
+  "channelIntro": "浏览频道，找到共同话题",
+  "siteMotto": "视频与社区",
+  "memeGlossary": "梗体中文对照表",
+  "memeGlossaryHint": "搜索普通说法或梗体用词",
+  "memeGuide": "打开开关使用梗体，关闭后该条用简体中文。",
+  "memeInactive": "这些选择会在使用梗体中文时生效。",
+  "memeCount": "已启用 {count} 条",
+  "@memeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "memeEmpty": "没有匹配的词条",
+  "memeDisabled": "已关闭",
+  "memeEnableAll": "全部开启",
+  "memeRestore": "已恢复全部梗体用词",
+  "memeWeb": "官方网页",
+  "memeAndroid": "官方安卓端",
+  "memeSekiya": "本应用改写",
+  "memeOnlyOfficial": "仅保留官方原句",
+  "memeFiltered": "已改为仅使用官方原句",
+  "memeOriginal": "官方原句",
+  "hotPostsLabel": "热门",
+  "memeSectionAccount": "账号与登录",
+  "memeSectionFavorites": "收藏与预览",
+  "memeSectionDiscovery": "浏览与搜索",
+  "memeSectionPlayer": "播放与历史",
+  "memeSectionBullets": "弹幕",
+  "memeSectionConversation": "评论与消息",
+  "memeSectionCreator": "创作",
+  "memeSectionAppearance": "外观",
+  "favoriteVideos": "收藏视频",
+  "favoritePosts": "收藏动态",
+  "favoriteStartTab": "打开我的收藏时显示",
+  "noFavoritePosts": "还没有收藏动态",
+  "favoritePostsHelp": "在动态详情点「收藏」，就能在这里找到它。",
+  "favoriteError": "收藏操作失败",
+  "favoriteListError": "获取收藏列表失败，请稍后重试",
+  "bulletSendError": "弹幕发送失败",
+  "bulletPosition": "弹幕位置",
+  "bulletColor": "弹幕颜色",
+  "retapAction": "再次点当前导航",
+  "retapOff": "保持当前位置",
+  "retapTop": "回到顶部",
+  "retapRefresh": "回到顶部，已在顶部时刷新",
+  "tvFavorites": "侧栏显示我的收藏",
+  "tvDownloads": "侧栏显示离线缓存",
+  "serviceRules": "平台内容审核规范",
+  "chatConnecting": "正在连接聊天室…",
+  "chatReady": "已连接",
+  "chatRetrying": "正在等待重连",
+  "chatDenied": "无法进入，请检查主站登录状态",
+  "chatOffline": "已断开",
+  "chatReadOnly": "只读模式",
+  "chatReconnect": "重新连接",
+  "chatOnline": "{count} 人在线",
+  "@chatOnline": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatMuted": "你已被禁言",
+  "chatUntil": "禁言至 {time}",
+  "@chatUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "chatPin": "置顶公告",
+  "chatHint": "发到公共聊天室",
+  "chatOptions": "聊天室设置",
+  "chatBlocked": "聊天室屏蔽名单",
+  "chatNoBlocks": "聊天室屏蔽名单为空",
+  "chatBlock": "在聊天室屏蔽",
+  "chatBlockHelp": "在聊天室屏蔽 {name} 的消息和引用，主站的关注和屏蔽不受影响。",
+  "@chatBlockHelp": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatDelete": "删除自己发出的这条公开消息？",
+  "chatUnknown": "未收到发送确认。请先查看消息列表，再决定是否重发。",
+  "chatRefused": "发送失败，草稿已保留",
+  "chatTooFast": "发送太频繁，稍后再试",
+  "chatSensitive": "消息未通过内容检查，请修改",
+  "chatQuoteInvalid": "原消息不可用，请取消引用",
+  "chatQuoteHidden": "原消息已删除或被屏蔽",
+  "chatLimit": "消息最多 300 字，部分表情占两格",
+  "chatActionFailed": "操作未确认，请刷新后检查",
+  "chatTime": "显示发送时间",
+  "chatPinned": "显示置顶公告",
+  "chatCompact": "紧凑排列消息",
+  "chatEnter": "按回车发送",
+  "chatLatest": "回到最新消息",
+  "chatRoomHelp": "公开消息对聊天室成员可见。请勿发送密码、验证码或联系方式。",
+  "pageTabs": "页面栏目",
+  "pageTabHelp": "调整栏目顺序，至少保留一项。隐藏默认栏目后会打开第一项。",
+  "timelineTabs": "动态栏目",
+  "exploreTabs": "发现栏目",
+  "searchTabs": "搜索分类",
+  "messagesTabs": "消息栏目",
+  "authorTabs": "个人空间作品栏目",
+  "studioTabs": "创作中心栏目",
+  "collectionTabs": "{name}栏目",
+  "@collectionTabs": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hiddenWorks": "当前显示的栏目中没有公开作品",
+  "editTabs": "编辑栏目",
+  "reportContent": "举报",
+  "reportTarget": "举报对象",
+  "reportTip": "请说明具体问题，避免填写联系方式等隐私信息。提交后由平台处理。",
+  "reportReason": "举报原因",
+  "reportSend": "提交举报",
+  "reportDone": "举报已提交给平台",
+  "reportFailed": "未确认提交成功，已保留填写内容",
+  "reportVideo": "视频",
+  "reportPost": "动态",
+  "reportVideoComment": "视频评论",
+  "reportPostComment": "动态评论",
+  "reportAvatar": "头像",
+  "reportHorizontal": "横版封面",
+  "reportVertical": "竖版封面",
+  "reportMedia": "素材",
+  "siteBlocks": "主站黑名单",
+  "siteBlock": "主站拉黑",
+  "siteUnblock": "解除主站拉黑",
+  "siteBlocksHelp": "同步到 OTTOhub 账号。聊天室屏蔽和本机视频过滤单独管理。",
+  "siteNoBlocks": "主站黑名单为空",
+  "siteActions": "用户安全选项",
+  "siteBlockFailed": "主站操作未确认，请稍后检查黑名单",
+  "editProfile": "编辑个人资料",
+  "profileName": "昵称",
+  "profileBio": "个人简介",
+  "profilePublic": "昵称和简介会显示在你的公开个人空间。",
+  "profileSaved": "个人资料已更新",
+  "profileError": "资料未确认保存，请检查内容后重试",
+  "profileSaveConfirm": "将这些修改保存到 OTTOhub？",
+  "profileDiscard": "放弃本次资料修改？",
+  "profileLeave": "放弃修改",
+  "privacyCenter": "隐私与社区安全",
+  "privacyEntryHint": "数据使用、清理记录、服务条款、审核规范与账号注销",
+  "clientNotice": "Sekiya 数据使用说明",
+  "clientIndependent": "Sekiya 是第三方客户端。浏览时会向 OTTOhub、图片和音视频服务请求内容，服务方可接收 IP 地址和请求的内容标识。搜索词会发给搜索服务。",
+  "clientAccounts": "登录信息会发给所选站点。选择记住登录时，登录凭据保存在系统安全存储中。客户端不保存密码。主站和 otoo.live 的登录分别管理，退出其中一个不会退出另一个。",
+  "clientLocal": "设置保存在设备上。观看进度、搜索历史、稍后再看、过滤规则、常用语和下载按账号区分。退出后这些本机数据仍会保留。登录后播放进度也可同步到主站。",
+  "clientCommunity": "发布的动态、评论、弹幕和聊天室发言可能公开。进入聊天室会用主站登录凭据换取聊天会话。私信和举报发送给平台。未发送的聊天草稿只放在内存中。选择上传的文件会发给平台或其存储服务。",
+  "clientOther": "直播由 otoo.live 和对应播放线路提供。分享会把所选内容交给系统分享功能，复制会写入剪贴板。无痕模式会暂停记录搜索和播放进度，仍会向服务方请求内容。",
+  "localData": "管理本机数据",
+  "localDataHelp": "仅影响当前账号的本机记录。云端数据、下载文件和稍后再看分别管理。",
+  "accountRights": "账号资料与注销",
+  "accountRightsHelp": "要申请注销 OTTOhub 账号，请在官方客户端的反馈入口联系平台，具体以最新隐私政策为准。退出登录或清空本机记录都不会注销账号。直播账号请单独联系 otoo.live。",
+  "communityHelp": "举报与屏蔽",
+  "communityHelpText": "在视频、动态、评论或素材上选择举报。通过个人空间右上角菜单可拉黑用户或举报头像和封面。聊天室里点按消息可屏蔽发言人。对于没有举报入口的内容，请在官方客户端反馈并说明内容编号。",
+  "platformDocuments": "OTTOhub 服务文件",
+  "siteChangeBlock": "主站拉黑或解除拉黑",
+  "bulletReports": "举报弹幕",
+  "bulletReportHint": "选择要举报的弹幕",
+  "levelPoints": "{count} 经验",
+  "@levelPoints": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "nextLevel": "还差 {count} 经验升级",
+  "@nextLevel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "creatorFilter": "选择 UP 主",
+  "moreCreators": "更多 UP 主",
+  "creatorEmpty": "这位 UP 主还没有动态",
+  "creatorRetry": "重新加载 UP 主",
+  "mdHeading": "二级标题",
+  "mdBold": "粗体",
+  "mdItalic": "斜体",
+  "mdStrike": "删除线",
+  "mdQuote": "引用段落",
+  "mdList": "无序列表",
+  "mdOrdered": "有序列表",
+  "mdCode": "行内代码",
+  "mdBlock": "代码块",
+  "mdLink": "插入链接",
+  "mdUndo": "撤销编辑",
+  "mdRedo": "重做编辑",
+  "preloadPage": "预加载下一页",
+  "preloadPageHelp": "浏览列表时提前获取下一页内容，可能增加流量消耗",
+  "messageBadge": "消息入口角标",
+  "badgeDot": "红点",
+  "badgeNumber": "未读数量",
+  "splitLine": "显示分栏分割线",
+  "splitLineHelp": "关闭后只保留拖动手柄，双击手柄可恢复默认比例",
+  "videoAutoplayHelp": "打开视频详情或离线视频时自动播放",
+  "liveAutoplay": "进入直播间自动播放",
+  "switchAccount": "切换账号",
+  "addAccount": "添加账号",
+  "currentAccount": "当前账号",
+  "removeAccount": "移除账号",
+  "removeAccountHelp": "移除此设备上的登录信息，仍会保留该账号的本地记录。",
+  "accountSwitchHelp": "勾选「保持登录」的主站账号可以直接切换。直播账号单独管理。",
+  "temporaryAccount": "当前账号未保持登录，切换后需要重新登录。",
+  "mainExpired": "账号登录已过期，请重新登录",
+  "relations": "关注与粉丝",
+  "noFollowingUsers": "还没有关注任何人",
+  "noFans": "还没有粉丝",
+  "noRelationAccess": "该列表暂不可见",
+  "firstSetup": "初始设置",
+  "welcomeTitle": "欢迎使用 Sekiya",
+  "welcomeHelp": "先选一种顺眼的语言和外观，随时可以在设置里调整。",
+  "welcomePlay": "想怎么开始播放？",
+  "welcomePlayHelp": "分别设置视频和直播，顺便选好消息提醒。",
+  "welcomeSkip": "跳过",
+  "welcomeNext": "下一步",
+  "welcomeDone": "开始使用",
+  "exportVideo": "导出视频",
+  "exportComplete": "视频已导出",
+  "exportFailed": "导出失败，请检查文件和保存位置",
+  "exportBusy": "正在导出",
+  "notificationsUnread": "有未读消息"
+}
