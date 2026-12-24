@@ -51,6 +51,7 @@ class VideoTile extends StatefulWidget {
     this.horizontal = false,
     this.preview,
     this.showOverlay = true,
+    this.removeSaved,
     this.node,
     this.onFocused,
     this.autofocus = false,
@@ -62,6 +63,7 @@ class VideoTile extends StatefulWidget {
   final FocusNode? node;
   final ValueChanged<Object?> open;
   final VoidCallback? onFocused;
+  final VoidCallback? removeSaved;
   final bool autofocus, showOverlay, horizontal;
   @override
   State<VideoTile> createState() => _VideoTileState();
@@ -134,6 +136,7 @@ class _VideoTileState extends State<VideoTile> {
     final cover = VideoCover(
       tag: tag,
       preview: widget.preview,
+      repairSaved: widget.removeSaved != null,
       item: item,
       ratio: widget.ratio,
       focused: tv && focused,
@@ -163,11 +166,12 @@ class _VideoTileState extends State<VideoTile> {
       style: TextStyle(fontSize: tv ? 15 : 12, height: 1.45, color: colors.onSurfaceVariant),
     );
     final body = InkWell(
+      enableFeedback: false,
       focusNode: widget.node,
       autofocus: widget.autofocus,
       focusColor: tv ? Colors.transparent : null,
       onFocusChange: _focus,
-      onTap: () => widget.open(tag),
+      onTap: context.touchAction(() => widget.open(tag)),
       onLongPress: () => _menu(context, item),
       onSecondaryTap: () => _menu(context, item),
       child: widget.horizontal
@@ -288,7 +292,16 @@ class _VideoTileState extends State<VideoTile> {
           Positioned(
             right: 0,
             bottom: 0,
-            child: _MoreButton(onPressed: () => _menu(context, item)),
+            child: widget.removeSaved == null
+                ? _MoreButton(onPressed: () => _menu(context, item))
+                : IconButton(
+                    tooltip: context.l10n.remove,
+                    alignment: Alignment.bottomRight,
+                    padding: const EdgeInsets.fromLTRB(0, 0, 4, 4),
+                    iconSize: 20,
+                    icon: const Icon(Icons.remove_circle_outline_rounded),
+                    onPressed: context.touchAction(widget.removeSaved),
+                  ),
           ),
         ],
       ),
@@ -296,6 +309,7 @@ class _VideoTileState extends State<VideoTile> {
   }
 
   void _menu(BuildContext context, Entry item) {
+    context.touch(TouchStrength.medium);
     final shelf = context.read<Shelf>();
     final tv = context.read<Preferences>().tv;
     final route = Navigator.of(context).context;
@@ -324,8 +338,12 @@ class _VideoTileState extends State<VideoTile> {
               shelf.contains(item) ? context.l10n.removeSaved : context.l10n.addToWatchLater,
             ),
             onTap: () {
-              shelf.toggle(item);
               Navigator.pop(ctx);
+              if (widget.removeSaved case final remove?) {
+                remove();
+              } else {
+                shelf.toggle(item);
+              }
             },
           ),
           if (ContentLink.of(item.kind, item.id) case final link?)

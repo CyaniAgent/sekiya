@@ -4,13 +4,16 @@ import 'package:provider/provider.dart';
 
 import 'unread_badge.dart';
 import '../l10n/strings.dart';
-import 'reading_selection.dart';
 import '../data/accounts.dart';
 import '../data/preferences.dart';
 import '../domain/content.dart';
 import '../domain/inline_images.dart';
+import '../domain/message_quote.dart';
 import 'inline_body.dart';
+import 'chat_quote.dart';
+import 'browse.dart';
 import 'core.dart';
+import 'motion.dart';
 
 String _stamp(BuildContext context, String raw) {
   final n = int.tryParse(raw);
@@ -27,6 +30,9 @@ class MessageRow extends StatelessWidget {
     this.open,
     this.onReply,
     this.onRecall,
+    this.onPinChanged,
+    this.onQuoteTap,
+    this.pinned = false,
     this.selected = false,
     this.autofocus = false,
     super.key,
@@ -34,7 +40,9 @@ class MessageRow extends StatelessWidget {
   final Entry item;
   final Feed feed;
   final VoidCallback? open, onReply, onRecall;
-  final bool autofocus, selected;
+  final ValueChanged<bool>? onPinChanged;
+  final ValueChanged<String>? onQuoteTap;
+  final bool autofocus, selected, pinned;
 
   @override
   Widget build(BuildContext context) {
@@ -46,14 +54,39 @@ class MessageRow extends StatelessWidget {
     if (feed == Feed.inbox) {
       final prefs = context.watch<Preferences>();
       final preview = prefs.on(Option.messagePreview) && !prefs.on(Option.privateMode);
-      return ListTile(
+      final pin = onPinChanged;
+      Future<void> menu() async {
+        if (pin == null) return;
+        final choice = await showActionSheet<bool>(
+          context,
+          title: name,
+          actions: [
+            (
+              !pinned,
+              pinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
+              pinned ? context.l10n.unpinConversation : context.l10n.pinConversation,
+            ),
+          ],
+        );
+        if (choice != null && context.mounted) pin(choice);
+      }
+
+      final tile = ListTile(
+        enableFeedback: false,
         selected: selected,
         selectedTileColor: c.secondaryContainer,
         selectedColor: c.onSecondaryContainer,
         autofocus: autofocus,
-        onTap: open,
+        onTap: context.touchAction(open),
+        onLongPress: pin == null ? null : menu,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
         leading: UnreadBadge(count: item.unread, child: Avatar(item.avatar, size: 46)),
+        trailing: pinned
+            ? Tooltip(
+                message: context.l10n.pinnedConversation,
+                child: const Icon(Icons.push_pin_rounded, size: 18),
+              )
+            : null,
         title: LayoutBuilder(
           builder: (context, box) {
             final compact = box.maxWidth < MediaQuery.textScalerOf(context).scale(192);
@@ -85,7 +118,11 @@ class MessageRow extends StatelessWidget {
                 if (item.description.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(
-                    preview ? InlineImages(item.description).preview() : context.l10n.messageHidden,
+                    preview
+                        ? InlineImages(
+                            MessageQuote.parse(item.description)?.body ?? item.description,
+                          ).preview()
+                        : context.l10n.messageHidden,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(color: c.onSurfaceVariant),
@@ -97,19 +134,48 @@ class MessageRow extends StatelessWidget {
           },
         ),
       );
+      return pin == null
+          ? tile
+          : CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.contextMenu): menu,
+                const SingleActivator(LogicalKeyboardKey.f10, shift: true): menu,
+              },
+              child: GestureDetector(onSecondaryTap: menu, child: tile),
+            );
     }
     final conversation = feed == Feed.conversation;
     final own = conversation && item.uid == context.select<Accounts, String>((a) => a.owner);
     final system = feed == Feed.notices;
     final align = own ? CrossAxisAlignment.end : CrossAxisAlignment.start;
+    final quote = conversation ? MessageQuote.parse(item.description) : null;
+    final style = theme.textTheme.bodyMedium?.copyWith(
+      height: 1.52,
+      color: own ? c.onPrimaryContainer : c.onSurface,
+    );
     Widget body([VoidCallback? onImageMenu]) => InlineBody(
       onImageMenu: onImageMenu,
       item.description,
       selectable: !conversation,
-      style: theme.textTheme.bodyMedium?.copyWith(
-        height: 1.52,
-        color: own ? c.onPrimaryContainer : c.onSurface,
-      ),
+      style: style,
+    );
+    Widget message(VoidCallback onImageMenu) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (quote != null)
+          ChatQuotePreview(
+            quote.preview.isEmpty ? context.l10n.quotedMessage : quote.preview,
+            onTap: onQuoteTap == null ? null : () => onQuoteTap!(quote.id),
+          ),
+        BodyText(
+          quote?.body ?? item.description,
+          chat: true,
+          selectable: false,
+          style: style,
+          onImageMenu: onImageMenu,
+        ),
+      ],
     );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -155,7 +221,7 @@ class MessageRow extends StatelessWidget {
                     own: own,
                     onReply: onReply,
                     onRecall: own ? onRecall : null,
-                    child: body,
+                    child: message,
                   )
                 else
                   body(),
@@ -213,62 +279,15 @@ class _MessageBubble extends StatelessWidget {
   final VoidCallback? onReply, onRecall;
 
   Future<void> _open(BuildContext context) async {
-    final box = context.findRenderObject()! as RenderBox;
-    final overlay = Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
-    final bounds = box.localToGlobal(Offset.zero, ancestor: overlay) & box.size;
-    final c = Theme.of(context).colorScheme;
-    const gap = 6.0;
-    final rowHeight = (MediaQuery.textScalerOf(context).scale(14) * 1.5 + 16).clamp(48.0, 120.0);
-    final height = 16 + rowHeight * (onRecall == null ? 2 : 3);
-    final below = overlay.size.height - MediaQuery.paddingOf(context).bottom - bounds.bottom;
-    final above = bounds.top - MediaQuery.paddingOf(context).top;
-    final y = below >= height + gap + 8 || below > above
-        ? bounds.bottom + gap
-        : bounds.top - height - gap;
-    final anchor = Offset(own ? bounds.right : bounds.left, y);
-    PopupMenuItem<_Action> option(
-      _Action action,
-      IconData icon,
-      String label, {
-      bool enabled = true,
-    }) {
-      final color = action == _Action.recall ? c.error : null;
-      return PopupMenuItem(
-        value: action,
-        height: rowHeight,
-        enabled: enabled,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 20, color: color),
-            const SizedBox(width: 12),
-            Flexible(
-              child: Text(label, style: TextStyle(color: color)),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final choice = await showMenu<_Action>(
-      context: context,
-      requestFocus: true,
-      semanticLabel: context.l10n.messageActions,
-      position: RelativeRect.fromRect(anchor & Size.zero, Offset.zero & overlay.size),
-      constraints: const BoxConstraints(minWidth: 148, maxWidth: 280),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      elevation: 3,
-      shadowColor: c.shadow.withValues(alpha: .22),
-      color: c.surfaceContainerHigh,
-      items: [
-        option(
-          _Action.reply,
-          Icons.reply_rounded,
-          context.l10n.quoteReply,
-          enabled: onReply != null,
-        ),
-        option(_Action.copy, Icons.copy_rounded, context.l10n.copy),
-        if (onRecall != null) option(_Action.recall, Icons.undo_rounded, context.l10n.recall),
+    final l = context.l10n;
+    final choice = await showActionSheet<_Action>(
+      context,
+      title: l.messageActions,
+      actions: [
+        if (onReply != null) (_Action.reply, Icons.reply_rounded, l.quoteReply),
+        (_Action.copy, Icons.copy_rounded, l.copy),
+        (_Action.select, Icons.text_fields_rounded, l.selectMessageText),
+        if (onRecall != null) (_Action.recall, Icons.undo_rounded, l.recall),
       ],
     );
     if (!context.mounted) return;
@@ -278,6 +297,23 @@ class _MessageBubble extends StatelessWidget {
       case _Action.copy:
         await Clipboard.setData(ClipboardData(text: text));
         if (context.mounted) toast(context, context.l10n.messageCopied);
+      case _Action.select:
+        final quote = MessageQuote.parse(text);
+        await showDialog<void>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            title: Text(l.selectMessageText),
+            content: SingleChildScrollView(
+              child: SelectableText(quote == null ? text : '> ${quote.preview}\n\n${quote.body}'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: dialog.touchAction(() => Navigator.pop(dialog)),
+                child: Text(l.close),
+              ),
+            ],
+          ),
+        );
       case _Action.recall:
         onRecall?.call();
       case null:
@@ -301,17 +337,13 @@ class _MessageBubble extends StatelessWidget {
         color: own ? c.primaryContainer : c.surfaceContainerHigh,
         borderRadius: radius,
         child: InkWell(
+          enableFeedback: false,
           onLongPress: open,
           onSecondaryTap: open,
           borderRadius: radius,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: ReadingSelection(
-              fullText: text,
-              onReply: onReply,
-              onRecall: onRecall,
-              child: child(open),
-            ),
+            child: child(open),
           ),
         ),
       ),
@@ -319,4 +351,4 @@ class _MessageBubble extends StatelessWidget {
   }
 }
 
-enum _Action { reply, copy, recall }
+enum _Action { reply, copy, select, recall }

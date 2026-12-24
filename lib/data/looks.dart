@@ -11,7 +11,6 @@ enum LookGroup {
     [
       Option.hideSearchBar,
       Option.hideBottomBar,
-      Option.quickTop,
       Option.railLabels,
       Option.animateFocus,
       Option.tvRailLabels,
@@ -101,8 +100,9 @@ enum LookGroup {
       Option.heroMini,
       Option.animateBars,
       Option.haptics,
+      Option.predictiveBack,
     ],
-    [Choice.motionStyle, Choice.motionSpeed, Choice.pageMotion],
+    [Choice.motionStyle, Choice.motionSpeed, Choice.pageMotion, Choice.predictiveBackStyle],
   ),
   viewer(
     [Option.galleryTools, Option.swipeClose, Option.snapMini, Option.miniOnTap],

@@ -1,11 +1,15 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../data/accounts.dart';
 import '../data/preferences.dart';
 import '../l10n/app_language.dart';
 import '../l10n/strings.dart';
+import 'core.dart';
+import 'login.dart';
 import 'motion.dart';
 
 class WelcomePage extends StatefulWidget {
@@ -15,13 +19,15 @@ class WelcomePage extends StatefulWidget {
   State<WelcomePage> createState() => _WelcomePageState();
 }
 
+enum _Step { appearance, playback, account }
+
 class _WelcomePageState extends State<WelcomePage> {
-  bool _second = false;
+  _Step _step = _Step.appearance;
   bool _done = false;
   final _scroll = ScrollController();
 
-  void _page(bool second) {
-    setState(() => _second = second);
+  void _page(int direction) {
+    setState(() => _step = _Step.values[_step.index + direction]);
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
@@ -50,7 +56,23 @@ class _WelcomePageState extends State<WelcomePage> {
     final theme = Theme.of(context);
     final c = theme.colorScheme;
     final wide = MediaQuery.sizeOf(context).width >= 820;
+    final maxWidth = wide ? 1024.0 : 560.0;
+    final side = wide ? 38.0 : 20.0;
     final time = p.timing(context, 250);
+    final first = _step == _Step.appearance;
+    final last = _step == _Step.account;
+    final (title, help, icon) = switch (_step) {
+      _Step.appearance => (l.welcomeTitle, l.welcomeHelp, Icons.waving_hand_rounded),
+      _Step.playback => (l.welcomePlay, l.welcomePlayHelp, Icons.play_arrow_rounded),
+      _Step.account => (l.welcomeAccount, l.welcomeAccountHelp, Icons.account_circle_outlined),
+    };
+    Widget toggle(Option option, String label, {String? description}) => SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(label),
+      subtitle: description == null ? null : Text(description),
+      value: p.on(option),
+      onChanged: context.touchChange((value) => p.toggle(option, value)),
+    );
     Widget options(Choice key, String label, List<String> names) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -64,7 +86,7 @@ class _WelcomePageState extends State<WelcomePage> {
               ChoiceChip(
                 label: Text(name),
                 selected: p.value(key) == i,
-                onSelected: (_) => p.select(key, i),
+                onSelected: context.touchChange((_) => p.select(key, i)),
               ),
           ],
         ),
@@ -77,17 +99,13 @@ class _WelcomePageState extends State<WelcomePage> {
         Row(
           children: [
             TweenAnimationBuilder<double>(
-              tween: Tween(end: _second ? 1 : 0),
+              tween: Tween(end: _step.index.toDouble()),
               duration: time,
               builder: (_, v, child) => CustomPaint(
                 painter: _Bloom(c.primaryContainer, v),
                 child: SizedBox.square(
                   dimension: wide ? 108 : 74,
-                  child: Icon(
-                    _second ? Icons.play_arrow_rounded : Icons.waving_hand_rounded,
-                    color: c.onPrimaryContainer,
-                    size: wide ? 52 : 36,
-                  ),
+                  child: Icon(icon, color: c.onPrimaryContainer, size: wide ? 52 : 36),
                 ),
               ),
             ),
@@ -101,13 +119,10 @@ class _WelcomePageState extends State<WelcomePage> {
           ],
         ),
         const SizedBox(height: 24),
-        Text(
-          _second ? l.welcomePlay : l.welcomeTitle,
-          style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
-        ),
+        Text(title, style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 10),
         Text(
-          _second ? l.welcomePlayHelp : l.welcomeHelp,
+          help,
           style: theme.textTheme.bodyLarge?.copyWith(color: c.onSurfaceVariant, height: 1.55),
         ),
       ],
@@ -123,7 +138,7 @@ class _WelcomePageState extends State<WelcomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (!_second) ...[
+              if (first) ...[
                 options(Choice.language, l.language, [
                   for (final lang in AppLanguage.values) lang.nativeName ?? l.systemDefault,
                 ]),
@@ -133,24 +148,53 @@ class _WelcomePageState extends State<WelcomePage> {
                   l.lightMode,
                   l.darkMode,
                 ]),
-              ] else ...[
-                for (final (option, title) in [
-                  (Option.autoplay, l.autoplay),
-                  (Option.autoplayLive, l.liveAutoplay),
-                ])
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(title),
-                    subtitle: option == Option.autoplay ? Text(l.videoAutoplayHelp) : null,
-                    value: p.on(option),
-                    onChanged: (v) => p.toggle(option, v),
-                  ),
+                toggle(Option.dynamicColor, l.dynamicColor),
+                const SizedBox(height: 15),
+                options(Choice.motionStyle, l.motionStyle, [
+                  l.heroTransitions,
+                  l.pageTransitions,
+                  l.reduceMotion,
+                ]),
+                if (!p.tv) ...[
+                  toggle(Option.haptics, l.haptics),
+                  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+                    toggle(
+                      Option.predictiveBack,
+                      l.predictiveBack,
+                      description: l.predictiveBackHelp,
+                    ),
+                ],
+              ] else if (_step == _Step.playback) ...[
+                toggle(Option.autoplay, l.autoplay, description: l.videoAutoplayHelp),
+                toggle(Option.autoplayLive, l.liveAutoplay),
                 const SizedBox(height: 15),
                 options(Choice.messageBadge, l.messageBadge, [
                   l.alwaysHide,
                   l.badgeDot,
                   l.badgeNumber,
                 ]),
+                if (!p.tv) ...[
+                  const SizedBox(height: 15),
+                  options(Choice.back, l.backFromVideo, [
+                    l.miniWhenPlaying,
+                    l.alwaysStop,
+                    l.alwaysMini,
+                  ]),
+                ],
+                toggle(Option.hideSensitivePosts, l.hideSensitivePosts),
+              ] else ...[
+                const _SetupAccounts(),
+                const Divider(),
+                toggle(
+                  Option.signInLiveTogether,
+                  l.signInLiveTogether,
+                  description: l.signInLiveTogetherHelp,
+                ),
+                toggle(
+                  Option.followLiveAccount,
+                  l.followLiveAccount,
+                  description: l.followLiveAccountHelp,
+                ),
               ],
             ],
           ),
@@ -158,39 +202,80 @@ class _WelcomePageState extends State<WelcomePage> {
       ),
     );
     return PopScope(
-      canPop: !_second && widget.onFinish == null,
+      canPop: first && widget.onFinish == null,
       onPopInvokedWithResult: (popped, _) {
         if (popped) return;
-        if (_second) {
-          _page(false);
+        if (!first) {
+          _page(-1);
         } else {
           _finish();
         }
       },
       child: Scaffold(
+        // Login status snackbars belong above the navigation buttons.
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxWidth),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(side, 0, side, 14),
+                child: Row(
+                  children: [
+                    if (!first)
+                      IconButton.outlined(
+                        tooltip: l.back,
+                        onPressed: context.touchAction(() => _page(-1)),
+                        icon: const Icon(Icons.arrow_back_rounded),
+                      ),
+                    Expanded(
+                      child: Center(
+                        heightFactor: 1,
+                        child: FilledButton.icon(
+                          autofocus: p.tv,
+                          style: FilledButton.styleFrom(minimumSize: const Size(152, 54)),
+                          onPressed: context.touchAction(last ? _finish : () => _page(1)),
+                          icon: Icon(last ? Icons.check_rounded : Icons.arrow_forward_rounded),
+                          label: Text(last ? l.welcomeDone : l.welcomeNext),
+                        ),
+                      ),
+                    ),
+                    if (!first) const SizedBox(width: 48),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: wide ? 1024 : 560),
+              constraints: BoxConstraints(maxWidth: maxWidth),
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: wide ? 38 : 20, vertical: 14),
+                padding: EdgeInsets.fromLTRB(side, 14, side, 0),
                 child: Column(
                   children: [
                     Row(
                       children: [
-                        for (var i = 0; i < 2; i++)
+                        for (final step in _Step.values)
                           AnimatedContainer(
                             duration: time,
                             height: 7,
-                            width: i == (_second ? 1 : 0) ? 42 : 12,
+                            width: step == _step ? 42 : 12,
                             margin: const EdgeInsets.only(right: 5),
                             decoration: BoxDecoration(
-                              color: i == (_second ? 1 : 0) ? c.primary : c.surfaceContainerHighest,
+                              color: step.index <= _step.index
+                                  ? c.primary
+                                  : c.surfaceContainerHighest,
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
                         const Spacer(),
-                        TextButton(onPressed: _finish, child: Text(l.welcomeSkip)),
+                        TextButton(
+                          onPressed: context.touchAction(_finish),
+                          child: Text(l.welcomeSkip),
+                        ),
                       ],
                     ),
                     Expanded(
@@ -210,30 +295,6 @@ class _WelcomePageState extends State<WelcomePage> {
                         ),
                       ),
                     ),
-                    Row(
-                      children: [
-                        if (_second)
-                          IconButton.outlined(
-                            tooltip: l.back,
-                            onPressed: () => _page(false),
-                            icon: const Icon(Icons.arrow_back_rounded),
-                          ),
-                        Expanded(
-                          child: Center(
-                            child: FilledButton.icon(
-                              autofocus: p.tv,
-                              style: FilledButton.styleFrom(minimumSize: const Size(152, 54)),
-                              onPressed: _second ? _finish : () => _page(true),
-                              icon: Icon(
-                                _second ? Icons.check_rounded : Icons.arrow_forward_rounded,
-                              ),
-                              label: Text(_second ? l.welcomeDone : l.welcomeNext),
-                            ),
-                          ),
-                        ),
-                        if (_second) const SizedBox(width: 48),
-                      ],
-                    ),
                   ],
                 ),
               ),
@@ -241,6 +302,40 @@ class _WelcomePageState extends State<WelcomePage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _SetupAccounts extends StatelessWidget {
+  const _SetupAccounts();
+
+  @override
+  Widget build(BuildContext context) {
+    final accounts = context.watch<Accounts>();
+    final l = context.l10n;
+    Widget signedIn(Site site, Identity account) => ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Avatar(account.avatar, size: 40),
+      title: Text(account.name.isEmpty ? site.label : account.name),
+      subtitle: Text('${site.label} · ${l.accountNumber(account.uid)}'),
+      trailing: const Icon(Icons.check_circle_outline_rounded),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (accounts.profile(Site.main) case final main?)
+          signedIn(Site.main, main)
+        else
+          FilledButton.icon(
+            onPressed: context.touchAction(accounts.busy(Site.main) ? null : () => signIn(context)),
+            icon: const Icon(Icons.login_rounded),
+            label: Text(l.loginMain),
+          ),
+        if (accounts.profile(Site.live) case final live?)
+          signedIn(Site.live, live)
+        else
+          const LiveAccountTile(),
+      ],
     );
   }
 }

@@ -87,6 +87,48 @@ abstract class AppLocalizations {
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[Locale('zh'), Locale('en')];
 
+  /// No description provided for @playerControlsPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放控件预览'**
+  String get playerControlsPreview;
+
+  /// No description provided for @mpvParameters.
+  ///
+  /// In zh, this message translates to:
+  /// **'MPV 参数'**
+  String get mpvParameters;
+
+  /// No description provided for @mpvParametersHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'下次打开媒体时生效。较大的缓冲区会占用更多内存。'**
+  String get mpvParametersHelp;
+
+  /// No description provided for @mpvVodBuffer.
+  ///
+  /// In zh, this message translates to:
+  /// **'MPV 点播缓冲区'**
+  String get mpvVodBuffer;
+
+  /// No description provided for @mpvLiveBuffer.
+  ///
+  /// In zh, this message translates to:
+  /// **'MPV 直播缓冲区'**
+  String get mpvLiveBuffer;
+
+  /// No description provided for @mpvNetworkTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'MPV 网络超时'**
+  String get mpvNetworkTimeout;
+
+  /// No description provided for @hideSensitivePosts.
+  ///
+  /// In zh, this message translates to:
+  /// **'遮盖敏感动态并在打开时确认'**
+  String get hideSensitivePosts;
+
   /// No description provided for @liveSessionExpired.
   ///
   /// In zh, this message translates to:
@@ -1785,6 +1827,12 @@ abstract class AppLocalizations {
   /// **'回到最新消息'**
   String get latestMessage;
 
+  /// No description provided for @newChatMessages.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 条新消息'**
+  String newChatMessages(int count);
+
   /// No description provided for @cancelQuote.
   ///
   /// In zh, this message translates to:
@@ -2301,17 +2349,35 @@ abstract class AppLocalizations {
   /// **'刷新私信'**
   String get refreshInbox;
 
-  /// No description provided for @noUnreadHere.
+  /// No description provided for @pinnedConversation.
   ///
   /// In zh, this message translates to:
-  /// **'当前列表没有未读私信'**
-  String get noUnreadHere;
+  /// **'已置顶对话'**
+  String get pinnedConversation;
 
-  /// No description provided for @noUnread.
+  /// No description provided for @pinConversation.
   ///
   /// In zh, this message translates to:
-  /// **'没有未读私信'**
-  String get noUnread;
+  /// **'置顶对话'**
+  String get pinConversation;
+
+  /// No description provided for @unpinConversation.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消置顶'**
+  String get unpinConversation;
+
+  /// No description provided for @reportType.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择举报类型'**
+  String get reportType;
+
+  /// No description provided for @memberActions.
+  ///
+  /// In zh, this message translates to:
+  /// **'更多选项'**
+  String get memberActions;
 
   /// No description provided for @showAll.
   ///
@@ -2325,11 +2391,143 @@ abstract class AppLocalizations {
   /// **'加载更多'**
   String get loadMore;
 
-  /// No description provided for @backToTop.
+  /// No description provided for @advancedSettings.
   ///
   /// In zh, this message translates to:
-  /// **'回到顶部'**
-  String get backToTop;
+  /// **'高级选项'**
+  String get advancedSettings;
+
+  /// No description provided for @advancedSettingsHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'实验性播放选项和设置重置'**
+  String get advancedSettingsHelp;
+
+  /// No description provided for @popularWeek.
+  ///
+  /// In zh, this message translates to:
+  /// **'本周'**
+  String get popularWeek;
+
+  /// No description provided for @popularMonth.
+  ///
+  /// In zh, this message translates to:
+  /// **'本月'**
+  String get popularMonth;
+
+  /// No description provided for @popularQuarter.
+  ///
+  /// In zh, this message translates to:
+  /// **'本季'**
+  String get popularQuarter;
+
+  /// No description provided for @aggregateSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'聚合搜索'**
+  String get aggregateSearch;
+
+  /// No description provided for @videoCollections.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频合集'**
+  String get videoCollections;
+
+  /// No description provided for @postCollections.
+  ///
+  /// In zh, this message translates to:
+  /// **'动态合集'**
+  String get postCollections;
+
+  /// No description provided for @noCollections.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有公开合集'**
+  String get noCollections;
+
+  /// No description provided for @savedImages.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片收纳'**
+  String get savedImages;
+
+  /// No description provided for @stickers.
+  ///
+  /// In zh, this message translates to:
+  /// **'表情包'**
+  String get stickers;
+
+  /// No description provided for @noSavedImages.
+  ///
+  /// In zh, this message translates to:
+  /// **'在图片查看器的更多菜单里收藏图片'**
+  String get noSavedImages;
+
+  /// No description provided for @noStickers.
+  ///
+  /// In zh, this message translates to:
+  /// **'在图片查看器里添加表情，发送时可复用链接'**
+  String get noStickers;
+
+  /// No description provided for @imageActions.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片选项'**
+  String get imageActions;
+
+  /// No description provided for @saveImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'收藏图片'**
+  String get saveImage;
+
+  /// No description provided for @removeImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消收藏图片'**
+  String get removeImage;
+
+  /// No description provided for @saveSticker.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加为表情'**
+  String get saveSticker;
+
+  /// No description provided for @removeSticker.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除表情'**
+  String get removeSticker;
+
+  /// No description provided for @imageNotReusable.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个图片链接包含临时访问参数，不能收藏或复用'**
+  String get imageNotReusable;
+
+  /// No description provided for @imageSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片已导出'**
+  String get imageSaved;
+
+  /// No description provided for @imageExportFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出图片失败，请重试'**
+  String get imageExportFailed;
+
+  /// No description provided for @quotedMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'定位引用消息'**
+  String get quotedMessage;
+
+  /// No description provided for @quotedMessageUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'找不到原消息，可能已撤回或尚未加载'**
+  String get quotedMessageUnavailable;
 
   /// No description provided for @closeImage.
   ///
@@ -2390,6 +2588,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'全屏看图'**
   String get fullscreenGallery;
+
+  /// No description provided for @imageCache.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片缓存'**
+  String get imageCache;
+
+  /// No description provided for @diskImageCache.
+  ///
+  /// In zh, this message translates to:
+  /// **'磁盘缓存'**
+  String get diskImageCache;
+
+  /// No description provided for @diskImageCacheHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'将网络图片保存在设备上，重复查看时可直接读取。'**
+  String get diskImageCacheHelp;
+
+  /// No description provided for @imageMemoryLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'内存缓存上限'**
+  String get imageMemoryLimit;
 
   /// No description provided for @reloadOriginal.
   ///
@@ -2979,6 +3201,12 @@ abstract class AppLocalizations {
   /// **'消息操作'**
   String get messageActions;
 
+  /// No description provided for @selectMessageText.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择文字'**
+  String get selectMessageText;
+
   /// No description provided for @quoteReply.
   ///
   /// In zh, this message translates to:
@@ -3110,12 +3338,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'最近收藏'**
   String get recentFavorites;
-
-  /// No description provided for @queuedVideos.
-  ///
-  /// In zh, this message translates to:
-  /// **'待看视频'**
-  String get queuedVideos;
 
   /// No description provided for @studio.
   ///
@@ -3585,6 +3807,36 @@ abstract class AppLocalizations {
   /// **'切换导航、调整设置和播放手势'**
   String get hapticsHelp;
 
+  /// No description provided for @predictiveBack.
+  ///
+  /// In zh, this message translates to:
+  /// **'预测性返回'**
+  String get predictiveBack;
+
+  /// No description provided for @predictiveBackHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'在 Android 上从屏幕边缘滑动时预览上一页。关闭后仍可正常返回。'**
+  String get predictiveBackHelp;
+
+  /// No description provided for @predictiveBackStyle.
+  ///
+  /// In zh, this message translates to:
+  /// **'预测性返回动画'**
+  String get predictiveBackStyle;
+
+  /// No description provided for @predictiveBackShared.
+  ///
+  /// In zh, this message translates to:
+  /// **'共享元素'**
+  String get predictiveBackShared;
+
+  /// No description provided for @predictiveBackFullscreen.
+  ///
+  /// In zh, this message translates to:
+  /// **'全屏缩放'**
+  String get predictiveBackFullscreen;
+
   /// No description provided for @videoCovers.
   ///
   /// In zh, this message translates to:
@@ -3956,18 +4208,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'滚动时隐藏首页搜索栏'**
   String get hideSearch;
-
-  /// No description provided for @quickTop.
-  ///
-  /// In zh, this message translates to:
-  /// **'显示回到顶部按钮'**
-  String get quickTop;
-
-  /// No description provided for @quickTopHelp.
-  ///
-  /// In zh, this message translates to:
-  /// **'列表向上回滚时显示，适用于首页、动态、发现和搜索结果'**
-  String get quickTopHelp;
 
   /// No description provided for @barDistance.
   ///
@@ -4728,14 +4968,56 @@ abstract class AppLocalizations {
   /// No description provided for @autoLive.
   ///
   /// In zh, this message translates to:
-  /// **'自动登录 otoo.live'**
+  /// **'启动时恢复 otoo.live 登录'**
   String get autoLive;
 
   /// No description provided for @autoLiveHelp.
   ///
   /// In zh, this message translates to:
-  /// **'仅对已保存的直播账号生效，关闭后可手动一键登录'**
+  /// **'仅恢复已保存的会话，关闭后仍可手动一键登录。'**
   String get autoLiveHelp;
+
+  /// No description provided for @signInLiveTogether.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认同时登录 otoo.live'**
+  String get signInLiveTogether;
+
+  /// No description provided for @signInLiveTogetherHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'在 OTTOhub 登录页默认勾选，也可仅取消当次登录。'**
+  String get signInLiveTogetherHelp;
+
+  /// No description provided for @followLiveAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'otoo.live 跟随 OTTOhub 切换'**
+  String get followLiveAccount;
+
+  /// No description provided for @followLiveAccountHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换主站账号时，恢复对应的直播会话。没有对应会话时，退出当前直播账号，但不删除已保存的会话。'**
+  String get followLiveAccountHelp;
+
+  /// No description provided for @liveFollowOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'账号跟随已关闭，本次不会更改 otoo.live 登录状态。'**
+  String get liveFollowOff;
+
+  /// No description provided for @liveFollowSignedOut.
+  ///
+  /// In zh, this message translates to:
+  /// **'主站账号已切换；没有对应的 otoo.live 会话，当前直播账号已退出。'**
+  String get liveFollowSignedOut;
+
+  /// No description provided for @liveSignedOut.
+  ///
+  /// In zh, this message translates to:
+  /// **'未登录'**
+  String get liveSignedOut;
 
   /// No description provided for @videoRules.
   ///
@@ -4788,7 +5070,7 @@ abstract class AppLocalizations {
   /// No description provided for @showQueue.
   ///
   /// In zh, this message translates to:
-  /// **'显示待看视频'**
+  /// **'显示稍后再看'**
   String get showQueue;
 
   /// No description provided for @queueHelp.
@@ -6795,12 +7077,6 @@ abstract class AppLocalizations {
   /// **'按回车发送'**
   String get chatEnter;
 
-  /// No description provided for @chatLatest.
-  ///
-  /// In zh, this message translates to:
-  /// **'回到最新消息'**
-  String get chatLatest;
-
   /// No description provided for @chatRoomHelp.
   ///
   /// In zh, this message translates to:
@@ -7028,6 +7304,60 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'昵称和简介会显示在你的公开个人空间。'**
   String get profilePublic;
+
+  /// No description provided for @profileImages.
+  ///
+  /// In zh, this message translates to:
+  /// **'头像与空间封面'**
+  String get profileImages;
+
+  /// No description provided for @profileImagesHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'更换头像、横版封面或竖版封面'**
+  String get profileImagesHelp;
+
+  /// No description provided for @profileImageReviewHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'横版封面用于较宽的布局，竖版用于较窄的布局。图片提交后可能需要审核才会公开显示。'**
+  String get profileImageReviewHelp;
+
+  /// No description provided for @profileImagePreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name}预览'**
+  String profileImagePreview(String name);
+
+  /// No description provided for @profileImageSubmit.
+  ///
+  /// In zh, this message translates to:
+  /// **'提交图片'**
+  String get profileImageSubmit;
+
+  /// No description provided for @profileImageSubmitted.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name}已提交，公开展示以审核结果为准。'**
+  String profileImageSubmitted(String name);
+
+  /// No description provided for @profileImageTooLarge.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择不超过 10 MB 的图片。'**
+  String get profileImageTooLarge;
+
+  /// No description provided for @profileImagePickFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取图片，请换一张重试。'**
+  String get profileImagePickFailed;
+
+  /// No description provided for @profileImageUploadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'未能确认图片已提交。{issue}'**
+  String profileImageUploadFailed(String issue);
 
   /// No description provided for @profileSaved.
   ///
@@ -7362,7 +7692,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountSwitchHelp.
   ///
   /// In zh, this message translates to:
-  /// **'勾选「保持登录」的主站账号可以直接切换。直播账号单独管理。'**
+  /// **'勾选「保持登录」的 OTTOhub 账号可以直接切换。'**
   String get accountSwitchHelp;
 
   /// No description provided for @temporaryAccount.
@@ -7430,6 +7760,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'分别设置视频和直播，顺便选好消息提醒。'**
   String get welcomePlayHelp;
+
+  /// No description provided for @welcomeAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录或先逛逛'**
+  String get welcomeAccount;
+
+  /// No description provided for @welcomeAccountHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录 OTTOhub 可查看关注动态、私信和云端收藏；登录 otoo.live 可参与直播聊天。也可以先以游客身份开始使用。'**
+  String get welcomeAccountHelp;
 
   /// No description provided for @welcomeSkip.
   ///

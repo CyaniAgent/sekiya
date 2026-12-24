@@ -5,6 +5,7 @@ import '../data/accounts.dart';
 import '../l10n/strings.dart';
 import 'core.dart';
 import 'document_page.dart';
+import 'profile_images.dart';
 
 class ProfileEditor extends StatefulWidget {
   const ProfileEditor({super.key});
@@ -18,6 +19,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
   final _name = TextEditingController(), _intro = TextEditingController();
   ProfileText? _initial;
   bool _loading = true, _busy = false, _failed = false;
+  bool _imagesChanged = false;
   ProfileText get _next => (name: _name.text.trim(), intro: _intro.text);
   bool get _changed => _initial != null && _next != _initial;
   @override
@@ -80,11 +82,12 @@ class _ProfileEditorState extends State<ProfileEditor> {
     final l = context.l10n;
     final current = context.watch<Accounts>().current(_version);
     return PopScope<bool>(
-      canPop: !current || !_busy && !_changed,
+      canPop: !current || !_busy && !_changed && !_imagesChanged,
       onPopInvokedWithResult: (popped, _) async {
         if (popped || _busy) return;
-        if (await confirm(context, l.profileDiscard, l.profileLeave) && context.mounted) {
-          Navigator.pop(context);
+        if ((!_changed || await confirm(context, l.profileDiscard, l.profileLeave)) &&
+            context.mounted) {
+          Navigator.pop(context, _imagesChanged);
         }
       },
       child: Scaffold(
@@ -147,6 +150,25 @@ class _ProfileEditorState extends State<ProfileEditor> {
                           icon: const Icon(Icons.check_rounded),
                         ),
                         if (_busy) const LinearProgressIndicator(),
+                        const Divider(height: 32),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.photo_library_outlined),
+                          title: Text(l.profileImages),
+                          subtitle: Text(l.profileImagesHelp),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: _busy
+                              ? null
+                              : () async {
+                                  final saved = await openPage<bool>(
+                                    context,
+                                    const ProfileImagesPage(),
+                                  );
+                                  if (mounted && saved == true) {
+                                    setState(() => _imagesChanged = true);
+                                  }
+                                },
+                        ),
                       ],
                     ),
             ),

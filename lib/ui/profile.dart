@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'level_badge.dart';
-import 'unread_badge.dart';
 import '../l10n/strings.dart';
 import '../data/accounts.dart';
 import '../data/library.dart';
@@ -45,15 +44,11 @@ class ProfilePage extends StatelessWidget {
           ProfileShortcut.saved => const LocalPage(LocalList.saved),
           ProfileShortcut.offline => const LocalPage(LocalList.offline),
           ProfileShortcut.favorites => const BrowsePage.favorites(),
-          ProfileShortcut.messages => const BrowsePage.messages(),
           ProfileShortcut.search => const SearchPage(),
           ProfileShortcut.studio => const StudioPage(),
           ProfileShortcut.filters => const VideoRulesPage(),
         }),
         active: true,
-        visual: id == ProfileShortcut.messages
-            ? UnreadBadge(child: Icon(label.icon, size: 24))
-            : null,
       );
     }
 
@@ -129,18 +124,20 @@ class ProfilePage extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
-          if (user != null || auth.savedAccounts.isNotEmpty)
-            IconButton(
-              tooltip: context.l10n.switchAccount,
-              onPressed: busy ? null : () => open(const AccountSwitcher()),
-              icon: const Icon(Icons.switch_account_outlined),
+          IconButton(
+            tooltip: context.l10n.switchAccount,
+            onPressed: busy ? null : context.touchAction(() => showAccountSwitcher(context)),
+            icon: const Icon(Icons.switch_account_outlined),
+          ),
+          IconButton(
+            tooltip: context.l10n.privateMode,
+            isSelected: prefs.on(Option.privateMode),
+            selectedIcon: const Icon(Icons.visibility_off_rounded),
+            icon: const Icon(Icons.visibility_outlined),
+            onPressed: context.touchAction(
+              () => prefs.toggle(Option.privateMode, !prefs.on(Option.privateMode)),
             ),
-          if (!prefs.profileShortcuts.contains(ProfileShortcut.messages))
-            IconButton(
-              tooltip: context.l10n.messages,
-              onPressed: () => open(const BrowsePage.messages()),
-              icon: const UnreadBadge(child: Icon(Icons.notifications_none_rounded)),
-            ),
+          ),
           if (prefs.on(Option.showThemeShortcut))
             IconButton(
               tooltip: Theme.of(context).brightness == Brightness.dark
@@ -220,7 +217,7 @@ class ProfilePage extends StatelessWidget {
       if (prefs.on(Option.showSavedPreview) &&
           !prefs.on(Option.privateMode) &&
           shelf.saved.isNotEmpty)
-        _Preview(context.l10n.queuedVideos, const LocalPage(LocalList.saved), shelf.saved),
+        _Preview(context.l10n.watchLater, const LocalPage(LocalList.saved), shelf.saved),
     ];
     final services = Material(
       color: colors.surfaceContainerLow,
@@ -232,17 +229,6 @@ class ProfilePage extends StatelessWidget {
             tile(Icons.video_library_outlined, context.l10n.studio, const StudioPage()),
           if (!shortcuts.contains(ProfileShortcut.filters))
             tile(Icons.visibility_off_outlined, context.l10n.videoFilters, const VideoRulesPage()),
-          SwitchListTile(
-            secondary: Icon(Icons.shield_outlined, color: colors.onSurfaceVariant),
-            title: Text(context.l10n.privateMode),
-            subtitle: Text(
-              prefs.on(Option.privateMode)
-                  ? context.l10n.privateSummary
-                  : context.l10n.pauseRecording,
-            ),
-            value: prefs.on(Option.privateMode),
-            onChanged: (value) => prefs.toggle(Option.privateMode, value),
-          ),
         ],
       ),
     );
@@ -345,6 +331,7 @@ class _Preview extends StatelessWidget {
                             child: VideoCover(
                               tag: origin(context, entry.key),
                               item: entry,
+                              repairSaved: section == LocalList.saved.name,
                               ratio: 16 / 10,
                               focused: false,
                               overlay: false,

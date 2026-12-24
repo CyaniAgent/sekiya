@@ -37,6 +37,10 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(WatchPage), findsNothing);
     expect(find.text('片段 1'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, '别的关键词');
+    await t.pump();
+    expect(find.text('片段 1'), findsNothing);
+    expect(find.textContaining('别的关键词'), findsWidgets);
   });
 
   testWidgets('只复制规范网页地址；应用唤起后正确接收后续视频链接', (t) async {
@@ -54,7 +58,9 @@ void main() {
     links.add(Uri.parse('sekiya://u/42'));
     await mountApp(t, links: links.stream);
     expect(t.widget<MemberPage>(find.byType(MemberPage)).seed.uid, '42');
-    await t.tap(find.byTooltip('分享'));
+    await t.tap(find.byTooltip('更多选项'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('分享'));
     await t.pumpAndSettle();
     await t.tap(find.text('复制链接'));
     await t.pumpAndSettle();

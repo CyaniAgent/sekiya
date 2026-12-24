@@ -24,7 +24,7 @@ class Messages extends StatefulWidget {
 class _MessagesState extends State<Messages> with SingleTickerProviderStateMixin {
   late final _feeds = context.read<Preferences>().tabs(TabArea.messages);
   late final _tabs = TabController(length: _feeds.length, vsync: this);
-  Entry? _peer;
+  ({Entry entry, int session})? _selection;
 
   @override
   void initState() {
@@ -50,8 +50,10 @@ class _MessagesState extends State<Messages> with SingleTickerProviderStateMixin
   Widget build(BuildContext context) {
     final tv = context.read<Preferences>().tv;
     final c = Theme.of(context).colorScheme;
-    final peer = _peer;
-    final signedIn = context.select<Accounts, bool>((a) => a.signedIn);
+    final (signedIn, owner, session) = context.select<Accounts, (bool, String, int)>(
+      (a) => (a.signedIn, a.owner, a.sessionVersion),
+    );
+    final peer = _selection?.session == session ? _selection?.entry : null;
     return LayoutBuilder(
       builder: (context, box) {
         final split =
@@ -63,7 +65,11 @@ class _MessagesState extends State<Messages> with SingleTickerProviderStateMixin
         }
         final inbox = _feeds[_current] == Feed.inbox;
         final panel = inbox
-            ? FeedView(Feed.inbox, onOpen: (e) => setState(() => _peer = e), selectedId: peer?.id)
+            ? FeedView(
+                Feed.inbox,
+                onOpen: (e) => setState(() => _selection = (entry: e, session: session)),
+                selectedId: peer?.id,
+              )
             : FeedView(_feeds[_current]);
         return Align(
           alignment: Alignment.topCenter,
@@ -90,7 +96,7 @@ class _MessagesState extends State<Messages> with SingleTickerProviderStateMixin
                           context.l10n.feed(_feeds[i]),
                           style: Theme.of(ctx).textTheme.titleSmall,
                         ),
-                        onTap: () => _tabs.index = i,
+                        onTap: context.touchAction(() => _tabs.index = i, TouchStrength.selection),
                       ),
                     ),
                   ),
@@ -129,20 +135,19 @@ class _MessagesState extends State<Messages> with SingleTickerProviderStateMixin
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                           trailing: const Icon(Icons.chevron_right_rounded),
-                                          onTap: () => openMember(
-                                            context,
-                                            peer.id,
-                                            peer.title,
-                                            peer.avatar,
-                                            tag: origin(context, peer.id),
+                                          onTap: context.touchAction(
+                                            () => openMember(
+                                              context,
+                                              peer.id,
+                                              peer.title,
+                                              peer.avatar,
+                                              tag: origin(context, peer.id),
+                                            ),
                                           ),
                                         ),
                                         const Divider(height: 1),
                                         Expanded(
-                                          child: Conversation(
-                                            uid: peer.id,
-                                            owner: context.read<Accounts>().owner,
-                                          ),
+                                          child: Conversation(uid: peer.id, owner: owner),
                                         ),
                                       ],
                                     ),

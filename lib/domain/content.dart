@@ -1,3 +1,7 @@
+import 'image_url.dart';
+
+export 'image_url.dart' show webUri;
+
 enum Kind { video, live, post, image, channel, media, user, comment, message }
 
 enum Feed {
@@ -172,7 +176,11 @@ class Entry {
     'title': title,
     'author': author,
     'uid': uid,
+    if (reusableImageUrl(cover) case final String publicCover) 'cover': publicCover,
     'duration': duration,
+    if (views > 0) 'views': views,
+    if (likes > 0) 'likes': likes,
+    if (when.isNotEmpty) 'when': when,
     'sensitive': sensitive,
   };
 
@@ -193,7 +201,14 @@ class Entry {
           title: title,
           author: author,
           uid: uid,
+          cover: switch (data['cover']) {
+            String url => reusableImageUrl(url) ?? '',
+            _ => '',
+          },
           duration: duration,
+          views: data['views'] is int ? data['views'] as int : 0,
+          likes: data['likes'] is int ? data['likes'] as int : 0,
+          when: data['when'] is String ? data['when'] as String : '',
           sensitive: data['sensitive'] == true,
         );
       }
@@ -248,15 +263,6 @@ String compactCount(int count) {
   if (count < 10000) return '$count';
   final (scale, unit) = count < 100000000 ? (10000, '万') : (100000000, '亿');
   return '${(count / scale).toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '')}$unit';
-}
-
-Uri? webUri(String? text) {
-  if (text == null) return null;
-  final uri = Uri.tryParse(text.trim());
-  if (uri == null || !uri.isScheme('https') || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
-    return null;
-  }
-  return uri;
 }
 
 String timelineDate(

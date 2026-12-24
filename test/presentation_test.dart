@@ -13,7 +13,7 @@ import 'support.dart';
 
 void main() {
   testWidgets('从搜索结果返回，小窗避开键盘，恢复及再返回复用播放器', (tester) async {
-    final video = await mountApp(tester);
+    final video = await mountApp(tester, values: {'preferences': '{"back":0}'});
     await tester.tap(find.byType(SearchBar));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '片段');
@@ -90,7 +90,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('我的'));
     await tester.pumpAndSettle();
-    expect(find.text('待看视频'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, '稍后再看'), findsOneWidget);
     final saved = find.descendant(
       of: find.byKey(const ValueKey('saved:video:1')),
       matching: find.text('片段 1'),

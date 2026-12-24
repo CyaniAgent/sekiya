@@ -136,6 +136,7 @@ Future<TestVideo> mountApp(
   WidgetTester tester, {
   bool tv = false,
   bool setup = false,
+  bool diskImageCache = false,
   Stream<Uri>? links,
   Size? size,
   Map<String, Object> values = const {},
@@ -143,7 +144,20 @@ Future<TestVideo> mountApp(
 }) async {
   final video = TestVideo();
   VideoPlayerPlatform.instance = video;
-  SharedPreferences.setMockInitialValues(values);
+  final initialValues = Map<String, Object>.of(values);
+  if (initialValues['preferences'] case final String raw) {
+    try {
+      if (jsonDecode(raw) case final Map<String, Object?> preferences) {
+        preferences.putIfAbsent('diskImageCache', () => diskImageCache);
+        initialValues['preferences'] = jsonEncode(preferences);
+      }
+    } on FormatException {
+      // Keep malformed preference fixtures unchanged.
+    }
+  } else {
+    initialValues['preferences'] = jsonEncode({'diskImageCache': diskImageCache});
+  }
+  SharedPreferences.setMockInitialValues(initialValues);
   final store = await SharedPreferences.getInstance();
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size ?? (tv ? const Size(1280, 720) : const Size(390, 844));

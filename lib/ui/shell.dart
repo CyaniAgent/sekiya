@@ -9,6 +9,7 @@ import 'unread_badge.dart';
 import '../l10n/strings.dart';
 import '../data/accounts.dart';
 import '../data/preferences.dart';
+import '../domain/content.dart';
 import '../player/mini.dart';
 import 'browse.dart';
 import 'core.dart';
@@ -33,6 +34,7 @@ class _ShellState extends State<Shell> {
   final _hidden = ValueNotifier(false);
   final _searchTag = Object();
   double _distance = 0;
+  Feed? _exploreFeed;
 
   final _sections = [for (final e in mainDestinations) FocusScopeNode(debugLabel: '内容 · ${e.$1}')];
   final _panel = FocusScopeNode(debugLabel: '侧栏');
@@ -69,8 +71,8 @@ class _ShellState extends State<Shell> {
   void _select(int i) {
     final prefs = context.read<Preferences>();
     if (!prefs.order.contains(i)) return;
+    prefs.feedback();
     if (selected != i) {
-      prefs.feedback();
       prefs.rememberDestination(i);
     } else if (!prefs.tv && i < _retaps.length && prefs.value(Choice.retapAction) != 0) {
       _retaps[i]++;
@@ -126,7 +128,8 @@ class _ShellState extends State<Shell> {
             key: ValueKey((Object.hashAll(tabs), prefs.tabChoice(area))),
             initial: prefs.firstTab(area, signedIn: context.read<Accounts>().signedIn),
             tv: prefs.tv,
-            onSearch: rail ? null : _search,
+            onSearch: rail ? null : (feed) => _openSearch(feed),
+            onTabChanged: i == 2 ? (feed) => _exploreFeed = feed : null,
           );
         },
       ),
@@ -164,7 +167,24 @@ class _ShellState extends State<Shell> {
     );
   }
 
-  void _search() => openPage<void>(context, SearchPage(tag: _searchTag));
+  void _search() => _openSearch();
+
+  void _openSearch([Feed? source]) {
+    final prefs = context.read<Preferences>();
+    if (source == null && selected == 2) {
+      final tabs = prefs.tabs(TabArea.explore);
+      source = tabs.contains(_exploreFeed) ? _exploreFeed : tabs[prefs.firstTab(TabArea.explore)];
+    }
+    final category = selected == 1
+        ? Feed.postsFound
+        : switch (source) {
+            Feed.images => Feed.imagesFound,
+            Feed.channels => Feed.channelsFound,
+            Feed.media => Feed.mediaFound,
+            _ => null,
+          };
+    openPage<void>(context, SearchPage(tag: _searchTag, preferredCategory: category));
+  }
 
   Widget _tools({required bool vertical}) {
     final user = context.watch<Accounts>().profile(Site.main);
@@ -188,7 +208,7 @@ class _ShellState extends State<Shell> {
     final messages = IconButton(
       tooltip: context.l10n.messages,
       icon: const UnreadBadge(child: Icon(Icons.notifications_none_rounded)),
-      onPressed: () => openPage<void>(context, const BrowsePage.messages()),
+      onPressed: context.touchAction(() => openPage<void>(context, const BrowsePage.messages())),
     );
     if (vertical) {
       return Column(
@@ -200,7 +220,7 @@ class _ShellState extends State<Shell> {
             tag: _searchTag,
             child: IconButton(
               tooltip: context.l10n.search,
-              onPressed: _search,
+              onPressed: context.touchAction(_search),
               icon: const Icon(Icons.search_rounded),
             ),
           ),
@@ -231,7 +251,7 @@ class _ShellState extends State<Shell> {
                 ),
                 hintStyle: WidgetStatePropertyAll(TextStyle(fontSize: 14, color: colors.outline)),
                 leading: Icon(Icons.search_outlined, color: colors.onSecondaryContainer),
-                onTap: _search,
+                onTap: context.touchAction(_search),
               ),
             ),
           ),
@@ -576,10 +596,17 @@ class _ShellState extends State<Shell> {
               ),
       ),
     );
+    final backToHome = selected != 0 && order.contains(0);
+    final hasLocalBack = ModalRoute.canPopOf(context) == true;
     return PopScope(
-      canPop: !tv || _panel.hasFocus,
+      canPop: hasLocalBack || !backToHome && (!tv || _panel.hasFocus),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && tv && !_panel.hasFocus) _destinations[selected].requestFocus();
+        if (didPop || hasLocalBack) return;
+        if (backToHome) {
+          _select(0);
+        } else if (tv && !_panel.hasFocus) {
+          _destinations[selected].requestFocus();
+        }
       },
       child: tv
           ? Focus(
@@ -596,6 +623,14 @@ class _ShellState extends State<Shell> {
                 }
                 if (event.logicalKey == LogicalKeyboardKey.escape ||
                     event.logicalKey == LogicalKeyboardKey.goBack) {
+                  if (hasLocalBack) {
+                    if (event is KeyDownEvent) Navigator.of(context).maybePop();
+                    return KeyEventResult.handled;
+                  }
+                  if (backToHome) {
+                    if (event is KeyDownEvent) _select(0);
+                    return KeyEventResult.handled;
+                  }
                   if (_panel.hasFocus) return KeyEventResult.ignored;
                   if (event is KeyDownEvent) _destinations[selected].requestFocus();
                   return KeyEventResult.handled;

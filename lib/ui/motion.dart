@@ -13,6 +13,8 @@ import 'core.dart';
 final _origins = Expando<Object>();
 Object origin(BuildContext context, String key) => (_origins[context] ??= Object(), key);
 
+enum TouchStrength { selection, light, medium }
+
 extension Motion on Preferences {
   Duration timing(BuildContext context, int milliseconds) {
     if (MediaQuery.disableAnimationsOf(context) || value(Choice.motionStyle) == 2) {
@@ -24,21 +26,110 @@ extension Motion on Preferences {
   bool flies(BuildContext context, Option option) =>
       on(option) && value(Choice.motionStyle) == 0 && !MediaQuery.disableAnimationsOf(context);
 
-  void feedback() {
-    if (on(Option.haptics) && !tv) HapticFeedback.selectionClick();
+  void feedback([TouchStrength strength = TouchStrength.selection]) {
+    if (!on(Option.haptics) || tv) return;
+    switch (strength) {
+      case TouchStrength.selection:
+        HapticFeedback.selectionClick();
+      case TouchStrength.light:
+        HapticFeedback.lightImpact();
+      case TouchStrength.medium:
+        HapticFeedback.mediumImpact();
+    }
   }
+}
+
+extension TouchFeedback on BuildContext {
+  void touch([TouchStrength strength = TouchStrength.selection]) =>
+      read<Preferences?>()?.feedback(strength);
+
+  VoidCallback? touchAction(VoidCallback? action, [TouchStrength strength = TouchStrength.light]) =>
+      action == null
+      ? null
+      : () {
+          touch(strength);
+          action();
+        };
+
+  ValueChanged<T> touchChange<T>(ValueChanged<T> action) => (value) {
+    touch();
+    action(value);
+  };
+}
+
+/// Tab taps give feedback in the tab bar; only a completed drag gives it here.
+class TouchTabPages extends StatefulWidget {
+  const TouchTabPages({required this.children, this.controller, this.physics, super.key});
+
+  final List<Widget> children;
+  final TabController? controller;
+  final ScrollPhysics? physics;
+
+  @override
+  State<TouchTabPages> createState() => _TouchTabPagesState();
+}
+
+class _TouchTabPagesState extends State<TouchTabPages> {
+  int? _dragOrigin;
+
+  bool _scroll(ScrollNotification notification) {
+    if (notification.depth != 0 ||
+        notification.metrics is! PageMetrics ||
+        notification.metrics.axis != Axis.horizontal) {
+      return false;
+    }
+    final page = (notification.metrics as PageMetrics).page?.round();
+    if (notification is ScrollStartNotification) {
+      _dragOrigin = notification.dragDetails == null ? null : page;
+    } else if (notification is ScrollEndNotification) {
+      final origin = _dragOrigin;
+      _dragOrigin = null;
+      if (origin != null && page != null && origin != page) context.touch();
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => NotificationListener<ScrollNotification>(
+    onNotification: _scroll,
+    child: TabBarView(
+      controller: widget.controller,
+      physics: widget.physics,
+      children: widget.children,
+    ),
+  );
 }
 
 /// Leave gesture recognition and the system's back preview to the Material route.
 class ContentRoute<T> extends MaterialPageRoute<T> {
-  ContentRoute(BuildContext context, {required super.builder, super.settings, bool media = false})
-    : _prefs = context.read<Preferences>(),
-      _reduced = MediaQuery.disableAnimationsOf(context),
-      super(
-        allowSnapshotting: !media && context.read<Preferences>().value(Choice.motionStyle) != 0,
-      );
+  ContentRoute(
+    BuildContext context, {
+    required super.builder,
+    super.settings,
+    this.onCovered,
+    bool media = false,
+  }) : _prefs = context.read<Preferences>(),
+       _reduced = MediaQuery.disableAnimationsOf(context),
+       super(
+         allowSnapshotting: !media && context.read<Preferences>().value(Choice.motionStyle) != 0,
+       );
   final Preferences _prefs;
   final bool _reduced;
+  final VoidCallback? onCovered;
+
+  @override
+  void didChangeNext(Route<dynamic>? nextRoute) {
+    super.didChangeNext(nextRoute);
+    if (nextRoute is PageRoute && nextRoute.opaque) onCovered?.call();
+  }
+
+  @override
+  bool didPop(T? result) {
+    final interactive = popGestureInProgress;
+    final popped = super.didPop(result);
+    if (popped && !interactive) _prefs.feedback();
+    return popped;
+  }
 
   Duration _scaled(Duration base) => _reduced || _prefs.value(Choice.motionStyle) == 2
       ? Duration.zero
@@ -112,7 +203,7 @@ class ExpandControl extends StatelessWidget {
     expanded: expanded,
     child: IconButton(
       tooltip: expanded ? context.l10n.collapse : context.l10n.expand,
-      onPressed: onPressed,
+      onPressed: context.touchAction(onPressed, TouchStrength.selection),
       icon: AnimatedRotation(
         duration: context.watch<Preferences>().timing(context, 200),
         curve: Curves.easeOutCubic,

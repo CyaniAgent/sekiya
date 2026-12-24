@@ -115,8 +115,6 @@ void main() {
     openConversation(tester.element(find.byType(Shell)), '42', '对话方', '');
     await tester.pumpAndSettle();
     expect(find.byType(PhotoLink), findsOneWidget);
-    await tester.tap(find.text('更早的消息'));
-    await tester.pumpAndSettle();
     expect(offsets, [0, 2]);
     expect(find.text('消息 3'), findsOneWidget);
     expect(
@@ -140,6 +138,109 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('翻旧私信时轮询提示新消息，不挪动历史位置也不重复计数', (tester) async {
+    var latest = 30;
+    var unavailable = false;
+    var requests = 0, probes = 0;
+    await login(tester, (r) async {
+      if (r.url.path == '/api/im/conversations') {
+        probes++;
+        if (unavailable) return http.Response('{"status":"error"}', 503);
+        return response({
+          'user_list': [
+            {'uid': 42, 'new_message_num': latest - 30},
+          ],
+        });
+      }
+      if (!r.url.path.endsWith('/42/messages')) return null;
+      requests++;
+      return response({
+        'message_list': [
+          for (var i = latest; i >= 1; i--) {'msg_id': i, 'sender': 42, 'content': '私信 $i'},
+        ],
+        'has_more': false,
+      });
+    }, size: const Size(390, 840));
+    openConversation(tester.element(find.byType(Shell)), '42', '对话方', '');
+    await tester.pumpAndSettle();
+    final list = find.descendant(of: find.byType(Conversation), matching: find.byType(ListView));
+    final scroller = find.descendant(of: list, matching: find.byType(Scrollable));
+    final position = tester.state<ScrollableState>(scroller).position;
+    position.jumpTo(650);
+    await tester.pumpAndSettle();
+    final bounds = tester.getRect(list).deflate(80);
+    final anchor = [
+      for (var i = 1; i <= 30; i++)
+        if (find.text('私信 $i').evaluate().isNotEmpty &&
+            bounds.contains(tester.getCenter(find.text('私信 $i'))))
+          find.text('私信 $i'),
+    ].first;
+    final before = tester.getCenter(anchor);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    latest = 31;
+    await tester.pump(const Duration(seconds: 12));
+    await tester.pumpAndSettle();
+    expect(find.text('1 条新消息'), findsOneWidget);
+    expect(tester.getCenter(anchor), before);
+    await tester.pump(const Duration(seconds: 12));
+    await tester.pumpAndSettle();
+    expect(requests, 1);
+    expect(probes, 2);
+    expect(find.text('1 条新消息'), findsOneWidget);
+    unavailable = true;
+    await tester.pump(const Duration(seconds: 12));
+    await tester.pumpAndSettle();
+    expect(find.text('1 条新消息'), findsOneWidget);
+    expect(tester.getCenter(anchor), before);
+    unavailable = false;
+    await tester.tap(find.text('1 条新消息'));
+    await tester.pumpAndSettle();
+    expect(position.pixels, 0);
+    expect(find.text('私信 31'), findsOneWidget);
+    expect(find.text('1 条新消息'), findsNothing);
+    expect(requests, 2);
+  });
+
+  testWidgets('接近私信历史顶部自动加载一次，保留当前消息的位置', (t) async {
+    final offsets = <int>[];
+    final older = Completer<http.Response>();
+    Map<String, Object> row(int i) => {'msg_id': i, 'sender': 42, 'content': '消息 $i'};
+    await login(t, (request) async {
+      if (!request.url.path.endsWith('/42/messages')) return null;
+      final offset = int.parse(request.url.queryParameters['offset']!);
+      offsets.add(offset);
+      if (offset != 0) return older.future;
+      return response({
+        'message_list': [for (var i = 24; i > 4; i--) row(i)],
+        'has_more': true,
+      });
+    });
+    openConversation(t.element(find.byType(Shell)), '42', '对话方', '');
+    await t.pumpAndSettle();
+    expect(offsets, [0]);
+    final chat = find.byWidgetPredicate((widget) => widget is ListView && widget.reverse);
+    await t.scrollUntilVisible(
+      find.text('消息 6'),
+      200,
+      scrollable: find.descendant(of: chat, matching: find.byType(Scrollable)),
+    );
+    await t.pump();
+    expect(offsets, [0, 20]);
+    final anchor = find.text('消息 6');
+    final before = t.getCenter(anchor);
+    await t.pump(const Duration(milliseconds: 300));
+    expect(offsets, [0, 20]);
+    older.complete(
+      response({
+        'message_list': [row(4), row(3), row(2), row(1)],
+        'has_more': false,
+      }),
+    );
+    await t.pumpAndSettle();
+    expect(t.getCenter(anchor).dy, closeTo(before.dy, 1));
+    expect(offsets, [0, 20]);
+  });
+
   testWidgets('长按和右键共用菜单；只撤回本人同步消息，确认前不写入，失败保留原文', (tester) async {
     final deletes = <http.Request>[];
     final result = Completer<http.Response>();
@@ -153,6 +254,7 @@ void main() {
       if (r.url.path.endsWith('/42/messages')) {
         final offset = int.parse(r.url.queryParameters['offset']!);
         offsets.add(offset);
+        if (offset == 3) return http.Response('{"status":"error"}', 503);
         return response({
           'message_list': offset == 0
               ? [
@@ -172,6 +274,7 @@ void main() {
     final shelf = context.read<Shelf>();
     openConversation(context, '42', '对话方', '');
     await tester.pumpAndSettle();
+    final inboxBeforeRecall = shelf.inboxRevision;
     Future<void> tap(String text) async {
       await tester.tap(find.text(text));
       await tester.pumpAndSettle();
@@ -209,14 +312,15 @@ void main() {
       expect(find.text('我的消息'), findsOneWidget);
       if (attempt == 0) expect(find.textContaining('撤回失败'), findsOneWidget);
     }
-    expect(shelf.inboxRevision, 0);
+    expect(shelf.inboxRevision, inboxBeforeRecall);
     result.complete(response({}));
     await tester.pumpAndSettle();
-    expect(shelf.inboxRevision, 1);
+    expect(shelf.inboxRevision, inboxBeforeRecall + 1);
     expect(find.text('我的消息'), findsNothing);
     expect(find.text('对方的消息'), findsOneWidget);
-    await tap('更早的消息');
-    expect(offsets, [0, 2]);
+    await tester.tap(find.textContaining('重试'));
+    await tester.pumpAndSettle();
+    expect(offsets, [0, 3, 2]);
     expect(find.text('更早的内容'), findsOneWidget);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump(const Duration(seconds: 13));

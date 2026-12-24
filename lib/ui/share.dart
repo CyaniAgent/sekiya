@@ -6,6 +6,7 @@ import '../l10n/strings.dart';
 import '../domain/content.dart';
 import '../domain/content_link.dart';
 import 'core.dart';
+import 'motion.dart';
 
 Future<void> shareContent(BuildContext context, ContentLink link, String title) async {
   final box = context.findRenderObject();
@@ -29,12 +30,12 @@ Future<void> shareContent(BuildContext context, ContentLink link, String title) 
           ListTile(
             leading: const Icon(Icons.ios_share_rounded),
             title: Text(context.l10n.systemShare),
-            onTap: () => Navigator.pop(sheet, true),
+            onTap: sheet.touchAction(() => Navigator.pop(sheet, true)),
           ),
           ListTile(
             leading: const Icon(Icons.link_rounded),
             title: Text(context.l10n.copyLink),
-            onTap: () => Navigator.pop(sheet, false),
+            onTap: sheet.touchAction(() => Navigator.pop(sheet, false)),
           ),
         ],
       ),
@@ -68,7 +69,7 @@ class ShareButton extends StatelessWidget {
     return IconButton(
       tooltip: context.l10n.share,
       icon: const Icon(Icons.share_outlined, size: 21),
-      onPressed: () => shareContent(context, link, item.title),
+      onPressed: context.touchAction(() => shareContent(context, link, item.title)),
     );
   }
 }

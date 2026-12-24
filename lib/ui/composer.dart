@@ -11,16 +11,20 @@ import '../domain/content.dart';
 import '../player/playback.dart';
 import 'core.dart';
 import 'document_page.dart';
-import 'insert_image.dart';
 import 'login.dart';
 import 'motion.dart';
 import 'quick_phrases.dart';
+import 'input_panels.dart';
 
 Future<bool> writeComment(BuildContext context, Entry item, {Entry? reply}) async {
-  if (!context.read<Accounts>().signedIn) {
-    if (!await signIn(context) || !context.mounted) return false;
-  }
-  final ok = await _show(context, _Composer(item, reply: reply));
+  final playback = context.read<Playback?>();
+  final player = playback?.item?.key == item.key ? playback : null;
+  final ok = await _duringComposition(context, player, () async {
+    if (!context.read<Accounts>().signedIn && (!await signIn(context) || !context.mounted)) {
+      return false;
+    }
+    return _show(context, _Composer(item, reply: reply), player);
+  });
   if (ok && context.mounted) {
     toast(context, reply == null ? context.l10n.commentSent : context.l10n.replySent);
   }
@@ -29,26 +33,46 @@ Future<bool> writeComment(BuildContext context, Entry item, {Entry? reply}) asyn
 
 Future<void> writeBullet(BuildContext context, Entry item) async {
   final p = context.read<Playback>();
-  if (!context.read<Accounts>().signedIn) {
-    if (!await signIn(context) || !context.mounted) return;
-  }
   if (p.item?.key != item.key || !p.ready || p.live || p.local) return;
   final at = p.position;
-  final controller = p.controller;
-  final resume = p.playing;
-  if (resume) await p.toggle();
-  try {
-    if (!context.mounted) return;
-    final ok = await _show(context, _Composer(item, at: at));
-    if (context.mounted && ok) toast(context, context.l10n.bulletSent(durationLabel(at.inSeconds)));
-  } finally {
-    if (resume && context.mounted && p.controller == controller && p.ready && !p.playing) {
-      await p.toggle();
+  final ok = await _duringComposition(context, p, () async {
+    if (!context.read<Accounts>().signedIn && (!await signIn(context) || !context.mounted)) {
+      return false;
     }
-  }
+    if (p.item?.key != item.key || !p.ready) return false;
+    return _show(context, _Composer(item, at: at), p);
+  });
+  if (context.mounted && ok) toast(context, context.l10n.bulletSent(durationLabel(at.inSeconds)));
 }
 
-Future<bool> _show(BuildContext context, _Composer composer) async {
+Future<bool> _duringComposition(
+  BuildContext context,
+  Playback? player,
+  Future<bool> Function() body,
+) async {
+  final controller = player?.controller;
+  final session = context.read<Accounts>().sessionVersion;
+  final resume = player?.playing == true;
+  Future<bool> edit() async {
+    if (resume) await player!.setPlaying(false);
+    try {
+      return context.mounted && await body();
+    } finally {
+      if (resume &&
+          context.mounted &&
+          context.read<Accounts>().sessionVersion == session &&
+          player!.controller == controller &&
+          player.ready &&
+          ModalRoute.isCurrentOf(context) == true) {
+        await player.setPlaying(true);
+      }
+    }
+  }
+
+  return player == null ? edit() : player.duringComposition(edit);
+}
+
+Future<bool> _show(BuildContext context, _Composer composer, Playback? player) async {
   final prefs = context.read<Preferences>();
   final duration = prefs.timing(context, 230);
   return await showModalBottomSheet<bool>(
@@ -58,7 +82,9 @@ Future<bool> _show(BuildContext context, _Composer composer) async {
         enableDrag: false,
         sheetAnimationStyle: AnimationStyle(duration: duration, reverseDuration: duration),
         constraints: const BoxConstraints(maxWidth: 680),
-        builder: (_) => composer,
+        builder: (_) => player == null
+            ? composer
+            : ChangeNotifierProvider.value(value: player, child: composer),
       ) ??
       false;
 }
@@ -73,7 +99,7 @@ class _Composer extends StatefulWidget {
   State<_Composer> createState() => _ComposerState();
 }
 
-class _ComposerState extends State<_Composer> {
+class _ComposerState extends State<_Composer> with InputPanels<_Composer> {
   Map<int, String> get colors => <int, String>{
     0xffffff: context.l10n.white,
     0xff6961: context.l10n.coral,
@@ -84,7 +110,7 @@ class _ComposerState extends State<_Composer> {
     0xff9dc9: context.l10n.pink,
   };
   final _focus = FocusNode();
-  late final _shelf = context.read<Shelf>();
+  late Shelf _shelf;
   late final _key = _bullet
       ? 'bullet:${widget.item.key}'
       : 'comment:${widget.item.key}:${widget.reply?.id ?? 0}';
@@ -97,11 +123,27 @@ class _ComposerState extends State<_Composer> {
   @override
   void initState() {
     super.initState();
+    _shelf = context.read<Shelf>();
     _field.selection = TextSelection.collapsed(offset: _field.text.length);
     _field.addListener(() {
       _shelf.setDraft(_key, _field.text);
       if (_error != null) setState(() => _error = null);
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The active identity and its draft must change together.
+    final shelf = context.watch<Shelf>();
+    if (shelf == _shelf) return;
+    _shelf = shelf;
+    _error = null;
+    final draft = shelf.draft(_key);
+    _field.value = TextEditingValue(
+      text: draft,
+      selection: TextSelection.collapsed(offset: draft.length),
+    );
   }
 
   @override
@@ -130,7 +172,7 @@ class _ComposerState extends State<_Composer> {
 
   Future<void> _submit() async {
     final body = _field.text.trim();
-    if (body.isEmpty || _sending || _inserting) return;
+    if (body.isEmpty || _sending || _inserting || context.read<Accounts>().busy(Site.main)) return;
     final current = context.read<Accounts>().owner;
     if (current == 'guest' || current != _shelf.owner) {
       setState(() => _error = context.l10n.accountSwitched);
@@ -190,30 +232,33 @@ class _ComposerState extends State<_Composer> {
           ],
         ),
         Text(context.l10n.bulletColor, style: Theme.of(context).textTheme.labelMedium),
-        Wrap(
-          children: [
-            for (final entry in colors.entries)
-              IconButton(
-                isSelected: _color == entry.key,
-                tooltip: entry.value,
-                onPressed: _sending ? null : () => setState(() => _color = entry.key),
-                icon: Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Color(0xff000000 | entry.key),
-                    border: Border.all(
-                      color: _color == entry.key ? c.primary : c.outlineVariant,
-                      width: _color == entry.key ? 2 : 1,
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final entry in colors.entries)
+                IconButton(
+                  isSelected: _color == entry.key,
+                  tooltip: entry.value,
+                  onPressed: _sending ? null : () => setState(() => _color = entry.key),
+                  icon: Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Color(0xff000000 | entry.key),
+                      border: Border.all(
+                        color: _color == entry.key ? c.primary : c.outlineVariant,
+                        width: _color == entry.key ? 2 : 1,
+                      ),
                     ),
+                    child: _color == entry.key
+                        ? const Icon(Icons.done_rounded, size: 18, color: Colors.black87)
+                        : null,
                   ),
-                  child: _color == entry.key
-                      ? const Icon(Icons.done_rounded, size: 18, color: Colors.black87)
-                      : null,
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -239,130 +284,149 @@ class _ComposerState extends State<_Composer> {
         : !prefs.on(Option.privateMode) && currentShelf == _shelf && _shelf.phrases.isNotEmpty
         ? _shelf.phrases
         : defaultPhrases(context);
+    final switching = context.select<Accounts, bool>((a) => a.busy(Site.main));
+    final locked = _sending || _inserting || switching;
     return PopScope(
       canPop: !_sending,
       child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        padding: EdgeInsets.only(bottom: panelOpen ? 0 : MediaQuery.viewInsetsOf(context).bottom),
         child: SafeArea(
           top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: theme.textTheme.titleMedium,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (!_sending) const ContentRulesIcon(),
-                    IconButton(
-                      tooltip: context.l10n.close,
-                      onPressed: _sending ? null : () => Navigator.pop(context),
-                      icon: const Icon(Icons.close_rounded, size: 20),
-                    ),
-                  ],
-                ),
-                if (reply != null && reply.description.isNotEmpty && !reply.sensitive)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Text(
-                      reply.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(color: c.onSurfaceVariant),
-                    ),
-                  ),
-                CallbackShortcuts(
-                  bindings: {
-                    const SingleActivator(LogicalKeyboardKey.enter, control: true): _submit,
-                    const SingleActivator(LogicalKeyboardKey.enter, meta: true): _submit,
-                  },
-                  child: TextField(
-                    controller: _field,
-                    focusNode: _focus,
-                    autofocus: true,
-                    readOnly: _sending || _inserting,
-                    maxLength: limit,
-                    minLines: _bullet ? 1 : 3,
-                    maxLines: _bullet ? 1 : 6,
-                    keyboardType: _bullet ? TextInputType.text : TextInputType.multiline,
-                    textInputAction: _bullet ? TextInputAction.send : TextInputAction.newline,
-                    onSubmitted: _bullet ? (_) => _submit() : null,
-                    decoration: InputDecoration(
-                      hintText: _bullet
-                          ? context.l10n.bulletPrompt
-                          : reply == null
-                          ? context.l10n.commentPrompt
-                          : context.l10n.replyPrompt,
-                      counterText: '',
-                      filled: true,
-                      fillColor: c.surfaceContainerHigh,
-                      border: OutlineInputBorder(
-                        borderSide: BorderSide.none,
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                    ),
-                  ),
-                ),
-                if (_bullet && prefs.on(Option.quickBullets))
-                  QuickPhraseRow(
-                    phrases: phrases,
-                    onInsert: _sending || _inserting ? null : (value) => _insert(value, limit),
-                  ),
-                if (_bullet) _bulletStyle(),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      _error!,
-                      style: theme.textTheme.bodySmall?.copyWith(color: c.error),
-                    ),
-                  ),
-                const SizedBox(height: 8),
-                ValueListenableBuilder(
-                  valueListenable: _field,
-                  builder: (context, value, _) => Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (!_bullet)
-                        InsertImage(
-                          field: _field,
-                          owner: _shelf.owner,
-                          enabled: !_sending,
-                          limit: limit,
-                          onBusy: (busy) => setState(() => _inserting = busy),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: theme.textTheme.titleMedium,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (!_sending) const ContentRulesIcon(),
+                          IconButton(
+                            tooltip: context.l10n.close,
+                            onPressed: _sending ? null : () => Navigator.pop(context),
+                            icon: const Icon(Icons.close_rounded, size: 20),
+                          ),
+                        ],
+                      ),
+                      if (reply != null && reply.description.isNotEmpty && !reply.sensitive)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Text(
+                            reply.description,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(color: c.onSurfaceVariant),
+                          ),
                         ),
-                      Expanded(
-                        child: Text(
-                          '${value.text.characters.length} / $limit',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelMedium?.copyWith(color: c.onSurfaceVariant),
+                      CallbackShortcuts(
+                        bindings: {
+                          const SingleActivator(LogicalKeyboardKey.enter, control: true): _submit,
+                          const SingleActivator(LogicalKeyboardKey.enter, meta: true): _submit,
+                        },
+                        child: TextField(
+                          controller: _field,
+                          focusNode: _focus,
+                          autofocus: true,
+                          onTap: closePanel,
+                          readOnly: locked,
+                          maxLength: limit,
+                          minLines: _bullet ? 1 : 3,
+                          maxLines: _bullet ? 1 : 6,
+                          keyboardType: _bullet ? TextInputType.text : TextInputType.multiline,
+                          textInputAction: _bullet ? TextInputAction.send : TextInputAction.newline,
+                          onSubmitted: _bullet ? (_) => _submit() : null,
+                          decoration: InputDecoration(
+                            hintText: _bullet
+                                ? context.l10n.bulletPrompt
+                                : reply == null
+                                ? context.l10n.commentPrompt
+                                : context.l10n.replyPrompt,
+                            counterText: '',
+                            filled: true,
+                            fillColor: c.surfaceContainerHigh,
+                            border: OutlineInputBorder(
+                              borderSide: BorderSide.none,
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                          ),
                         ),
                       ),
-                      FilledButton.icon(
-                        onPressed: _sending || _inserting || value.text.trim().isEmpty
-                            ? null
-                            : _submit,
-                        icon: _sending
-                            ? const SizedBox.square(
-                                dimension: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.send_rounded, size: 18),
-                        label: Text(_error != null ? context.l10n.retry : context.l10n.send),
+                      if (_bullet && prefs.on(Option.quickBullets))
+                        QuickPhraseRow(
+                          phrases: phrases,
+                          onInsert: _sending || _inserting
+                              ? null
+                              : (value) => _insert(value, limit),
+                        ),
+                      if (_bullet) _bulletStyle(),
+                      if (_error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            _error!,
+                            style: theme.textTheme.bodySmall?.copyWith(color: c.error),
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                      ValueListenableBuilder(
+                        valueListenable: _field,
+                        builder: (context, value, _) => Row(
+                          children: [
+                            panelButtons(
+                              _field,
+                              owner: _shelf.owner,
+                              enabled: !locked,
+                              accounts: true,
+                              limit: limit,
+                              onBusy: _bullet ? null : (busy) => setState(() => _inserting = busy),
+                            ),
+                            Expanded(
+                              child: Text(
+                                '${value.text.characters.length} / $limit',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: c.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                            FilledButton.icon(
+                              onPressed: locked || value.text.trim().isEmpty ? null : _submit,
+                              icon: _sending
+                                  ? const SizedBox.square(
+                                      dimension: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : const Icon(Icons.send_rounded, size: 18),
+                              label: Text(_error != null ? context.l10n.retry : context.l10n.send),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+              inputPanel(
+                _field,
+                owner: _shelf.owner,
+                limit: limit,
+                resizeForKeyboard: false,
+                enabled: !locked,
+              ),
+            ],
           ),
         ),
       ),

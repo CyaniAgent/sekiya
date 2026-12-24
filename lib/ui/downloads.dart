@@ -6,6 +6,7 @@ import '../data/library.dart';
 import '../data/offline.dart';
 import '../domain/content.dart';
 import 'core.dart';
+import 'motion.dart';
 
 Future<void> _download(BuildContext context, Entry item, Uri? uri) async {
   final files = context.read<Downloads>();
@@ -46,10 +47,17 @@ String fileSize(int bytes) {
 }
 
 class DownloadButton extends StatelessWidget {
-  const DownloadButton(this.item, this.uri, {this.compact = false, super.key});
+  const DownloadButton(
+    this.item,
+    this.uri, {
+    required this.onManage,
+    this.compact = false,
+    super.key,
+  });
   final Entry item;
   final Uri? uri;
   final bool compact;
+  final VoidCallback onManage;
   @override
   Widget build(BuildContext context) {
     Widget button(
@@ -59,18 +67,30 @@ class DownloadButton extends StatelessWidget {
       String? hint,
       bool active = false,
     }) {
-      if (!compact) return IconAction(icon, label, onPressed, hint: hint, active: active);
-      return IconButton(
-        tooltip: hint ?? label,
-        onPressed: onPressed,
-        iconSize: 22,
-        color: Colors.white,
-        disabledColor: Colors.white60,
-        style: IconButton.styleFrom(
-          minimumSize: const Size.square(44),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      if (!compact) {
+        return IconAction(
+          icon,
+          label,
+          onPressed,
+          hint: hint,
+          active: active,
+          onLongPress: onManage,
+        );
+      }
+      return Tooltip(
+        message: hint ?? label,
+        child: TextButton(
+          onPressed: context.touchAction(onPressed),
+          onLongPress: context.touchAction(onManage, TouchStrength.medium),
+          style: TextButton.styleFrom(
+            enableFeedback: false,
+            foregroundColor: onPressed == null ? Colors.white60 : Colors.white,
+            padding: EdgeInsets.zero,
+            minimumSize: const Size.square(44),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: Icon(icon, size: 22),
         ),
-        icon: Icon(icon),
       );
     }
 
@@ -87,7 +107,13 @@ class DownloadButton extends StatelessWidget {
       );
     }
     if (files.has(item)) {
-      return button(Icons.download_done_rounded, context.l10n.downloaded, null, active: true);
+      return button(
+        Icons.download_done_rounded,
+        context.l10n.downloaded,
+        null,
+        hint: context.l10n.downloads,
+        active: true,
+      );
     }
     if (files.paused(item)) {
       return button(

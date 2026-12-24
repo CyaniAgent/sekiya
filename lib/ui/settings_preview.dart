@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../l10n/strings.dart';
 import '../data/preferences.dart';
 import '../domain/content.dart';
+import '../player/controls.dart';
 import 'cards.dart';
 import 'core.dart';
 import 'main_navigation.dart';
@@ -40,6 +41,111 @@ class _BottomBarPreviewState extends State<BottomBarPreview> {
       ),
     );
   }
+}
+
+class PlayerControlsPreview extends StatefulWidget {
+  const PlayerControlsPreview({this.shortcuts = const [], super.key});
+  final List<({String title, IconData icon})> shortcuts;
+
+  @override
+  State<PlayerControlsPreview> createState() => _PlayerControlsPreviewState();
+}
+
+class _PlayerControlsPreviewState extends State<PlayerControlsPreview> {
+  bool playing = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final prefs = context.watch<Preferences>();
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    const duration = Duration(minutes: 3, seconds: 42);
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Material(
+              clipBehavior: Clip.antiAlias,
+              borderRadius: BorderRadius.circular(22),
+              child: Stack(
+                children: [
+                  const Positioned.fill(child: _Scenery()),
+                  Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            _previewIcon(l.back, Icons.arrow_back_rounded),
+                            if (prefs.on(Option.playerHomeButton))
+                              _previewIcon(l.backHome, Icons.home_outlined),
+                            const Spacer(),
+                            if (prefs.on(Option.playerBulletSettings))
+                              _previewIcon(l.bulletSettings, Icons.tune_rounded),
+                            _previewIcon(l.playbackOptions, Icons.more_vert_rounded),
+                          ],
+                        ),
+                        if (widget.shortcuts.isNotEmpty)
+                          Wrap(
+                            children: [
+                              for (final shortcut in widget.shortcuts)
+                                _previewIcon(shortcut.title, shortcut.icon),
+                            ],
+                          )
+                        else
+                          const SizedBox(height: 36),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: const LinearProgressIndicator(
+                              minHeight: 4,
+                              value: .24,
+                              backgroundColor: Colors.white30,
+                            ),
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            PlayerControlButton(
+                              label: playing ? l.pause : l.play,
+                              onPressed: () => setState(() => playing = !playing),
+                              child: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                            ),
+                            const SizedBox(width: 6),
+                            const Expanded(
+                              child: PlayerTimecode(
+                                position: Duration(seconds: 54),
+                                duration: duration,
+                                large: false,
+                              ),
+                            ),
+                            _previewIcon(l.fullscreen, Icons.fullscreen),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(l.playerControlsPreview, style: theme.textTheme.labelMedium),
+        ],
+      ),
+    );
+  }
+
+  Widget _previewIcon(String label, IconData icon) => ExcludeFocus(
+    child: IgnorePointer(
+      child: ExcludeSemantics(
+        child: PlayerControlButton(label: label, onPressed: () {}, child: Icon(icon)),
+      ),
+    ),
+  );
 }
 
 /// The preview uses the feed's own constraints, labels and metadata.

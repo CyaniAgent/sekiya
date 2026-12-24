@@ -19,10 +19,6 @@ extension ProfileLabel on ProfileShortcut {
       title: context.l10n.favorites,
       icon: Icons.bookmark_border_rounded,
     ),
-    ProfileShortcut.messages => (
-      title: context.l10n.messages,
-      icon: Icons.notifications_none_rounded,
-    ),
     ProfileShortcut.search => (title: context.l10n.search, icon: Icons.search_rounded),
     ProfileShortcut.studio => (title: context.l10n.studio, icon: Icons.video_library_outlined),
     ProfileShortcut.filters => (
@@ -100,6 +96,12 @@ class ShortcutPage extends StatelessWidget {
         autofocus: prefs.tv,
         canHide: (_) => prefs.fullscreenShortcuts.where((e) => e.available).length > 1,
         onChanged: prefs.setFullscreenShortcuts,
+        preview: PlayerControlsPreview(
+          shortcuts: [
+            for (final item in prefs.fullscreenShortcuts)
+              if (item.available) item.label(context),
+          ],
+        ),
       ),
     };
   }

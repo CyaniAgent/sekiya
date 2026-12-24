@@ -10,9 +10,12 @@ import 'package:provider/provider.dart';
 import 'package:sekiya/data/accounts.dart';
 import 'package:sekiya/data/chat_room.dart';
 import 'package:sekiya/data/preferences.dart';
+import 'package:sekiya/l10n/strings.dart';
 import 'package:sekiya/ui/about.dart';
+import 'package:sekiya/ui/chat_quote.dart';
 import 'package:sekiya/ui/chat_room_page.dart';
 import 'package:sekiya/ui/core.dart';
+import 'package:sekiya/ui/saved_images.dart';
 import 'package:sekiya/ui/shell.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -182,6 +185,116 @@ void main() {
     expect(server.sockets, isEmpty);
     expect(room.canSend, isFalse);
     room.dispose();
+  });
+
+  testWidgets('翻看公共聊天室历史时，重复推送不跳屏，点提示返回最新', (t) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final server = _Service()..history = List.generate(30, (i) => row(i + 5));
+    await mountApp(t, client: server.api, size: const Size(390, 820));
+    final shell = t.element(find.byType(Shell));
+    await shell.read<Accounts>().login(Site.main, '7', 'test', remember: false);
+    await t.pumpAndSettle();
+    openPage<void>(shell, const Scaffold(body: ChatRoomPage(owner: '7')));
+    await t.pumpAndSettle();
+    final list = find.descendant(of: find.byType(ChatRoomPage), matching: find.byType(ListView));
+    final scroll = find.descendant(of: list, matching: find.byType(Scrollable));
+    final position = t.state<ScrollableState>(scroll).position;
+    position.jumpTo(580);
+    await t.pumpAndSettle();
+    final viewport = t.getRect(list).deflate(30);
+    final anchor = [
+      for (var id = 5; id <= 34; id++)
+        if (find.text('内容$id').evaluate().isNotEmpty &&
+            t.getCenter(find.text('内容$id')).dy > viewport.top &&
+            t.getCenter(find.text('内容$id')).dy < viewport.bottom)
+          find.text('内容$id'),
+    ].first;
+    final before = t.getCenter(anchor);
+    await t.pump();
+    server.sockets.last
+      ..emit(row(35))
+      ..emit(row(35))
+      ..emit(row(36, uid: 3));
+    await t.pumpAndSettle();
+    expect(find.text('1 条新消息'), findsOneWidget);
+    expect(t.getCenter(anchor), before);
+    await t.tap(find.text('1 条新消息'));
+    await t.pumpAndSettle();
+    expect(position.pixels, 0);
+    expect(find.text('内容35'), findsOneWidget);
+    expect(find.text('内容36'), findsNothing);
+  });
+
+  testWidgets('公共聊天室可插表情，返回先收面板，不切到首页、不主动发送', (t) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final server = _Service();
+    await mountApp(
+      t,
+      client: server.api,
+      size: const Size(320, 568),
+      values: {
+        'preferences': '{"startDestination":2,"tabs.explore":["chat","images"],"discoverTab":3}',
+      },
+    );
+    final shell = t.element(find.byType(Shell));
+    await shell.read<Accounts>().login(Site.main, '7', 'test', remember: false);
+    await t.pumpAndSettle();
+    const sticker = 'https://img.test/emoji.png';
+    shell.read<Shelf>().toggleImage(sticker, sticker: true);
+    final room = find.byType(ChatRoomPage);
+    final field = find.descendant(of: room, matching: find.byType(TextField));
+    final l = shell.l10n;
+    expect(find.byTooltip(l.switchAccount), findsNothing);
+    expect(find.byTooltip(l.insertImage).hitTestable(), findsOneWidget);
+    await t.enterText(field, '你好');
+    await t.tap(find.byTooltip(l.stickers));
+    await t.pumpAndSettle();
+    await t.tap(find.descendant(of: find.byType(StickerPicker), matching: find.byType(Photo)));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(field).controller!.text, '你好![]($sticker)');
+    expect(server.sockets.single.sent, isEmpty);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(room, findsOneWidget);
+    expect(find.byType(StickerPicker), findsNothing);
+    expect(server.sockets.single.closed, isFalse);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(room, findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('公共聊天室引用可加载旧页定位，删除和屏蔽的引用不可点', (t) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final server = _Service()..history = List.generate(50, (i) => row(i + 4));
+    await mountApp(t, client: server.api, size: const Size(390, 820));
+    final shell = t.element(find.byType(Shell));
+    await shell.read<Accounts>().login(Site.main, '7', 'test', remember: false);
+    await t.pumpAndSettle();
+    openPage<void>(shell, const Scaffold(body: ChatRoomPage(owner: '7')));
+    await t.pumpAndSettle();
+    server.sockets.last
+      ..emit({...row(54), 'reply': row(1)})
+      ..emit({...row(55), 'reply': row(3, uid: 3)})
+      ..emit({
+        ...row(56),
+        'reply': {...row(2), 'deleted': true},
+      });
+    await t.pumpAndSettle();
+
+    final hidden = t.widgetList<ChatQuotePreview>(
+      find.widgetWithText(ChatQuotePreview, '原消息已删除或被屏蔽'),
+    );
+    expect(hidden, hasLength(2));
+    expect(hidden.every((preview) => preview.onTap == null), isTrue);
+    expect(find.text('内容1'), findsNothing);
+    await t.tap(find.text('成员2 · 内容1'));
+    await t.pumpAndSettle();
+
+    expect(server.cursors, [null, '4']);
+    final list = find.descendant(of: find.byType(ChatRoomPage), matching: find.byType(ListView));
+    expect(t.getRect(list).contains(t.getCenter(find.text('内容1'))), isTrue);
+    await t.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets(

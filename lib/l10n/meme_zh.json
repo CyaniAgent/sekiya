@@ -4,6 +4,7 @@
     "resetLink": ["失密棍哥", "web"],
     "returnToLogin": ["冲刺", "web"],
     "loginHelp": ["冲刺，冲！登录后看关注动态、消息和云端冷藏。", "sekiya"],
+    "welcomeAccountHelp": ["登录 OTTOhub 可查看关注动态、私信和云端冷藏；登录 otoo.live 可参与直播聊天。也可以先以游客身份开始使用。", "sekiya"],
     "accountId": ["OID / 邮箱", "web"],
     "enterAccount": ["请输入邮箱或OID", "android"],
     "signInHint": ["使用 OID 或邮箱登录", "sekiya"],
@@ -33,7 +34,11 @@
     "favoritesHelp": ["在播放页点「冷藏」，好活就放进来了。", "sekiya"],
     "showFavoritesPreview": ["显示最近冷藏", "sekiya"],
     "favoritesPreviewHelp": ["无痕浏览时隐藏冷藏预览", "sekiya"],
-    "homeListHelp": ["首页、频道和冷藏使用左图右文布局", "sekiya"]
+    "homeListHelp": ["首页、频道和冷藏使用左图右文布局", "sekiya"],
+    "noSavedImages": ["还没有冷藏的图片", "sekiya"],
+    "saveImage": ["冷藏图片", "sekiya"],
+    "removeImage": ["取消冷藏图片", "sekiya"],
+    "imageNotReusable": ["临时链接无法冷藏或作为表情", "sekiya"]
   },
   "discovery": {
     "searchHome": ["那我问你", "web"],
@@ -103,7 +108,6 @@
     "firstMessage": ["来句「哇袄」，打个招呼吧", "sekiya"],
     "noComments": ["前排空着，来坐坐捏", "sekiya"],
     "noMessages": ["信箱静悄悄的捏", "sekiya"],
-    "noUnread": ["消息看完啦，接着冲", "sekiya"],
     "noChatMessages": ["还没有消息，来说点什么吧", "android"]
   },
   "creator": {

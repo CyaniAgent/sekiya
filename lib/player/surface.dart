@@ -8,11 +8,12 @@ import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
 import '../data/preferences.dart';
+import '../data/accounts.dart' show ReportKind;
 import '../domain/content.dart';
 import '../ui/composer.dart';
-import '../ui/core.dart';
 import '../ui/motion.dart';
 import '../ui/settings.dart';
+import '../ui/community.dart';
 import 'actions.dart';
 import 'capture.dart';
 import 'engine.dart';
@@ -273,7 +274,6 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
   }
 
   void _toggleLock() {
-    _preferences.feedback();
     _focus.requestFocus();
     setState(() {
       _locked = !_locked;
@@ -311,7 +311,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     _show();
     final item = _itemKey;
     try {
-      final settings = await showPlayerMenu(
+      final action = await showPlayerMenu(
         context,
         menu,
         fit: _fit,
@@ -319,7 +319,15 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
           if (mounted && item == _itemKey) setState(() => _fit = fit);
         },
       );
-      if (settings == true && mounted) await openPage<void>(context, const SettingsPage());
+      if (!mounted || item != _itemKey) return;
+      if (action == PlayerMenuAction.settings) {
+        await openPlaybackSettings(context);
+        return;
+      }
+      final entry = _playback.item;
+      if (action == PlayerMenuAction.report && entry != null) {
+        await reportContent(context, ReportKind.video, entry.id);
+      }
     } finally {
       _menuOpen = false;
       if (mounted) {

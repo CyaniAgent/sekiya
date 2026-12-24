@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
+import '../data/library.dart';
 import '../data/preferences.dart';
 import '../domain/content.dart';
+import '../domain/media_expiry.dart';
 import 'core.dart';
 import 'motion.dart';
 
@@ -11,6 +13,7 @@ class VideoCover extends StatelessWidget {
   const VideoCover({
     this.tag,
     this.preview,
+    this.repairSaved = false,
     required this.item,
     required this.ratio,
     required this.focused,
@@ -24,7 +27,7 @@ class VideoCover extends StatelessWidget {
   final Widget? preview;
   final Entry item;
   final double ratio;
-  final bool focused, overlay, showStats, tv;
+  final bool focused, overlay, showStats, tv, repairSaved;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +45,16 @@ class VideoCover extends StatelessWidget {
         ? context.select<Shelf, int>((s) => s.position(item))
         : item.duration ~/ 3;
     final mask = item.sensitive && prefs.on(Option.blockSensitive);
+    void repair() {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) context.read<Shelf>().repairCover(item, context.read<Library>());
+      });
+    }
+
+    final uri = repairSaved ? webUri(item.cover) : null;
+    final missing = repairSaved && (uri == null || needsRenewal(uri));
+    if (!mask && missing) repair();
+    final url = missing ? '' : item.cover;
     final duration = prefs.on(Option.showDuration) && item.duration > 0
         ? durationLabel(item.duration)
         : '';
@@ -59,12 +72,16 @@ class VideoCover extends StatelessWidget {
           else
             preview ??
                 CoverOrigin(
-                  item.cover,
+                  url,
                   tag: tag,
                   radius: prefs.cardRadius,
                   option: live ? Option.heroLive : Option.heroVideo,
                   child: Photo(
-                    item.cover,
+                    url,
+                    // A failed image must resolve again even if the replacement
+                    // only refreshed its signature and has the same cache key.
+                    key: repairSaved ? ValueKey(url) : null,
+                    onError: repairSaved ? repair : null,
                     icon: live ? Icons.live_tv : Icons.play_circle_outline_rounded,
                   ),
                 ),

@@ -8,12 +8,10 @@ import '../l10n/strings.dart';
 import '../ui/composer.dart';
 import '../data/offline.dart';
 import '../data/preferences.dart';
-import '../data/accounts.dart';
 import '../domain/content.dart';
 import '../domain/content_link.dart';
 import '../ui/browse.dart';
 import '../ui/core.dart';
-import '../ui/community.dart';
 import '../ui/split.dart';
 import '../ui/comments.dart';
 import '../ui/downloads.dart';
@@ -25,6 +23,8 @@ import '../ui/search.dart';
 import '../ui/share.dart';
 import '../ui/reading_selection.dart';
 import '../ui/level_badge.dart';
+import '../ui/local_page.dart';
+import '../ui/user_collections.dart';
 import 'actions.dart';
 import 'fullscreen.dart';
 import 'playback.dart';
@@ -54,6 +54,7 @@ Future<void> watch(
     context,
     media: true,
     settings: const RouteSettings(name: 'watch'),
+    onCovered: () => unawaited(player.setPlaying(false)),
     builder: (_) => !player.nested
         ? page
         : ChangeNotifierProxyProvider2<Shelf, Downloads, Playback>(
@@ -237,7 +238,7 @@ class _WatchPageState extends State<WatchPage> {
                                         children: [
                                           _WatchTabs(item, separate: separate),
                                           Expanded(
-                                            child: TabBarView(
+                                            child: TouchTabPages(
                                               children: [
                                                 if (local || separate)
                                                   SingleChildScrollView(child: _Info(item))
@@ -332,6 +333,7 @@ class _WatchTabs extends StatelessWidget {
             children: [
               Expanded(
                 child: TabBar(
+                  onTap: (_) => context.touch(),
                   isScrollable: true,
                   tabAlignment: TabAlignment.start,
                   labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
@@ -347,7 +349,7 @@ class _WatchTabs extends StatelessWidget {
                 if (compact)
                   IconButton(
                     tooltip: context.l10n.sendBullet,
-                    onPressed: () => writeBullet(context, item),
+                    onPressed: context.touchAction(() => writeBullet(context, item)),
                     icon: const Icon(Icons.edit_note_rounded),
                   )
                 else
@@ -358,13 +360,16 @@ class _WatchTabs extends StatelessWidget {
                       foregroundColor: colors.onSurfaceVariant,
                       textStyle: Theme.of(context).textTheme.bodySmall,
                     ),
-                    onPressed: () => writeBullet(context, item),
+                    onPressed: context.touchAction(() => writeBullet(context, item)),
                     child: Text(context.l10n.bulletHint),
                   ),
                 IconButton(
                   tooltip: enabled ? context.l10n.hideBullets : context.l10n.enableBullets,
                   isSelected: enabled,
-                  onPressed: () => prefs.toggle(Option.danmaku, !enabled),
+                  onPressed: context.touchAction(
+                    () => prefs.toggle(Option.danmaku, !enabled),
+                    TouchStrength.selection,
+                  ),
                   selectedIcon: Icon(Icons.subtitles_rounded, color: colors.primary),
                   icon: const Icon(Icons.subtitles_off_outlined),
                 ),
@@ -377,14 +382,57 @@ class _WatchTabs extends StatelessWidget {
   }
 }
 
-class _Info extends StatelessWidget {
+class _Info extends StatefulWidget {
   const _Info(this.item);
   final Entry item;
   @override
+  State<_Info> createState() => _InfoState();
+}
+
+class _InfoState extends State<_Info> with SingleTickerProviderStateMixin {
+  bool _expanded = false;
+  late final _description = AnimationController(vsync: this);
+  late final _height = _description.drive(CurveTween(curve: Curves.easeInOutCubic));
+  late final _arrow = _height.drive(Tween<double>(begin: 0, end: .5));
+
+  void _toggle() {
+    context.touch();
+    setState(() => _expanded = !_expanded);
+    final duration = context.read<Preferences>().timing(context, 230);
+    if (duration == Duration.zero) {
+      _description.value = _expanded ? 1 : 0;
+    } else {
+      _description.duration = duration;
+      if (_expanded) {
+        _description.forward();
+      } else {
+        _description.reverse();
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _Info oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.key != widget.item.key || widget.item.description.isEmpty) {
+      _expanded = false;
+      _description.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _description.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final item = widget.item;
     final p = context.read<Playback>();
     context.select<Playback, Record>(
-      (p) => (p.liked, p.favorited, p.engaging, p.line, p.notice, p.details),
+      (p) =>
+          (p.liked, p.likeCount, p.liking, p.favorited, p.favoriting, p.line, p.notice, p.details),
     );
     final shelf = context.watch<Shelf>();
     final saved = shelf.contains(item);
@@ -392,6 +440,34 @@ class _Info extends StatelessWidget {
 
     final files = context.watch<Downloads>();
     final link = p.details?.downloadSource(p.line);
+    final hasDescription = item.description.isNotEmpty;
+    final heading = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(item.title, style: theme.textTheme.titleMedium?.copyWith(height: 1.35)),
+              ),
+              if (hasDescription) ...[
+                const SizedBox(width: 8),
+                RotationTransition(
+                  turns: _arrow,
+                  child: Icon(Icons.expand_more_rounded, color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${context.l10n.videoViews(context.l10n.countText(item.views))}  ·  OV${item.id}',
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
       child: Column(
@@ -443,26 +519,34 @@ class _Info extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        item.title,
-                        style: theme.textTheme.titleMedium?.copyWith(height: 1.35),
-                      ),
+                if (hasDescription)
+                  Semantics(
+                    button: true,
+                    expanded: _expanded,
+                    child: InkWell(
+                      key: const ValueKey('video-description-heading'),
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: _toggle,
+                      child: heading,
                     ),
-                    if (!p.local && !p.live)
-                      SelectionContainer.disabled(child: ReportButton(ReportKind.video, item.id)),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${context.l10n.videoViews(context.l10n.countText(item.views))}  ·  OV${item.id}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                  )
+                else
+                  heading,
+                if (hasDescription)
+                  ListenableBuilder(
+                    listenable: _description,
+                    child: BodyText(item.description, selectable: false),
+                    builder: (context, child) => _description.isDismissed && !_expanded
+                        ? const SizedBox.shrink()
+                        : SizeTransition(
+                            sizeFactor: _height,
+                            alignment: Alignment.topCenter,
+                            child: IgnorePointer(
+                              ignoring: !_expanded,
+                              child: ExcludeSemantics(excluding: !_expanded, child: child),
+                            ),
+                          ),
                   ),
-                ),
                 SelectionContainer.disabled(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -477,7 +561,7 @@ class _Info extends StatelessWidget {
                               p.likeCount == 0
                                   ? (p.liked ? context.l10n.liked : context.l10n.like)
                                   : context.l10n.countText(p.likeCount),
-                              p.engaging ? null : () => engageVideo(context, favorite: false),
+                              p.liking ? null : () => engageVideo(context, favorite: false),
                               hint: p.liked ? context.l10n.unlike : context.l10n.like,
                               active: p.liked,
                             ),
@@ -486,7 +570,10 @@ class _Info extends StatelessWidget {
                             child: IconAction(
                               p.favorited ? Icons.bookmark : Icons.bookmark_border,
                               p.favorited ? context.l10n.favorited : context.l10n.favorite,
-                              p.engaging ? null : () => engageVideo(context, favorite: true),
+                              p.favoriting ? null : () => engageVideo(context, favorite: true),
+                              hint: p.favorited
+                                  ? context.l10n.removeFavorite
+                                  : context.l10n.favorite,
                               active: p.favorited,
                             ),
                           ),
@@ -499,7 +586,15 @@ class _Info extends StatelessWidget {
                               active: saved,
                             ),
                           ),
-                          if (!kIsWeb) Expanded(child: DownloadButton(item, link)),
+                          if (!kIsWeb)
+                            Expanded(
+                              child: DownloadButton(
+                                item,
+                                link,
+                                onManage: () =>
+                                    openPage<void>(context, const LocalPage(LocalList.offline)),
+                              ),
+                            ),
                           if (ContentLink.of(item.kind, item.id) case final page?)
                             Expanded(
                               child: IconAction(
@@ -510,8 +605,6 @@ class _Info extends StatelessWidget {
                             ),
                         ],
                       ),
-                      if (files.progress(item) case final double progress)
-                        LinearProgressIndicator(value: progress > 0 ? progress : null),
                       const Divider(height: 20),
                       if (p.notice != null) Text(context.l10n.issue(p.notice!)),
                       if (files.issue(item) != null)
@@ -522,10 +615,10 @@ class _Info extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (item.description.isNotEmpty) BodyText(item.description, selectable: false),
               ],
             ),
           ),
+          if (!p.local && item.uid.isNotEmpty) VideoCollectionLink(item, key: ValueKey(item.key)),
           if (p.details?.tags.isNotEmpty == true)
             Padding(
               padding: const EdgeInsets.only(top: 14),

@@ -135,6 +135,55 @@ class Library {
     return result;
   }
 
+  Future<List<String>> collectionNames(
+    String uid, {
+    required bool video,
+    required OttohubCancellationToken token,
+  }) => _api.withCancellationToken(token, () async {
+    final response = await _api.collections.collections(
+      type: video ? 'videos' : 'blogs',
+      userId: uid,
+    );
+    return response.data.items.where((name) => name.trim().isNotEmpty).toSet().toList();
+  });
+
+  Future<String?> videoCollection(String id, OttohubCancellationToken token) =>
+      _api.withCancellationToken(token, () async {
+        final response = await _api.collections.itemCollection(type: 'videos', contentId: id);
+        final name = response.data.collection;
+        return name == null || name.trim().isEmpty ? null : name;
+      });
+
+  Future<PageData> collectionItems(
+    String uid,
+    String name,
+    int offset, {
+    required bool video,
+    required OttohubCancellationToken token,
+  }) => _api.withCancellationToken(token, () async {
+    final response = await _api.collections.items(
+      type: video ? 'videos' : 'blogs',
+      userId: uid,
+      collection: name,
+      offset: offset,
+      limit: size,
+    );
+    final page = response.data;
+    final rows = page.items;
+    final next = offset + rows.length;
+    return PageData(
+      [
+        for (final (i, row) in rows.indexed)
+          mapEntry(row, video ? Feed.uploads : Feed.authorPosts, offset + i),
+      ].where((entry) => entry.id.isNotEmpty).toList(),
+      next: next,
+      more:
+          rows.isNotEmpty &&
+          (page.hasMore ??
+              (page.totalCount == null ? rows.length >= size : next < page.totalCount!)),
+    );
+  });
+
   Future<PageData> _load(Query query, int offset, {required int parent, bool? ascending}) async {
     final (:feed, :argument) = query;
     final v = _api.videos;
@@ -163,7 +212,15 @@ class Library {
             ? v.feed(offset: offset, limit: size)
             : v.recommended(offset: offset, limit: size),
       Feed.latest => v.listNew(offset: offset, limit: size),
-      Feed.popular => v.popular(timeLimit: 7, offset: offset, limit: size),
+      Feed.popular => v.popular(
+        timeLimit: switch (argument) {
+          '30' => 30,
+          '90' => 90,
+          _ => 7,
+        },
+        offset: offset,
+        limit: size,
+      ),
       Feed.sections => _api.channels.list(pageSize: 16, sort: 'channel_id', order: 'asc'),
       Feed.following =>
         argument.isEmpty
@@ -285,6 +342,27 @@ class Library {
   Future<(Entry, Uri?, String)> mediaDetail(String id) async {
     final data = (await _api.media.detail(id)).data;
     return (mapEntry(data, Feed.media, 0), webUri(data.string('file_url')), data.extension ?? '素材');
+  }
+
+  // Looking at a saved thumbnail must never count as playing the video.
+  Future<({String url, bool sensitive})?> savedCover(Entry entry) async {
+    if (entry.kind == Kind.live) {
+      final room = (await _api.otooLive.list()).data.where((r) => r.id == entry.id).firstOrNull;
+      final url = webUri(room?.coverUrl);
+      return url == null || needsRenewal(url) || url.toString() == entry.cover
+          ? null
+          : (url: url.toString(), sensitive: room?.isGore == 1);
+    }
+    if (entry.kind != Kind.video) return null;
+    final data = (await _api.videos.detail(entry.id, noHistory: true)).data;
+    final fresh = mapEntry(data, Feed.latest, 0);
+    if (fresh.id != entry.id) return null;
+    for (final candidate in [fresh.cover, data.string('cover_url')]) {
+      final url = webUri(candidate);
+      if (url == null || needsRenewal(url) || url.toString() == entry.cover) continue;
+      return (url: url.toString(), sensitive: fresh.sensitive);
+    }
+    return null;
   }
 
   Future<Playable> resolve(Entry entry, {bool private = false}) async {
@@ -427,8 +505,9 @@ class Library {
     return (liked: liked, count: count.clamp(0, 1 << 40));
   }
 
-  Future<void> engage(String id, {required bool favorite}) async {
-    await (favorite ? _api.videos.favorite(id) : _api.videos.like(id));
+  Future<bool?> toggleVideoFavorite(String id) async {
+    final response = await _api.videos.favorite(id);
+    return response.data.boolean('if_favorite');
   }
 
   Future<void> engagePost(String id, {required bool favorite}) async {

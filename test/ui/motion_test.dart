@@ -25,7 +25,7 @@ void main() {
   }
 
   testWidgets('从手机封面展开，手势预览缩至小窗，取消不重复创建播放器', (tester) async {
-    final video = await mountApp(tester);
+    final video = await mountApp(tester, values: {'preferences': '{"back":0}'});
     await tester.tap(find.text('片段 1'));
     await midway(tester);
     expect(flight, findsOneWidget);
@@ -68,7 +68,7 @@ void main() {
     await playback.seek(const Duration(seconds: 19));
     final spinner = find.descendant(
       of: find.byType(PlayerSurface),
-      matching: find.byType(CircularProgressIndicator),
+      matching: find.byType(LoadingIndicator),
     );
     final events = backend.events.values.single;
     events.add(VideoEvent(eventType: VideoEventType.bufferingStart));
@@ -79,6 +79,10 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
     expect(playback.waitingForMedia, isTrue);
     expect(spinner, findsOneWidget);
+    final indicator = tester.widget<LoadingIndicator>(spinner);
+    final colors = Theme.of(tester.element(spinner)).colorScheme;
+    expect(indicator.color, colors.onPrimaryContainer);
+    expect(indicator.containerColor, colors.primaryContainer);
     expect(find.textContaining('缓冲较慢'), findsNothing);
     expect(find.byKey(const ValueKey('player-reload')), findsNothing);
     expect(backend.created, 1);
@@ -307,6 +311,6 @@ void main() {
     expect(find.byType(WatchPage), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byTooltip('关闭小窗'), findsOneWidget);
+    expect(find.byTooltip('关闭小窗'), findsNothing);
   });
 }

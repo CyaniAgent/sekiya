@@ -14,6 +14,7 @@ import '../domain/content.dart';
 import '../domain/content_link.dart';
 import '../domain/inline_images.dart';
 import 'inline_body.dart';
+import 'chat_quote.dart';
 import '../player/watch.dart';
 import 'core.dart';
 import 'community.dart';
@@ -33,6 +34,7 @@ import 'messages.dart';
 import 'conversation.dart';
 import 'timeline.dart';
 import 'gallery.dart';
+import 'saved_images.dart';
 
 Future<void> openContentLink(BuildContext context, ContentLink link) async {
   await openEntry(context, Entry(kind: link.kind, id: link.id, title: context.l10n.link(link)));
@@ -46,7 +48,8 @@ Future<void> openEntry(
   bool showComments = false,
 }) async {
   final settings = context.read<Preferences>();
-  if (item.sensitive && settings.on(Option.blockSensitive)) {
+  if (item.sensitive &&
+      settings.on(item.kind == Kind.post ? Option.hideSensitivePosts : Option.blockSensitive)) {
     final ok = await confirm(context, context.l10n.contentSensitive, context.l10n.viewAnyway);
     if (!ok || !context.mounted) return;
   }
@@ -94,6 +97,12 @@ class BrowsePage extends StatelessWidget {
             : title,
       ),
       actions: [
+        if (feeds == Feed.collections)
+          IconButton(
+            tooltip: context.l10n.savedImages,
+            onPressed: context.touchAction(() => openPage<void>(context, const SavedImagesPage())),
+            icon: const Icon(Icons.photo_library_outlined),
+          ),
         if (feeds.contains(Feed.channelItems))
           ShareButton(Entry(kind: Kind.channel, id: argument, title: title)),
       ],
@@ -128,26 +137,41 @@ class BrowsePage extends StatelessWidget {
 }
 
 class BodyText extends StatelessWidget {
-  const BodyText(this.text, {this.selectable = true, super.key});
+  const BodyText(
+    this.text, {
+    this.selectable = true,
+    this.style,
+    this.onImageMenu,
+    this.chat = false,
+    super.key,
+  });
   final bool selectable;
+  final bool chat;
   final String text;
+  final TextStyle? style;
+  final VoidCallback? onImageMenu;
   @override
-  Widget build(BuildContext context) => InlineBody(
-    text,
-    selectable: selectable,
-    renderer: (value) => MarkdownBody(
+  Widget build(BuildContext context) {
+    Widget markdown(String value) => MarkdownBody(
       data: ContentLink.markdown(value),
+      inlineSyntaxes: chat ? [EscapedChatImageSyntax()] : null,
       styleSheet: MarkdownStyleSheet(
-        p: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, height: 1.58),
+        p: style ?? Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, height: 1.58),
         h1: Theme.of(context).textTheme.headlineMedium,
         h2: Theme.of(context).textTheme.titleLarge,
         h3: Theme.of(context).textTheme.titleMedium,
         a: TextStyle(color: Theme.of(context).colorScheme.primary),
         code: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontFamily: 'monospace'),
+        blockquotePadding: chat ? chatBlockquotePadding : null,
+        blockquoteDecoration: chat ? chatBlockquoteDecoration(context) : null,
       ),
       imageBuilder: (uri, _, alt) => webUri(uri.toString()) == null
           ? Text(alt ?? context.l10n.imagePlaceholder)
-          : PhotoLink(uri.toString(), ratio: 1.8),
+          : GestureDetector(
+              onLongPress: onImageMenu,
+              onSecondaryTap: onImageMenu,
+              child: PhotoLink(uri.toString(), ratio: 1.8),
+            ),
       onTapLink: (_, href, _) async {
         final internal = ContentLink.parse(href ?? '');
         if (internal != null) {
@@ -158,8 +182,15 @@ class BodyText extends StatelessWidget {
         await Clipboard.setData(ClipboardData(text: href!));
         if (context.mounted) toast(context, context.l10n.linkCopied);
       },
-    ),
-  );
+    );
+    // Keep chat Markdown in one document so block quotes, fenced code and
+    // images retain their original nesting.
+    if (chat) {
+      final content = markdown(text);
+      return selectable ? ReadingSelection(child: content) : content;
+    }
+    return InlineBody(text, selectable: selectable, onImageMenu: onImageMenu, renderer: markdown);
+  }
 }
 
 class LinkedVideo extends StatelessWidget {
@@ -386,6 +417,7 @@ class _PostPageState extends State<PostPage> {
                 onPressed: _refresh,
               ),
             ),
+          if (item.sensitive) const SensitivePostLabel(),
           ReadingSelection(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -455,6 +487,7 @@ class _PostPageState extends State<PostPage> {
                 bottom: split
                     ? null
                     : TabBar(
+                        onTap: (_) => context.touch(),
                         tabs: [
                           Tab(text: context.l10n.posts),
                           Tab(text: label),
@@ -486,7 +519,7 @@ class _PostPageState extends State<PostPage> {
                             left: post,
                             right: comments,
                           )
-                        : TabBarView(children: [post, comments]),
+                        : TouchTabPages(children: [post, comments]),
                   ),
                 ),
               ),

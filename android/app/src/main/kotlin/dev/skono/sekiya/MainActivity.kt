@@ -140,6 +140,19 @@ class MainActivity : FlutterActivity() {
                             chooseLocation(name, "image/jpeg", result) { it.write(bytes) }
                         }
                     }
+                    "saveImage" -> {
+                        val name = call.argument<String>("name")
+                        val bytes = call.argument<ByteArray>("bytes")
+                        val mime = call.argument<String>("mime")
+                        if (name == null || bytes == null || bytes.isEmpty() ||
+                            bytes.size > 24 * 1024 * 1024 ||
+                            mime == null || mime !in setOf("image/jpeg", "image/png", "image/gif", "image/webp")
+                        ) {
+                            result.error("invalid_image", "Missing or unsupported image", null)
+                        } else {
+                            chooseLocation(name, mime, result) { it.write(bytes) }
+                        }
+                    }
                     "saveVideo" -> {
                         val name = call.argument<String>("name")
                         val id = call.argument<String>("id")

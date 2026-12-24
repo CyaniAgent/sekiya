@@ -82,7 +82,7 @@ extension _PlayerBars on _PlayerSurfaceState {
                 iconSize: 21,
                 child: const Icon(Icons.arrow_back_rounded),
               ),
-              if ((!full || large) && width >= 310)
+              if (_preferences.on(Option.playerHomeButton) && (!full || large) && width >= 310)
                 PlayerControlButton(
                   label: context.l10n.backHome,
                   onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
@@ -140,7 +140,7 @@ extension _PlayerBars on _PlayerSurfaceState {
                   iconSize: 21,
                   child: const Icon(Icons.picture_in_picture_alt_rounded),
                 ),
-              if (video && width >= 325)
+              if (_preferences.on(Option.playerBulletSettings) && video && width >= 325)
                 PlayerControlButton(
                   label: context.l10n.bulletSettings,
                   onPressed: () => _options(PlayerMenu.danmaku),
@@ -336,7 +336,6 @@ extension _PlayerBars on _PlayerSurfaceState {
     final p = _playback;
     final tv = _preferences.tv && large;
     final ended = p.controller?.value.isCompleted == true && !p.live;
-    final muted = p.controller?.value.volume == 0;
     final full = widget.full;
     final sources = p.details?.sources;
     final extensive = full || width >= 480;
@@ -364,7 +363,6 @@ extension _PlayerBars on _PlayerSurfaceState {
     final speed = !p.live && reserve(speedWidth);
     final line = extensive && (sources?.length ?? 0) > 1 && reserve(sourceWidth);
     final fit = extensive && p.line != '仅音频' && reserve(fitWidth);
-    final sound = reserve(button);
     Widget label(String title, String value, PlayerMenu menu, double max) => SizedBox(
       width: max,
       child: PlayerControlButton(
@@ -404,12 +402,11 @@ extension _PlayerBars on _PlayerSurfaceState {
                     builder: (_, t, _) => AnimatedIcon(
                       icon: AnimatedIcons.play_pause,
                       size: tv ? 32 : 22,
-                      color: Colors.white,
                       progress: AlwaysStoppedAnimation(t),
                     ),
                   ),
           ),
-          if (tv) const SizedBox(width: 10),
+          SizedBox(width: tv ? 10 : 5),
           Expanded(
             child: p.live
                 ? Row(
@@ -438,16 +435,6 @@ extension _PlayerBars on _PlayerSurfaceState {
                     },
                   ),
           ),
-          if (sound)
-            PlayerControlButton(
-              label: muted ? context.l10n.unmute : context.l10n.mute,
-              onPressed: () {
-                unawaited(p.toggleMute());
-                _show();
-              },
-              iconSize: 21,
-              child: Icon(muted ? Icons.volume_off_rounded : Icons.volume_up_rounded),
-            ),
           if (fit)
             label(context.l10n.aspectRatio, _fit.label(context), PlayerMenu.picture, fitWidth),
           if (speed)

@@ -9,10 +9,15 @@ import '../data/chat_room.dart';
 import '../data/library.dart';
 import '../data/preferences.dart';
 import '../l10n/strings.dart';
+import 'chat_latest.dart';
+import 'chat_quote.dart';
+import 'browse.dart';
 import 'reading_selection.dart';
 import 'core.dart';
 import 'document_page.dart';
+import 'input_panels.dart';
 import 'member.dart';
+import 'motion.dart';
 
 class ChatRoomPage extends StatefulWidget {
   const ChatRoomPage({required this.owner, this.tab, super.key});
@@ -24,16 +29,19 @@ class ChatRoomPage extends StatefulWidget {
 
 enum _MessageAction { copy, reply, profile, delete, block }
 
-class _ChatRoomPageState extends State<ChatRoomPage> with WidgetsBindingObserver {
+class _ChatRoomPageState extends State<ChatRoomPage>
+    with WidgetsBindingObserver, InputPanels<ChatRoomPage> {
   final _input = TextEditingController();
   final _focus = FocusNode();
   final _scroll = ScrollController(keepScrollOffset: false);
+  final _reading = ChatReadingPosition();
+  final _locator = ChatQuoteLocator();
   late final _shelf = context.read<Shelf>();
   late final _room = context.read<Library>().chatRoom(widget.owner);
   TabController? _tabs;
   RoomMessage? _quote;
   int _received = 0;
-  bool _nearEnd = true, _overlay = false;
+  bool _overlay = false, _inserting = false;
   bool _visible = false, _inFront = true, _foreground = true;
   String? _sent;
 
@@ -73,7 +81,10 @@ class _ChatRoomPageState extends State<ChatRoomPage> with WidgetsBindingObserver
   void _sync() {
     if (!mounted) return;
     final selected = widget.tab == null || _tabs == null || _tabs!.index == widget.tab;
-    _room.setActive(_visible && _foreground && selected && (_inFront || _overlay));
+    if (panelOpen && (!selected || !_visible)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => closePanel());
+    }
+    _room.setActive(_visible && _foreground && selected && (_inFront || _overlay || _inserting));
   }
 
   void _updated() {
@@ -91,18 +102,56 @@ class _ChatRoomPageState extends State<ChatRoomPage> with WidgetsBindingObserver
 
   void _scrolled() {
     final near = _scroll.position.extentBefore < 72;
-    if (near != _nearEnd) setState(() => _nearEnd = near);
+    if (near != _reading.paused) return;
+    setState(() => _reading.update(following: near, newest: _room.messages.firstOrNull?.id));
   }
 
   void _latest() {
-    if (!_scroll.hasClients) return;
-    _scroll.animateTo(0, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+    _locator.cancel();
+    if (!_scroll.hasClients || _scroll.offset == 0) {
+      if (_reading.paused) setState(() => _reading.update(following: true, newest: null));
+      return;
+    }
+    final duration = context.read<Preferences>().timing(context, 220);
+    if (duration == Duration.zero) {
+      _scroll.jumpTo(0);
+    } else {
+      unawaited(_scroll.animateTo(0, duration: duration, curve: Curves.easeOut));
+    }
   }
 
+  Future<void> _revealQuote(RoomMessage source, RoomQuote quote) => _locator.reveal(
+    id: quote.id,
+    source: source.id,
+    scroll: _scroll,
+    active: () =>
+        mounted &&
+        _visible &&
+        _inFront &&
+        _foreground &&
+        (widget.tab == null || _tabs == null || _tabs!.index == widget.tab) &&
+        !_room.hidden(quote),
+    contains: () => _room.contains(quote.id),
+    loadEarlier: () async {
+      final oldest = _room.messages.lastOrNull?.id;
+      if (!_room.canManage ||
+          !_room.hasOlder ||
+          _room.olderBusy ||
+          (oldest != null && quote.id >= oldest)) {
+        return false;
+      }
+      await _room.earlier();
+      return !_room.historyFailed;
+    },
+    rebuild: () => setState(() {}),
+    unavailable: () => toast(context, context.l10n.quotedMessageUnavailable),
+    duration: context.read<Preferences>().timing(context, 220),
+  );
+
   void _send() {
-    if (!_room.canSend) return;
+    if (!_room.canSend || _inserting || context.read<Accounts>().busy(Site.main)) return;
     _sent = _input.text;
-    if (_room.send(_input.text, replyTo: _quote?.id)) _focus.requestFocus();
+    if (_room.send(_input.text, replyTo: _quote?.id) && !panelOpen) _focus.requestFocus();
   }
 
   @override
@@ -323,9 +372,11 @@ class _ChatRoomPageState extends State<ChatRoomPage> with WidgetsBindingObserver
   }
 
   Widget _messages(BuildContext context, Preferences prefs) {
-    final rows = _room.messages;
+    final all = _room.messages;
+    final pending = _reading.pending(all, (row) => row.id);
+    final rows = pending == 0 ? all : all.sublist(pending);
     final l = context.l10n;
-    if (rows.isEmpty && !_room.hasOlder) {
+    if (rows.isEmpty && !_reading.paused && !_room.hasOlder) {
       return Center(
         child: Text(switch (_room.state) {
           RoomState.online || RoomState.readOnly => l.noChatMessages,
@@ -337,50 +388,54 @@ class _ChatRoomPageState extends State<ChatRoomPage> with WidgetsBindingObserver
     }
     return Stack(
       children: [
-        ListView.builder(
-          reverse: true,
-          controller: _scroll,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          itemCount: rows.length + (_room.hasOlder ? 1 : 0),
-          findChildIndexCallback: (key) {
-            if (key is! ValueKey<int>) return null;
-            final i = rows.indexWhere((row) => row.id == key.value);
-            return i < 0 ? null : i;
-          },
-          itemBuilder: (context, i) {
-            if (i == rows.length) {
-              return Center(
-                child: TextButton(
-                  onPressed: _room.olderBusy || !_room.canManage ? null : _room.earlier,
-                  child: Text(_room.historyFailed ? l.loadRetry : l.earlierMessages),
-                ),
+        _locator.watchScroll(
+          ListView.builder(
+            reverse: true,
+            controller: _scroll,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            itemCount: rows.length + (_room.hasOlder ? 1 : 0),
+            findChildIndexCallback: (key) {
+              if (key is! ValueKey<int>) return null;
+              final i = rows.indexWhere((row) => row.id == key.value);
+              return i < 0 ? null : i;
+            },
+            itemBuilder: (context, i) {
+              if (i == rows.length) {
+                return Center(
+                  child: TextButton(
+                    onPressed: _room.olderBusy || !_room.canManage ? null : _room.earlier,
+                    child: Text(_room.historyFailed ? l.loadRetry : l.earlierMessages),
+                  ),
+                );
+              }
+              final row = rows[i];
+              final quote = row.quote;
+              final hidden = quote != null && _room.hidden(quote);
+              return _Bubble(
+                key: ValueKey(row.id),
+                anchor: row.id == _locator.target ? _locator.anchor : null,
+                row: row,
+                mine: row.uid == widget.owner,
+                compact: prefs.on(Option.chatCompact),
+                time: prefs.on(Option.chatTime),
+                hideQuote: hidden,
+                onTap: () => _actions(row),
+                onQuote: quote != null && !hidden && quote.id > 0 && quote.id != row.id
+                    ? () => unawaited(_revealQuote(row, quote))
+                    : null,
+                onReply: _room.canSend ? () => _perform(row, _MessageAction.reply) : null,
+                onDelete: _room.canManage && row.uid == widget.owner
+                    ? () => _perform(row, _MessageAction.delete)
+                    : null,
               );
-            }
-            final row = rows[i];
-            return _Bubble(
-              key: ValueKey(row.id),
-              row: row,
-              mine: row.uid == widget.owner,
-              compact: prefs.on(Option.chatCompact),
-              time: prefs.on(Option.chatTime),
-              hideQuote: row.quote != null && _room.hidden(row.quote!),
-              onTap: () => _actions(row),
-              onReply: _room.canSend ? () => _perform(row, _MessageAction.reply) : null,
-              onDelete: _room.canManage && row.uid == widget.owner
-                  ? () => _perform(row, _MessageAction.delete)
-                  : null,
-            );
-          },
+            },
+          ),
         ),
-        if (!_nearEnd)
+        if (_reading.paused)
           Positioned(
             right: 14,
             bottom: 8,
-            child: IconButton.filledTonal(
-              tooltip: l.chatLatest,
-              onPressed: _latest,
-              icon: const Icon(Icons.keyboard_double_arrow_down_rounded),
-            ),
+            child: ChatLatestButton(pending: pending, onPressed: _latest),
           ),
       ],
     );
@@ -390,6 +445,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> with WidgetsBindingObserver
     final l = context.l10n;
     final theme = Theme.of(context);
     final enter = prefs.on(Option.chatEnter);
+    final locked = _inserting || _room.sending || context.watch<Accounts>().busy(Site.main);
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 4, 8, 6),
       child: Column(
@@ -422,10 +478,22 @@ class _ChatRoomPageState extends State<ChatRoomPage> with WidgetsBindingObserver
             ),
           Row(
             children: [
+              panelButtons(
+                _input,
+                owner: widget.owner,
+                enabled: !locked,
+                maxCodeUnits: ChatRoom.limit,
+                onBusy: (busy) {
+                  setState(() => _inserting = busy);
+                  _sync();
+                },
+              ),
               Expanded(
                 child: TextField(
                   controller: _input,
                   focusNode: _focus,
+                  readOnly: _inserting,
+                  onTap: closePanel,
                   minLines: 1,
                   maxLines: short ? 1 : 3,
                   onTapOutside: (_) => _focus.unfocus(),
@@ -452,7 +520,9 @@ class _ChatRoomPageState extends State<ChatRoomPage> with WidgetsBindingObserver
                     children: [
                       IconButton.filled(
                         tooltip: l.send,
-                        onPressed: _room.canSend && n > 0 && n <= ChatRoom.limit ? _send : null,
+                        onPressed: !locked && _room.canSend && n > 0 && n <= ChatRoom.limit
+                            ? _send
+                            : null,
                         icon: _room.sending
                             ? const SizedBox.square(
                                 dimension: 18,
@@ -513,53 +583,65 @@ class _ChatRoomPageState extends State<ChatRoomPage> with WidgetsBindingObserver
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 820),
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final short = box.maxHeight < 360;
-              final pin = _room.announcement;
-              return Column(
-                children: [
-                  if (box.maxHeight >= 220) _status(context),
-                  if (!short && prefs.on(Option.chatPinned) && pin.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Material(
-                        color: theme.colorScheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(16),
-                        child: ListTile(
-                          leading: const Icon(Icons.campaign_outlined),
-                          dense: true,
-                          title: Text(pin, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          onTap: () => _show(
-                            () => showDialog<void>(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                scrollable: true,
-                                title: Text(l.chatPin),
-                                content: SelectableText(pin),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(ctx),
-                                    child: Text(l.close),
+          child: Column(
+            children: [
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final short = box.maxHeight < 360;
+                    final pin = _room.announcement;
+                    return Column(
+                      children: [
+                        if (box.maxHeight >= 220) _status(context),
+                        if (!short && prefs.on(Option.chatPinned) && pin.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            child: Material(
+                              color: theme.colorScheme.secondaryContainer,
+                              borderRadius: BorderRadius.circular(16),
+                              child: ListTile(
+                                leading: const Icon(Icons.campaign_outlined),
+                                dense: true,
+                                title: Text(pin, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                onTap: () => _show(
+                                  () => showDialog<void>(
+                                    context: context,
+                                    builder: (ctx) => AlertDialog(
+                                      scrollable: true,
+                                      title: Text(l.chatPin),
+                                      content: SelectableText(pin),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(ctx),
+                                          child: Text(l.close),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ],
+                                ),
                               ),
                             ),
                           ),
+                        Expanded(child: _messages(context, prefs)),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxHeight: box.maxHeight * .68),
+                          child: SingleChildScrollView(
+                            reverse: true,
+                            child: _composer(context, prefs, short),
+                          ),
                         ),
-                      ),
-                    ),
-                  Expanded(child: _messages(context, prefs)),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: box.maxHeight * .68),
-                    child: SingleChildScrollView(
-                      reverse: true,
-                      child: _composer(context, prefs, short),
-                    ),
-                  ),
-                ],
-              );
-            },
+                      ],
+                    );
+                  },
+                ),
+              ),
+              inputPanel(
+                _input,
+                owner: widget.owner,
+                maxCodeUnits: ChatRoom.limit,
+                enabled: !_inserting && !_room.sending,
+              ),
+            ],
           ),
         ),
       ),
@@ -576,10 +658,13 @@ class _Bubble extends StatelessWidget {
     required this.time,
     required this.hideQuote,
     required this.onTap,
+    this.anchor,
+    this.onQuote,
     this.onReply,
     this.onDelete,
   });
-  final VoidCallback? onReply, onDelete;
+  final Key? anchor;
+  final VoidCallback? onReply, onDelete, onQuote;
   final RoomMessage row;
   final bool mine, compact, time, hideQuote;
   final VoidCallback onTap;
@@ -590,13 +675,18 @@ class _Bubble extends StatelessWidget {
     final sent = DateTime.tryParse(row.time)?.toLocal();
     final clock = sent == null ? row.time : TimeOfDay.fromDateTime(sent).format(context);
     return Padding(
+      key: anchor,
       padding: EdgeInsets.symmetric(vertical: compact ? 2 : 5),
       child: Align(
         alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620),
           child: Material(
-            color: mine ? c.primaryContainer : c.surfaceContainer,
+            color: anchor != null
+                ? c.secondaryContainer
+                : mine
+                ? c.primaryContainer
+                : c.surfaceContainer,
             borderRadius: BorderRadius.circular(compact ? 12 : 18),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -617,22 +707,9 @@ class _Bubble extends StatelessWidget {
                       ),
                     ),
                     if (row.quote case final quote?)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Container(
-                          padding: const EdgeInsets.only(left: 8),
-                          decoration: BoxDecoration(
-                            border: Border(left: BorderSide(color: c.primary, width: 2)),
-                          ),
-                          child: Text(
-                            hideQuote
-                                ? context.l10n.chatQuoteHidden
-                                : '${quote.name}   ${quote.text}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ),
+                      ChatQuotePreview(
+                        hideQuote ? context.l10n.chatQuoteHidden : '${quote.name} · ${quote.text}',
+                        onTap: onQuote,
                       ),
                     ReadingSelection(
                       fullText: row.text,
@@ -640,8 +717,10 @@ class _Bubble extends StatelessWidget {
                       onRecall: onDelete,
                       child: GestureDetector(
                         onTap: onTap,
-                        child: Text(
+                        child: BodyText(
                           row.text,
+                          chat: true,
+                          selectable: false,
                           style: theme.textTheme.bodyLarge?.copyWith(
                             color: mine ? c.onPrimaryContainer : c.onSurface,
                           ),

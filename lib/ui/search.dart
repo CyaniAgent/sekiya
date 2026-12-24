@@ -6,14 +6,17 @@ import 'package:provider/provider.dart';
 import 'motion.dart';
 import '../l10n/strings.dart';
 import '../data/library.dart';
+import '../data/mapping.dart';
 import '../data/preferences.dart';
 import '../domain/content.dart';
 import 'feeds.dart';
+import 'cards.dart';
 import 'browse.dart';
 import '../domain/content_link.dart';
 import 'settings.dart';
 import 'filters.dart';
 import 'tv_number_pad.dart';
+import 'timeline.dart';
 
 const _categories = <Feed, IconData>{
   Feed.videosFound: Icons.smart_display_outlined,
@@ -25,9 +28,10 @@ const _categories = <Feed, IconData>{
 };
 
 class SearchPage extends StatefulWidget {
-  const SearchPage({this.initial = '', this.tag, super.key});
+  const SearchPage({this.initial = '', this.tag, this.preferredCategory, super.key});
   final Object? tag;
   final String initial;
+  final Feed? preferredCategory;
 
   @override
   State<SearchPage> createState() => _SearchPageState();
@@ -38,14 +42,16 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
   late final _categoriesShown = context.read<Preferences>().tabs(TabArea.search);
   late final _tabs = TabController(
     length: _categoriesShown.length,
-    initialIndex: context.read<Preferences>().firstTab(TabArea.search),
+    initialIndex: _categoriesShown.contains(widget.preferredCategory)
+        ? _categoriesShown.indexOf(widget.preferredCategory!)
+        : context.read<Preferences>().firstTab(TabArea.search),
     vsync: this,
   );
   late String _query = widget.initial.trim();
   final _field = FocusNode();
   final _request = OttohubCancellationToken();
   late final _tags = context.read<Library>().artTags(_request);
-  bool _editHistory = false, _expanded = false;
+  bool _editHistory = false, _expanded = false, _all = false;
   int _revision = 0;
 
   Future<void> _openNumber([String initial = '']) async {
@@ -62,7 +68,7 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
     if (result != null && mounted) await openContentLink(context, result);
   }
 
-  void _search(String value, [Feed? category]) {
+  void _search(String value, [Feed? category, bool aggregate = false]) {
     final word = value.trim();
     if (word.isEmpty) {
       _clear();
@@ -73,7 +79,7 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
       text: word,
       selection: TextSelection.collapsed(offset: word.length),
     );
-    final direct = category == null
+    final direct = category == null && !aggregate
         ? ContentLink.parse(word, numericVideo: _categoriesShown[_tabs.index] == Feed.videosFound)
         : null;
     if (direct != null) {
@@ -88,6 +94,7 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
     setState(() {
       _editHistory = false;
       _query = word;
+      _all = aggregate;
       _revision++;
     });
   }
@@ -169,7 +176,7 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
                             ? null
                             : IconButton(
                                 tooltip: context.l10n.clear,
-                                onPressed: _clear,
+                                onPressed: context.touchAction(_clear),
                                 icon: const Icon(Icons.cancel_rounded, size: 20),
                               ),
                       ),
@@ -180,7 +187,7 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
               IconButton(
                 tooltip: context.l10n.search,
                 color: c.primary,
-                onPressed: () => _search(_text.text),
+                onPressed: context.touchAction(() => _search(_text.text)),
                 icon: const Icon(Icons.search_rounded),
               ),
             ],
@@ -189,15 +196,26 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
         actions: const [SizedBox(width: 6)],
       ),
       body: SafeArea(
-        child: _query.isNotEmpty
-            ? FeedTabs(
-                _categoriesShown,
-                argument: _query,
-                controller: _tabs,
-                key: ValueKey(_revision),
-                tv: prefs.tv,
-              )
-            : _suggestions(context, prefs),
+        child: TweenAnimationBuilder<double>(
+          // Incoming content only: old results unmount immediately and cancel their requests.
+          key: ValueKey((_revision, _query.isNotEmpty, hasInput)),
+          tween: Tween(begin: 0, end: 1),
+          duration: prefs.timing(context, 175),
+          curve: Curves.easeOutCubic,
+          builder: (_, value, child) => Opacity(
+            opacity: value,
+            child: Transform.translate(offset: Offset(0, 6 * (1 - value)), child: child),
+          ),
+          child: _query.isEmpty
+              ? _suggestions(context, prefs)
+              : _all
+              ? _AggregateResults(
+                  _query,
+                  _categoriesShown,
+                  onOpen: (category) => _search(_query, category),
+                )
+              : FeedTabs(_categoriesShown, argument: _query, controller: _tabs, tv: prefs.tv),
+        ),
       ),
     );
     if (!prefs.tv) return page;
@@ -322,7 +340,7 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
                   trailing: roomy
                       ? Icon(Icons.arrow_forward_rounded, color: c.onSecondaryContainer)
                       : null,
-                  onTap: () => _search(input, current),
+                  onTap: context.touchAction(() => _search(input, current)),
                 ),
               ),
               const SizedBox(height: 8),
@@ -330,12 +348,19 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
                 spacing: 8,
                 runSpacing: 4,
                 children: [
+                  if (_categoriesShown.length > 1)
+                    ActionChip(
+                      avatar: const Icon(Icons.manage_search_rounded, size: 17),
+                      label: Text(context.l10n.aggregateSearch),
+                      shape: const StadiumBorder(),
+                      onPressed: context.touchAction(() => _search(input, null, true)),
+                    ),
                   for (final category in _categoriesShown.where((f) => f != current))
                     ActionChip(
                       avatar: Icon(_categories[category], size: 17),
                       label: Text(context.l10n.feed(category)),
                       shape: const StadiumBorder(),
-                      onPressed: () => _search(input, category),
+                      onPressed: context.touchAction(() => _search(input, category)),
                     ),
                 ],
               ),
@@ -362,7 +387,9 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
                 IconButton(
                   tooltip: _editHistory ? context.l10n.doneEditing : context.l10n.editHistory,
                   icon: Icon(_editHistory ? Icons.done_rounded : Icons.edit_outlined, size: 20),
-                  onPressed: () => setState(() => _editHistory = !_editHistory),
+                  onPressed: context.touchAction(
+                    () => setState(() => _editHistory = !_editHistory),
+                  ),
                 ),
                 if (input.isEmpty) const ClearSearchHistory(compact: true),
               ]),
@@ -381,7 +408,9 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
                         side: BorderSide.none,
                         backgroundColor: c.surfaceContainerHigh,
                         label: Text(word, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        onPressed: _editHistory ? null : () => _search(word, current),
+                        onPressed: context.touchAction(
+                          _editHistory ? null : () => _search(word, current),
+                        ),
                         deleteButtonTooltipMessage: context.l10n.deleteWord(word),
                         onDeleted: !_editHistory
                             ? null
@@ -466,6 +495,90 @@ class _SearchPageState extends State<SearchPage> with SingleTickerProviderStateM
                   },
                 ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AggregateResults extends StatefulWidget {
+  const _AggregateResults(this.query, this.feeds, {required this.onOpen});
+  final String query;
+  final List<Feed> feeds;
+  final ValueChanged<Feed> onOpen;
+
+  @override
+  State<_AggregateResults> createState() => _AggregateResultsState();
+}
+
+class _AggregateResultsState extends State<_AggregateResults> {
+  final _token = OttohubCancellationToken();
+  late final _tasks = {for (final feed in widget.feeds) feed: _load(feed)};
+
+  Future<({List<Entry> items, String? error})> _load(Feed feed) async {
+    try {
+      final page = await context.read<Library>().load(
+        (feed: feed, argument: widget.query),
+        0,
+        _token,
+      );
+      return (items: page.entries, error: null);
+    } catch (error) {
+      return (items: const <Entry>[], error: errorText(error));
+    }
+  }
+
+  @override
+  void dispose() {
+    _token.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rules = context.watch<Shelf>().rules;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 860),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            for (final feed in widget.feeds)
+              FutureBuilder<({List<Entry> items, String? error})>(
+                future: _tasks[feed],
+                builder: (context, result) {
+                  final data = result.data;
+                  final items = data?.items.where((item) => !rules.blocks(item)).take(3).toList();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ListTile(
+                        leading: Icon(_categories[feed]),
+                        title: Text(context.l10n.feed(feed)),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => widget.onOpen(feed),
+                      ),
+                      if (data == null)
+                        const LinearProgressIndicator()
+                      else if (data.error case final error?)
+                        ListTile(
+                          title: Text(context.l10n.feedIssue(feed, error)!),
+                          onTap: () => widget.onOpen(feed),
+                        )
+                      else if (items!.isEmpty)
+                        ListTile(title: Text(context.l10n.noResults(context.l10n.feed(feed))))
+                      else
+                        for (final item in items)
+                          if (item.kind == Kind.post)
+                            TimelineTile(item, open: (tag) => openEntry(context, item, tag: tag))
+                          else
+                            EntryRow(item, open: (tag) => openEntry(context, item, tag: tag)),
+                      const Divider(),
+                    ],
+                  );
+                },
+              ),
           ],
         ),
       ),

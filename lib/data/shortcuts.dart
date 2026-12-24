@@ -5,7 +5,6 @@ enum ProfileShortcut {
   saved,
   offline,
   favorites,
-  messages,
   search,
   studio,
   filters;

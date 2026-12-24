@@ -213,14 +213,28 @@ class _BufferingState extends State<_Buffering> {
   }
 
   @override
-  Widget build(BuildContext context) => _visible
-      ? const IgnorePointer(
-          child: Center(
-            child: SizedBox.square(
-              dimension: 24,
-              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-            ),
-          ),
-        )
-      : const SizedBox.shrink();
+  Widget build(BuildContext context) {
+    if (!_visible) return const SizedBox.shrink();
+    return const PlayerLoadingIndicator();
+  }
+}
+
+class PlayerLoadingIndicator extends StatelessWidget {
+  const PlayerLoadingIndicator({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final prefs = context.watch<Preferences>();
+    final colors = Theme.of(context).colorScheme;
+    return IgnorePointer(
+      child: Center(
+        child: LoadingIndicator.contained(
+          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+          value: prefs.timing(context, 100) == Duration.zero ? 0 : null,
+          color: colors.onPrimaryContainer,
+          containerColor: colors.primaryContainer,
+        ),
+      ),
+    );
+  }
 }

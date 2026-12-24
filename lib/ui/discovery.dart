@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../l10n/strings.dart';
 import '../data/preferences.dart';
 import '../domain/content.dart';
+import '../domain/content_link.dart';
 import 'core.dart';
 import 'motion.dart';
+import 'post_actions.dart';
 
 /// Art stays large enough to browse; channels and files use compact, labelled covers.
 class DiscoveryTile extends StatefulWidget {
@@ -110,6 +112,9 @@ class _DiscoveryTileState extends State<DiscoveryTile> {
       overflow: TextOverflow.ellipsis,
       style: meta,
     );
+    final menu = ContentLink.of(item.kind, item.id) == null
+        ? null
+        : () => showPostActions(context, item, showBody: !masked);
     return Material(
       color: c.surfaceContainerLow,
       shape: RoundedRectangleBorder(
@@ -119,7 +124,10 @@ class _DiscoveryTileState extends State<DiscoveryTile> {
       borderOnForeground: true,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => widget.open(tag),
+        enableFeedback: false,
+        onTap: context.touchAction(() => widget.open(tag)),
+        onLongPress: menu,
+        onSecondaryTap: menu,
         focusNode: widget.node,
         autofocus: widget.autofocus,
         onFocusChange: (value) {

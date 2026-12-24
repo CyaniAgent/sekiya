@@ -17,6 +17,7 @@ class Unread extends ChangeNotifier with WidgetsBindingObserver {
   DateTime? _lastRefresh;
   OttohubCancellationToken? _request;
   bool _closed = false;
+  bool _refreshAfterRead = false;
   int count(Feed? feed) =>
       feed == null ? _counts.values.fold<int>(0, (a, b) => a + b) : _counts[feed] ?? 0;
 
@@ -39,6 +40,7 @@ class Unread extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _stop() {
+    _refreshAfterRead = false;
     _lastRefresh = null;
     _timer?.cancel();
     _timer = null;
@@ -55,13 +57,17 @@ class Unread extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<void> refresh({bool ifStale = false}) async {
+  Future<void> refresh({bool ifStale = false, bool afterRead = false}) async {
     if (ifStale &&
         _lastRefresh != null &&
         DateTime.now().difference(_lastRefresh!) < const Duration(seconds: 10)) {
       return;
     }
-    if (_closed || _session == null || _request != null || _timer == null) return;
+    if (_closed || _session == null || _timer == null) return;
+    if (_request != null) {
+      if (afterRead) _refreshAfterRead = true;
+      return;
+    }
     final token = _request = OttohubCancellationToken();
     final m = _api.messages;
     Future<void> read(Feed feed, Future<ApiResponse<ApiObject>> Function() load) async {
@@ -91,6 +97,10 @@ class Unread extends ChangeNotifier with WidgetsBindingObserver {
       if (_request == token) {
         _request = null;
         _lastRefresh = DateTime.now();
+        if (_refreshAfterRead) {
+          _refreshAfterRead = false;
+          unawaited(refresh());
+        }
       }
     }
   }

@@ -11,11 +11,13 @@ import 'package:sekiya/domain/content.dart';
 import 'package:sekiya/l10n/strings.dart';
 import 'package:sekiya/ui/community.dart';
 import 'package:sekiya/ui/core.dart';
+import 'package:sekiya/ui/member.dart';
 import 'package:sekiya/ui/privacy_center.dart';
 import 'package:sekiya/ui/profile_editor.dart';
 import 'package:sekiya/ui/shell.dart';
 
 import '../support.dart';
+import 'social_flow_test.dart' show login;
 
 Future<void> tap(WidgetTester t, Finder finder) async {
   await t.ensureVisible(finder);
@@ -25,6 +27,40 @@ Future<void> tap(WidgetTester t, Finder finder) async {
 }
 
 void main() {
+  testWidgets('用户页只用一个更多菜单，举报类型与理由分开选择', (t) async {
+    await login(t, (r) async {
+      if (r.url.path != '/api/user/42') return null;
+      return response({
+        'uid': 42,
+        'username': '橘子',
+        'avatar_url': 'https://img.example/avatar.png',
+      });
+    });
+    final context = t.element(find.byType(Shell));
+    final l = context.l10n;
+    openMember(context, '42', '橘子', '');
+    await t.pumpAndSettle();
+    expect(find.byTooltip(l.share), findsNothing);
+    await tap(t, find.byTooltip(l.memberActions));
+    expect(find.text(l.share), findsOneWidget);
+    expect(find.text(l.reportAvatar), findsNothing);
+    await tap(t, find.text(l.reportContent));
+    expect(find.text(l.reportType), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    await tap(t, find.text(l.reportAvatar));
+    expect(find.text(l.reportType), findsNothing);
+    expect(find.text(l.reportReason), findsOneWidget);
+    await tap(t, find.text(l.cancel));
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+
+    openMember(context, '7', '小满', '');
+    await t.pumpAndSettle();
+    await tap(t, find.byTooltip(l.memberActions));
+    expect(find.text(l.editProfile), findsOneWidget);
+    expect(find.text(l.reportContent), findsNothing);
+  });
+
   testWidgets('编辑资料可以放弃或确认；举报失败保留原因，重试指向原动态', (t) async {
     FlutterSecureStorage.setMockInitialValues({});
     final writes = <http.Request>[];
@@ -73,7 +109,10 @@ void main() {
     expect(find.byType(ProfileEditor), findsNothing);
     reportContent(shell, ReportKind.post, '42');
     await t.pumpAndSettle();
-    await t.enterText(find.descendant(of:find.byType(AlertDialog),matching:find.byType(TextField)), '模拟原因');
+    await t.enterText(
+      find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)),
+      '模拟原因',
+    );
     await t.pumpAndSettle();
     await tap(t, find.text(l.reportSend));
     expect(find.text(l.reportFailed), findsOneWidget);

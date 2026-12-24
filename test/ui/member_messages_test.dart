@@ -77,7 +77,7 @@ void main() {
       expect(paths, contains('/api/user/92'));
     });
 
-    testWidgets('服务端提供的空间图按原址展示，零作品不占位，单一作品无需标签', (tester) async {
+    testWidgets('空间图保留原址，单一作品和合集同级，零作品栏目不占位', (tester) async {
       final paths = <String>[];
       final client = fakeApi(
         handler: (request) async {
@@ -107,12 +107,11 @@ void main() {
       expect(paths, ['/api/user/42', '/api/video/user/42']);
       expect(find.text('只有视频'), findsOneWidget);
       expect(find.text('粉丝'), findsNothing);
-      expect(find.byType(FlexibleSpaceBar), findsOneWidget);
       expect(
         find.byWidgetPredicate((w) => w is Photo && w.url.contains('cover_default.jpg?key=123')),
         findsOneWidget,
       );
-      expect(find.byType(TabBar), findsNothing);
+      expect(tester.widget<TabBar>(find.byType(TabBar)).tabs, hasLength(3));
       expect(find.byType(VideoTile), findsOneWidget);
     });
 
@@ -229,8 +228,8 @@ void main() {
       await tester.tap(find.textContaining('资料加载失败'));
       await tester.pumpAndSettle();
       expect(find.text('已恢复'), findsOneWidget);
-      expect(find.text('这位还没公开整活'), findsOneWidget);
-      expect(find.byType(TabBar), findsNothing);
+      expect(find.text('没有公开合集'), findsOneWidget);
+      expect(tester.widget<TabBar>(find.byType(TabBar)).tabs, hasLength(2));
     });
   });
 

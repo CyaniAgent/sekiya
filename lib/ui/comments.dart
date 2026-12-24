@@ -10,6 +10,7 @@ import '../data/preferences.dart';
 import '../domain/content.dart';
 import '../domain/inline_images.dart';
 import '../player/watch_column.dart';
+import '../player/playback.dart';
 import 'browse.dart';
 import 'core.dart';
 import 'community.dart';
@@ -66,6 +67,8 @@ class _Comments extends StatefulWidget {
 class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin {
   late bool _ascending = context.read<Preferences>().on(Option.oldestComments);
   bool _showing = false;
+  bool _leavingGuestThread = false;
+  late final bool _openedSignedIn = context.read<Accounts>().signedIn;
 
   @override
   bool get wantKeepAlive => true;
@@ -74,26 +77,26 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
     if (_showing) return;
     final subject = widget.subject;
     final model = list.read<FeedModel>();
-    final session = list.read<Accounts>().sessionVersion;
+    final player = list.read<Playback?>();
     final duration = list.read<Preferences>().timing(list, 230);
     _showing = true;
     try {
       await showModalBottomSheet<void>(
         context: list,
+        backgroundColor: subject.kind == Kind.video
+            ? Theme.of(list).colorScheme.surfaceContainer
+            : null,
+        shape: subject.kind == Kind.video
+            ? const RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              )
+            : null,
         isScrollControlled: true,
         useSafeArea: true,
         showDragHandle: true,
         constraints: const BoxConstraints(maxWidth: 720),
         sheetAnimationStyle: AnimationStyle(duration: duration, reverseDuration: duration),
         builder: (sheet) {
-          final current = sheet.select<Accounts, int>((a) => a.sessionVersion);
-          if (session != current) {
-            final route = ModalRoute.of(sheet)!;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (route.isActive) route.navigator?.removeRoute(route);
-            });
-            return const SizedBox.shrink();
-          }
           final size = MediaQuery.sizeOf(sheet);
           var height = size.height * .84;
           if (subject.kind == Kind.video) {
@@ -106,7 +109,7 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
               if (remaining < height) height = remaining;
             }
           }
-          return SizedBox(
+          final thread = SizedBox(
             height: height.clamp(140.0, double.infinity),
             child: SafeArea(
               top: false,
@@ -123,6 +126,9 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
               ),
             ),
           );
+          return player == null
+              ? thread
+              : ChangeNotifierProvider.value(value: player, child: thread);
         },
       );
     } finally {
@@ -136,6 +142,17 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
     final item = widget.subject;
     final parent = widget.parent;
     final owner = context.select<Accounts, String>((auth) => auth.owner);
+    // A switch between saved accounts can happen from the composer above this
+    // sheet. Logout, on the other hand, closes a thread opened while signed in.
+    if (parent != null && _openedSignedIn && owner == 'guest' && !_leavingGuestThread) {
+      _leavingGuestThread = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ModalRoute.isCurrentOf(context) == true) {
+          Navigator.of(context).pop();
+        }
+        _leavingGuestThread = false;
+      });
+    }
     final feed = item.kind == Kind.video ? Feed.comments : Feed.postComments;
     final colors = Theme.of(context).colorScheme;
     return ChangeNotifierProvider(
@@ -158,6 +175,25 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
 
         final order = _ascending ? context.l10n.oldestFirst : context.l10n.newestFirst;
         void changeOrder() => setState(() => _ascending = !_ascending);
+        final videoThread = parent != null && item.kind == Kind.video;
+        final root = parent == null
+            ? null
+            : _ThreadEntrance(
+                offset: 22,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CommentTile(parent, subject: item, thread: true, root: true),
+                    const Divider(height: 1),
+                  ],
+                ),
+              );
+        final list = FeedList(
+          subject: item,
+          thread: parent != null,
+          onExpand: parent == null ? (entry) => _showReplies(context, entry) : null,
+          header: videoThread ? null : root,
+        );
         return Column(
           children: [
             Padding(
@@ -182,7 +218,7 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
                   if (MediaQuery.textScalerOf(context).scale(14) > 19)
                     IconButton(
                       tooltip: order,
-                      onPressed: changeOrder,
+                      onPressed: context.touchAction(changeOrder, TouchStrength.selection),
                       icon: Icon(_ascending ? Icons.arrow_upward : Icons.arrow_downward),
                     )
                   else
@@ -190,7 +226,7 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
                       child: Align(
                         alignment: Alignment.centerRight,
                         child: TextButton.icon(
-                          onPressed: changeOrder,
+                          onPressed: context.touchAction(changeOrder, TouchStrength.selection),
                           icon: const Icon(Icons.sort_rounded, size: 17),
                           label: Text(order, maxLines: 1, overflow: TextOverflow.ellipsis),
                         ),
@@ -199,20 +235,19 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
                 ],
               ),
             ),
-            Expanded(
-              child: FeedList(
-                subject: item,
-                thread: parent != null,
-                onExpand: parent == null ? (entry) => _showReplies(context, entry) : null,
-                header: parent == null
-                    ? null
-                    : Column(
-                        children: [
-                          CommentTile(parent, subject: item, thread: true, root: true),
-                          const Divider(height: 1),
-                        ],
-                      ),
+            if (videoThread)
+              Flexible(
+                flex: 2,
+                child: Material(
+                  color: colors.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(20),
+                  clipBehavior: Clip.antiAlias,
+                  child: SingleChildScrollView(primary: false, child: root),
+                ),
               ),
+            Expanded(
+              flex: 5,
+              child: parent == null ? list : _ThreadEntrance(offset: 38, child: list),
             ),
             if (widget.showComposer)
               Material(
@@ -229,7 +264,7 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
                         alignment: Alignment.centerLeft,
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                       ),
-                      onPressed: send,
+                      onPressed: context.touchAction(send),
                       icon: const Icon(Icons.edit_outlined, size: 18),
                       label: Text(
                         parent == null
@@ -245,6 +280,28 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
           ],
         );
       },
+    );
+  }
+}
+
+class _ThreadEntrance extends StatelessWidget {
+  const _ThreadEntrance({required this.offset, required this.child});
+  final double offset;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = context.watch<Preferences>().timing(context, 260);
+    if (duration == Duration.zero) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (_, value, child) => Transform.translate(
+        offset: Offset(0, offset * (1 - value)),
+        child: Opacity(opacity: value, child: child),
+      ),
     );
   }
 }
@@ -358,7 +415,7 @@ class CommentTile extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
-                        onTap: () => onExpand?.call(item),
+                        onTap: context.touchAction(() => onExpand?.call(item)),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           child: Column(
@@ -415,7 +472,11 @@ class CommentTile extends StatelessWidget {
                             : ReportKind.postComment,
                         item.id,
                       ),
-                    if (canReply) TextButton(onPressed: reply, child: Text(context.l10n.reply)),
+                    if (canReply)
+                      TextButton(
+                        onPressed: context.touchAction(reply),
+                        child: Text(context.l10n.reply),
+                      ),
                     if (!hidden && item.description.isNotEmpty)
                       IconButton(
                         tooltip: context.l10n.copyComment,

@@ -10,6 +10,7 @@ import '../domain/content_link.dart';
 import '../ui/core.dart';
 import '../ui/downloads.dart';
 import '../ui/login.dart';
+import '../ui/local_page.dart';
 import '../ui/share.dart';
 import 'controls.dart';
 import 'playback.dart';
@@ -33,12 +34,15 @@ class FullscreenActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.read<Playback>();
-    context.select<Playback, Record>((p) => (p.liked, p.favorited, p.engaging, p.line, p.details));
+    context.select<Playback, Record>(
+      (p) => (p.liked, p.favorited, p.favoriting, p.line, p.details),
+    );
     final link = p.details?.downloadSource(p.line);
     final colors = Theme.of(context).colorScheme;
     final active = colors.brightness == Brightness.dark ? colors.primary : colors.inversePrimary;
     final actions = context.watch<Preferences>().fullscreenShortcuts;
     final saved = context.select<Shelf, bool>((shelf) => shelf.contains(item));
+    final liking = context.select<Shelf, bool>((shelf) => shelf.liking(item));
     final page = ContentLink.of(item.kind, item.id);
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
@@ -47,7 +51,7 @@ class FullscreenActions extends StatelessWidget {
           switch (action) {
             FullscreenShortcut.like => PlayerControlButton(
               label: p.liked ? context.l10n.unlike : context.l10n.like,
-              onPressed: p.engaging ? null : () => engageVideo(context, favorite: false),
+              onPressed: liking ? null : () => engageVideo(context, favorite: false),
               iconSize: 20,
               child: Icon(
                 p.liked ? Icons.thumb_up_rounded : Icons.thumb_up_outlined,
@@ -56,7 +60,7 @@ class FullscreenActions extends StatelessWidget {
             ),
             FullscreenShortcut.favorite => PlayerControlButton(
               label: p.favorited ? context.l10n.removeFavorite : context.l10n.favorite,
-              onPressed: p.engaging ? null : () => engageVideo(context, favorite: true),
+              onPressed: p.favoriting ? null : () => engageVideo(context, favorite: true),
               iconSize: 22,
               child: Icon(
                 p.favorited ? Icons.star_rounded : Icons.star_border_rounded,
@@ -76,6 +80,7 @@ class FullscreenActions extends StatelessWidget {
               item,
               link,
               compact: true,
+              onManage: () => openPage<void>(context, const LocalPage(LocalList.offline)),
             ),
             FullscreenShortcut.share when page != null => PlayerControlButton(
               label: context.l10n.share,

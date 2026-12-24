@@ -113,9 +113,9 @@ extension SavedAccounts on Accounts {
     if (picture == null) unawaited(completeProfile());
   }
 
-  Future<void> switchTo(String uid) => _run(Site.main, () async {
+  Future<void> switchTo(String uid, {bool followLive = true}) => _run(Site.main, () async {
     final saved = _saved[uid];
-    if (uid == owner || saved == null) return;
+    if (uid == owner || saved == null || followLive && busy(Site.live)) return;
     try {
       await _activateAccount(
         OttohubClient(options: _api.options, token: saved.token),
@@ -131,6 +131,7 @@ extension SavedAccounts on Accounts {
       }
       rethrow;
     }
+    if (followLive && !_closed) await _followLive(uid);
   });
 
   Future<void> removeSaved(String uid) => _run(Site.main, () async {

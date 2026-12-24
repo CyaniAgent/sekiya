@@ -69,6 +69,16 @@ class Playback extends ChangeNotifier {
   Shelf _shelf;
   final Preferences prefs;
   Downloads downloads;
+  int _compositionCount = 0;
+
+  Future<T> duringComposition<T>(Future<T> Function() edit) async {
+    _compositionCount++;
+    try {
+      return await edit();
+    } finally {
+      _compositionCount--;
+    }
+  }
 
   void bindAccount(Shelf shelf, Downloads files) {
     if (_shelf == shelf && downloads == files) return;
@@ -76,7 +86,21 @@ class Playback extends ChangeNotifier {
     _shelf = shelf;
     downloads = files;
     if (item == null) return;
-    if (leavingAccount || local && (mini || _suspended)) {
+    if (leavingAccount &&
+        shelf.owner != 'guest' &&
+        _compositionCount > 0 &&
+        !local &&
+        !live &&
+        !mini &&
+        !_suspended) {
+      // Let a deliberate identity switch from the editor keep the video and
+      // timestamp, but never keep the previous account's authenticated source.
+      final entry = item!;
+      _checkpoint = position;
+      _wantPlay = false;
+      _release(save: false);
+      unawaited(start(entry, refresh: true));
+    } else if (leavingAccount || local && (mini || _suspended)) {
       stop(save: false);
     } else if (!live && !local) {
       unawaited(_refreshActions(shelf, item!));
@@ -87,9 +111,9 @@ class Playback extends ChangeNotifier {
     final generation = _generation;
     try {
       final data = await _library.resolve(entry, private: true);
-      if (!_current(generation) || _shelf != shelf || engaging) return;
-      _liked = data.liked;
-      favorited = data.favorited;
+      if (!_current(generation) || _shelf != shelf) return;
+      if (!liking) _liked = data.liked;
+      if (!favoriting) favorited = data.favorited;
       _changed();
     } on Exception {
       // A profile change should not interrupt the running video.
@@ -113,7 +137,10 @@ class Playback extends ChangeNotifier {
   }
 
   String line = '';
-  bool loading = false, mini = false, _liked = false, favorited = false, engaging = false;
+  bool loading = false, mini = false, _liked = false, favorited = false;
+  final _pendingFavorites = <(Shelf, String)>{};
+  bool get liking => item != null && _shelf.liking(item!);
+  bool get favoriting => _pendingFavorites.contains((_shelf, item?.key));
   bool get liked => item == null ? false : _shelf.likeOf(item!)?.liked ?? _liked;
   int get likeCount => item == null ? 0 : _shelf.likeOf(item!)?.count ?? item!.likes;
   List<Bullet> bullets = const [];
@@ -169,7 +196,7 @@ class Playback extends ChangeNotifier {
     _generation++;
     if (ready && !loading) _checkpoint = position;
     _release();
-    loading = engaging = false;
+    loading = false;
     notice = null;
     _changed();
   }
@@ -229,7 +256,7 @@ class Playback extends ChangeNotifier {
     bullets = const [];
     notice = error = null;
     loading = true;
-    _liked = favorited = engaging = false;
+    _liked = favorited = false;
     _changed();
     try {
       if (!live && downloads.has(entry) && !refresh) {
@@ -394,6 +421,8 @@ class Playback extends ChangeNotifier {
           ? MpvEngine(
               uri ?? await downloads.fileUri(item!),
               live: live,
+              bufferMiB: prefs.value(live ? Choice.mpvLiveBuffer : Choice.mpvVodBuffer),
+              timeoutSeconds: prefs.value(Choice.mpvNetworkTimeout),
               prefetch:
                   !live &&
                   uri != null &&
@@ -573,7 +602,6 @@ class Playback extends ChangeNotifier {
     final previous = line;
     final backup = previous == '仅音频' ? null : alternateLine;
     _release(save: false);
-    engaging = false;
     loading = true;
     error = notice = null;
     _reconnect = Timer(Duration(seconds: 1 << (attempt - 1)), () async {
@@ -748,32 +776,32 @@ class Playback extends ChangeNotifier {
       seek(position + Duration(seconds: direction * prefs.value(Choice.seek)));
 
   Future<String?> engage(bool favorite) async {
-    if (engaging || item == null) return null;
-    final n = _generation;
-    final entry = item!;
+    final entry = item;
+    if (_closed || entry == null) return null;
     final owner = _shelf;
-    if (!favorite && !owner.beginLike(entry)) return null;
-    engaging = true;
+    // A request belongs to the account and video, not to the decoder or line.
+    final target = (owner, entry.key);
+    bool stillViewing() => !_closed && target == (_shelf, item?.key);
+    if (favorite ? !_pendingFavorites.add(target) : !owner.beginLike(entry)) return null;
+    final wasFavorited = favorited;
     _changed();
     try {
       if (favorite) {
-        await _library.engage(entry.id, favorite: true);
+        final result = await _library.toggleVideoFavorite(entry.id);
+        if (stillViewing()) favorited = result ?? !wasFavorited;
         owner.invalidateFavorites();
-        if (_current(n) && owner == _shelf) favorited = !favorited;
       } else {
         final result = await _library.toggleLike(entry, detail: true, current: owner.likeOf(entry));
+        if (stillViewing()) _liked = result.liked;
         owner.endLike(entry, liked: result.liked, count: result.count);
-        if (_current(n) && owner == _shelf) _liked = result.liked;
       }
       return null;
     } catch (e) {
       if (!favorite) owner.endLike(entry);
-      return errorText(e);
+      return stillViewing() ? errorText(e) : null;
     } finally {
-      if (_current(n)) {
-        engaging = false;
-        _changed();
-      }
+      if (favorite) _pendingFavorites.remove(target);
+      if (stillViewing()) _changed();
     }
   }
 

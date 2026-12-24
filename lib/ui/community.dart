@@ -182,48 +182,49 @@ Future<bool> _changeBlock(
   }
 }
 
-class MemberSafety extends StatefulWidget {
-  const MemberSafety(this.member, {super.key});
+enum _MemberAction { share, edit, block, report }
+
+class MemberMenu extends StatefulWidget {
+  const MemberMenu(this.member, {this.onShare, this.onEdit, super.key});
   final Member member;
+  final VoidCallback? onShare, onEdit;
   @override
-  State<MemberSafety> createState() => _MemberSafetyState();
+  State<MemberMenu> createState() => _MemberMenuState();
 }
 
-class _MemberSafetyState extends State<MemberSafety> {
+class _MemberMenuState extends State<MemberMenu> {
   bool _busy = false;
-  Future<void> _open() async {
-    final member = widget.member;
-    final l = context.l10n;
-    final auth = context.read<Accounts>();
-    final action = await showDialog<Object>(
+  List<ReportKind> get _types => [
+    if (widget.member.avatar.isNotEmpty) ReportKind.avatar,
+    if (widget.member.horizontalCover.isNotEmpty) ReportKind.horizontalCover,
+    if (widget.member.verticalCover.isNotEmpty) ReportKind.verticalCover,
+  ];
+
+  Future<void> _report(Member member) async {
+    final types = _types;
+    final kind = await showDialog<ReportKind>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: Text(l.siteActions),
+        title: Text(ctx.l10n.reportType),
         children: [
-          ListTile(
-            leading: const Icon(Icons.person_off_outlined),
-            title: Text(l.siteChangeBlock),
-            subtitle: Text(member.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-            onTap: () => Navigator.pop(ctx, 'block'),
-          ),
-          for (final kind in [
-            if (member.avatar.isNotEmpty) ReportKind.avatar,
-            if (member.horizontalCover.isNotEmpty) ReportKind.horizontalCover,
-            if (member.verticalCover.isNotEmpty) ReportKind.verticalCover,
-          ])
-            ListTile(
-              leading: const Icon(Icons.flag_outlined),
-              title: Text('${l.reportContent} · ${_label(context, kind)}'),
-              onTap: () => Navigator.pop(ctx, kind),
+          for (final kind in types)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, kind),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(_label(ctx, kind)),
+              ),
             ),
         ],
       ),
     );
-    if (!mounted || action == null) return;
-    if (action is ReportKind) {
-      await reportContent(context, action, member.uid);
-      return;
+    if (mounted && kind != null && context.read<Accounts>().owner != member.uid) {
+      await reportContent(context, kind, member.uid);
     }
+  }
+
+  Future<void> _block(Member member) async {
+    final auth = context.read<Accounts>();
     if (!await signIn(context) || !mounted || !auth.signedIn || auth.owner == member.uid) return;
     final version = auth.sessionVersion;
     setState(() => _busy = true);
@@ -236,7 +237,7 @@ class _MemberSafetyState extends State<MemberSafety> {
         avatar: member.avatar,
       ), remove: blocked);
     } catch (_) {
-      if (mounted) toast(context, l.siteBlockFailed);
+      if (mounted) toast(context, context.l10n.siteBlockFailed);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -244,14 +245,37 @@ class _MemberSafetyState extends State<MemberSafety> {
 
   @override
   Widget build(BuildContext context) {
-    if (context.watch<Accounts>().owner == widget.member.uid ||
-        (int.tryParse(widget.member.uid) ?? 0) <= 0) {
-      return const SizedBox.shrink();
-    }
-    return IconButton(
-      tooltip: context.l10n.siteActions,
-      onPressed: _busy ? null : _open,
+    final member = widget.member;
+    final own = context.select<Accounts, bool>((a) => a.owner == member.uid);
+    final other = !own && (int.tryParse(member.uid) ?? 0) > 0;
+    final l = context.l10n;
+    final actions = {
+      if (widget.onShare != null) _MemberAction.share: l.share,
+      if (own && widget.onEdit != null) _MemberAction.edit: l.editProfile,
+      if (other) _MemberAction.block: l.siteChangeBlock,
+      if (other && _types.isNotEmpty) _MemberAction.report: l.reportContent,
+    };
+    if (actions.isEmpty) return const SizedBox.shrink();
+    return PopupMenuButton<_MemberAction>(
+      tooltip: l.memberActions,
+      enabled: !_busy,
       icon: const Icon(Icons.more_vert_rounded),
+      itemBuilder: (_) => [
+        for (final action in actions.entries)
+          PopupMenuItem(value: action.key, child: Text(action.value)),
+      ],
+      onSelected: (action) {
+        switch (action) {
+          case _MemberAction.share:
+            widget.onShare?.call();
+          case _MemberAction.edit:
+            if (context.read<Accounts>().owner == member.uid) widget.onEdit?.call();
+          case _MemberAction.block:
+            _block(member);
+          case _MemberAction.report:
+            _report(member);
+        }
+      },
     );
   }
 }

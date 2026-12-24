@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:sekiya/data/accounts.dart';
+import 'package:sekiya/data/library.dart';
 import 'package:sekiya/data/offline.dart';
 import 'package:sekiya/data/preferences.dart';
+import 'package:sekiya/data/unread.dart';
 import 'package:sekiya/domain/content.dart';
 import 'package:sekiya/ui/browse.dart';
 import 'package:sekiya/ui/cards.dart';
@@ -13,6 +18,7 @@ import 'package:sekiya/ui/downloads.dart';
 import 'package:sekiya/ui/profile.dart';
 import 'package:sekiya/ui/shell.dart';
 import 'package:sekiya/ui/studio.dart';
+import 'package:sekiya/ui/video_cover.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support.dart';
@@ -95,7 +101,144 @@ void main() {
     expect(shelf.history.map((e) => e.title), ['松林', '明月', '海边']);
   });
 
-  testWidgets('移出待看后撤销恢复原位，已重新添加的视频不会重复', (t) async {
+  testWidgets('个人预览和稍后再看共用补图，横滑切换进度，补图不写观看历史', (t) async {
+    final calls = <Uri>[];
+    await mountApp(
+      t,
+      client: fakeApi(
+        handler: (req) async {
+          final id = int.tryParse(req.url.pathSegments.last);
+          if (req.url.path.startsWith('/api/video/') && id != null) {
+            calls.add(req.url);
+            return response({...video(id), 'cover_url': 'https://example.org/$id.jpg'});
+          }
+          return response({
+            'video_list': [video(1)],
+          });
+        },
+      ),
+    );
+    final shelf = shell(t).read<Shelf>();
+    shelf.toggle(_moon);
+    shelf.toggle(_sea);
+    shelf.watch(_sea, _sea.duration);
+    await tap(t, find.text('我的'));
+    final preview = find.byKey(const ValueKey('saved:video:77'));
+    await t.ensureVisible(preview);
+    await t.pumpAndSettle();
+    expect(
+      t
+          .widget<VideoCover>(find.descendant(of: preview, matching: find.byType(VideoCover)))
+          .item
+          .cover,
+      'https://example.org/77.jpg',
+    );
+    await tap(t, find.widgetWithText(ListTile, '稍后再看'));
+    final tabs = find.byType(TabBarView);
+    expect(find.byType(VideoTile), findsNWidgets(2));
+    for (final expected in ['明月', '海边']) {
+      await t.drag(tabs, Offset(-t.getSize(tabs).width * .65, 0));
+      await t.pumpAndSettle();
+      expect(DefaultTabController.of(t.element(tabs)).index, expected == '明月' ? 1 : 2);
+      expect(t.widget<VideoTile>(find.byType(VideoTile)).item.title, expected);
+    }
+    await tap(t, find.byTooltip('搜索稍后再看'));
+    await t.enterText(find.byType(TextField), '海');
+    await t.pumpAndSettle();
+    await pop(t);
+    expect(t.widget<VideoTile>(find.byType(VideoTile)).item.title, '海边');
+    expect(calls.map((u) => u.path), unorderedEquals(['/api/video/77', '/api/video/89']));
+    expect(calls.every((u) => u.queryParameters['no_history'] == '1'), isTrue);
+    expect(shelf.history.single, _sea);
+    final afterRestart = Shelf(await SharedPreferences.getInstance(), shelf.owner);
+    addTearDown(afterRestart.dispose);
+    expect(afterRestart.saved.last.cover, 'https://example.org/77.jpg');
+  });
+
+  testWidgets('过期和失败的封面只补取一次，遮盖敏感内容不加载，签名不写盘', (t) async {
+    final requests = <String>[];
+    const expired = 'https://cdn.test/1.jpg?exp=1000000000';
+    const failed = 'https://cdn.test/2.jpg';
+    const refreshed = 'https://cdn.test/1.jpg?token=new';
+    const original = 'https://cdn.test/full.jpg';
+    await mountApp(
+      t,
+      client: fakeApi(
+        handler: (req) async {
+          final id = int.tryParse(req.url.pathSegments.last);
+          if (req.url.path.startsWith('/api/video/') && id != null) {
+            requests.add(req.url.path);
+            return response({
+              ...video(id),
+              'cover_preview_url': id == 1 ? refreshed : failed,
+              'cover_url': original,
+            });
+          }
+          return response({
+            'video_list': [video(1)],
+          });
+        },
+      ),
+    );
+    shell(t).read<Preferences>().toggle(Option.blockSensitive, true);
+    final shelf = shell(t).read<Shelf>();
+    shelf.toggle(const Entry(kind: Kind.video, id: '1', title: '过期', cover: expired));
+    shelf.toggle(const Entry(kind: Kind.video, id: '2', title: '失败', cover: failed));
+    shelf.toggle(const Entry(kind: Kind.video, id: '3', title: '遮盖', sensitive: true));
+    openPage<void>(shell(t), const LocalPage(LocalList.saved));
+    await t.pumpAndSettle();
+    final failedPhoto = find.byWidgetPredicate((w) => w is Photo && w.url == failed);
+    if (failedPhoto.evaluate().isNotEmpty) {
+      t.widget<Photo>(failedPhoto).onError!();
+      await t.pump();
+      await t.pumpAndSettle();
+    }
+    expect(requests, unorderedEquals(['/api/video/1', '/api/video/2']));
+    expect(shelf.saved.map((e) => e.cover), ['', original, refreshed]);
+    expect(find.byIcon(Icons.visibility_off_outlined), findsWidgets);
+    final store = await SharedPreferences.getInstance();
+    expect(store.getString('shelf.guest'), isNot(contains('token=')));
+    expect(store.getString('shelf.guest'), isNot(contains('exp=')));
+    expect(shelf.history, isEmpty);
+  });
+
+  test('补图并发时只发一次请求，移除或切号后不应用迟到的地址', () async {
+    for (final remove in [true, false]) {
+      SharedPreferences.setMockInitialValues({});
+      final store = await SharedPreferences.getInstance();
+      final shelf = Shelf(store, '7')..toggle(_moon);
+      final request = Completer<http.Response>();
+      var count = 0;
+      final library = Library(
+        fakeApi(
+          handler: (r) {
+            count++;
+            return request.future;
+          },
+        ),
+      );
+      final pending = shelf.repairCover(_moon, library);
+      await shelf.repairCover(_moon, library);
+      if (remove) {
+        shelf.toggle(_moon);
+      } else {
+        shelf.dispose();
+      }
+      request.complete(response({...video(77), 'cover_url': 'https://cdn.test/late.jpg'}));
+      await pending;
+      expect(count, 1);
+      expect(store.getString('shelf.7'), isNot(contains('late.jpg')));
+      expect(store.getString('shelf.8'), isNull);
+      if (remove) {
+        expect(shelf.saved, isEmpty);
+        shelf.dispose();
+      }
+    }
+  });
+
+  testWidgets('移出稍后再看后撤销恢复原位，已重新添加的视频不会重复', (t) async {
+    List<String> titles(WidgetTester t) =>
+        t.widgetList<VideoTile>(find.byType(VideoTile)).map((e) => e.item.title).toList();
     await mountApp(t);
     final shelf = shell(t).read<Shelf>();
     for (final e in [_sea, _moon, _forest]) {
@@ -150,22 +293,27 @@ void main() {
     shelf.watch(_forest, 19);
     await tap(t, find.text('我的'));
     expect(find.text('最近看过'), findsOneWidget);
-    expect(find.text('待看视频'), findsOneWidget);
-    await tap(t, find.text('无痕浏览'));
+    final savedPreview = find.widgetWithText(ListTile, '稍后再看');
+    expect(savedPreview, findsOneWidget);
+    Future<void> togglePrivate() async {
+      await tap(t, find.byTooltip('无痕浏览'));
+    }
+
+    await togglePrivate();
     expect(find.text('最近看过'), findsNothing);
-    expect(find.text('待看视频'), findsNothing);
+    expect(savedPreview, findsNothing);
     expect(find.text('海边'), findsNothing);
     expect(find.text('松林'), findsNothing);
-    await tap(t, find.text('无痕浏览'));
+    await togglePrivate();
     shell(t).read<Preferences>().toggle(Option.showHistoryPreview, false);
     await t.pumpAndSettle();
     expect(find.text('最近看过'), findsNothing);
-    expect(find.text('待看视频'), findsOneWidget);
+    expect(savedPreview, findsOneWidget);
     await tap(t, find.text('观看历史'));
     expect(find.text('松林'), findsOneWidget);
   });
 
-  testWidgets('未读过滤和摘要隐私不会发送回执，切换账号后立即清空会话', (t) async {
+  testWidgets('会话不分已读和未读标签，摘要隐私不会发送回执，切换账号后清空', (t) async {
     final calls = <String>[];
     await login(t, (request) async {
       if (!request.url.path.startsWith('/api/im/')) return null;
@@ -180,16 +328,17 @@ void main() {
     final accounts = shell(t).read<Accounts>();
     final prefs = shell(t).read<Preferences>();
     await tap(t, find.byTooltip('消息').first);
-    await tap(t, find.text('未读'));
-    expect(find.text('已读联系人'), findsNothing);
+    expect(find.widgetWithText(Tab, '未读'), findsNothing);
+    expect(find.widgetWithText(Tab, '全部'), findsNothing);
+    expect(find.text('已读联系人'), findsOneWidget);
     expect(find.text('私密内容'), findsOneWidget);
     prefs.toggle(Option.messagePreview, false);
     await t.pumpAndSettle();
     expect(find.text('私密内容'), findsNothing);
-    expect(find.text('私信内容已隐藏'), findsOneWidget);
+    expect(find.text('私信内容已隐藏'), findsNWidgets(2));
     prefs.toggle(Option.messagePreview, true);
     prefs.toggle(Option.privateMode, true);
-    await tap(t, find.text('全部'));
+    await t.pumpAndSettle();
     expect(find.text('私密内容'), findsNothing);
     expect(find.text('已读联系人'), findsOneWidget);
     expect(
@@ -205,6 +354,66 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('已读联系人'), findsNothing);
     expect(find.text('未读联系人'), findsNothing);
+  });
+
+  testWidgets('长按底页置顶仅保存在当前账号，读详情后刷新未读并保留会话', (t) async {
+    var allowRead = false, read = false;
+    await login(t, (r) async {
+      if (r.url.path == '/api/im/conversations/42/messages') {
+        if (!allowRead) return http.Response('{"status":"error"}', 503);
+        read = true;
+        return response({
+          'message_list': [
+            {'msg_id': 1, 'sender': 42, 'content': '一条私信'},
+          ],
+        });
+      }
+      return switch (r.url.path) {
+        '/api/im/conversations' => response({
+          'user_list': [
+            {'uid': 43, 'username': '另一个联系人'},
+            {'uid': 42, 'username': '置顶联系人', 'new_message_num': read ? 0 : 1},
+          ],
+        }),
+        '/api/im/unread-count' => response({'new_message_num': read ? 0 : 1}),
+        _ => null,
+      };
+    });
+    final shelf = shell(t).read<Shelf>();
+    final badge = shell(t).read<Unread>();
+    await tap(t, find.byTooltip('消息').first);
+    expect(t.getCenter(find.text('另一个联系人')).dy, lessThan(t.getCenter(find.text('置顶联系人')).dy));
+    await t.longPress(find.text('置顶联系人'));
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    await tap(t, find.text('置顶对话'));
+    expect(t.getCenter(find.text('置顶联系人')).dy, lessThan(t.getCenter(find.text('另一个联系人')).dy));
+    final store = await SharedPreferences.getInstance();
+    final same = Shelf(store, shelf.owner), other = Shelf(store, '123');
+    expect(same.conversationPinned('42'), isTrue);
+    expect(other.conversationPinned('42'), isFalse);
+    same.dispose();
+    other.dispose();
+
+    await tap(t, find.text('置顶联系人'));
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(badge.count(Feed.inbox), 1);
+    expect(find.text('置顶联系人'), findsOneWidget);
+    expect(find.text('另一个联系人'), findsOneWidget);
+    allowRead = true;
+    await tap(t, find.text('置顶联系人'));
+    expect(find.text('一条私信'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(badge.count(Feed.inbox), 0);
+    expect(find.text('置顶联系人'), findsOneWidget);
+    expect(find.text('另一个联系人'), findsOneWidget);
+    await t.longPress(find.text('置顶联系人'));
+    await t.pumpAndSettle();
+    await tap(t, find.text('取消置顶'));
+    expect(shelf.conversationPinned('42'), isFalse);
+    expect(t.getCenter(find.text('另一个联系人')).dy, lessThan(t.getCenter(find.text('置顶联系人')).dy));
   });
   testWidgets('新布局和默认评论顺序重开后生效，当前评论排序可独立切换', (t) async {
     final queries = <String?>[];
@@ -271,7 +480,7 @@ void main() {
     expect(find.text('展开全文'), findsOneWidget);
   });
 
-  testWidgets('反向滚动提供回到顶部入口，返回后首行和工具栏完整可用', (t) async {
+  testWidgets('重复点击当前首页入口回到顶部，首行和工具栏完整可用', (t) async {
     await mountApp(t);
     final list = find.byType(CustomScrollView).first;
     await t.drag(list, const Offset(0, -1450));
@@ -279,7 +488,7 @@ void main() {
     expect(find.byTooltip('回到顶部'), findsNothing);
     await t.drag(list, const Offset(0, 180));
     await t.pumpAndSettle();
-    await tap(t, find.byTooltip('回到顶部'));
+    await tap(t, find.text('首页').hitTestable());
     expect(find.text('片段 1').hitTestable(), findsOneWidget);
     expect(find.byType(SearchBar).hitTestable(), findsOneWidget);
     expect(find.byTooltip('回到顶部'), findsNothing);

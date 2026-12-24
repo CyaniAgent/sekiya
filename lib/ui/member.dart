@@ -11,11 +11,11 @@ import '../data/library.dart';
 import '../data/mapping.dart';
 import '../data/preferences.dart';
 import '../domain/content.dart';
+import '../domain/content_link.dart';
 import 'browse.dart';
 import 'core.dart';
 import 'community.dart';
 import 'profile_editor.dart';
-import '../data/accounts.dart';
 import 'gallery.dart';
 import 'split.dart';
 import 'feed_model.dart';
@@ -25,6 +25,7 @@ import 'motion.dart';
 import 'feeds.dart';
 import 'shortcut_editor.dart';
 import 'skeleton.dart';
+import 'user_collections.dart';
 
 Future<void> openMember(
   BuildContext context,
@@ -48,6 +49,8 @@ class MemberPage extends StatefulWidget {
   State<MemberPage> createState() => _MemberPageState();
 }
 
+enum _MemberSection { hiddenWorks, videoCollections, postCollections }
+
 class _MemberPageState extends State<MemberPage> {
   late Member _member = widget.seed;
   final _models = <Feed, FeedModel>{};
@@ -55,8 +58,9 @@ class _MemberPageState extends State<MemberPage> {
   String? _error;
   bool _loading = true;
   bool _hasProfile = false;
+  bool _checkedWorks = false;
   bool _expanded = false;
-  Feed? _selected;
+  Object? _selected;
 
   @override
   void initState() {
@@ -105,12 +109,17 @@ class _MemberPageState extends State<MemberPage> {
         if (mounted && request == _request) setState(() {});
       }),
     );
-    if (mounted && request == _request) setState(() => _loading = false);
+    if (mounted && request == _request) {
+      setState(() {
+        _loading = false;
+        _checkedWorks = _hasProfile;
+      });
+    }
   }
 
-  Widget _works(bool wide) {
+  Widget _works(bool wide, Widget Function(Widget? tabs, Widget body) layout) {
     final visible = context.read<Preferences>().tabs(TabArea.author);
-    final tabs = [
+    final tabs = <Object>[
       for (final feed in visible)
         if (_models[feed] case final FeedModel model
             when _member.counts[feed] != 0 &&
@@ -119,62 +128,96 @@ class _MemberPageState extends State<MemberPage> {
                     model.busy && _member.counts.containsKey(feed)))
           feed,
     ];
-    if (tabs.isEmpty) {
-      return _loading
-          ? const FeedSkeleton(Feed.authorPosts)
-          : visible.length < Feed.author.length
-          ? StatusPanel(
-              context.l10n.hiddenWorks,
-              icon: Icons.video_library_outlined,
-              action: context.l10n.editTabs,
-              onTap: () async {
-                await openPage<void>(context, const TabEditor(TabArea.author));
-                if (mounted) await _refresh();
-              },
-            )
-          : StatusPanel(context.l10n.noPublicWorks, icon: Icons.video_library_outlined);
-    }
-    Widget page(Feed feed) => ChangeNotifierProvider.value(
-      value: _models[feed]!,
-      key: ValueKey(feed),
-      child: FeedList(nested: !wide, onRefresh: _refresh),
+    Widget hiddenWorks() => StatusPanel(
+      context.l10n.hiddenWorks,
+      icon: Icons.video_library_outlined,
+      action: context.l10n.editTabs,
+      onTap: () async {
+        await openPage<void>(context, const TabEditor(TabArea.author));
+        if (mounted) await _refresh();
+      },
     );
-    if (tabs.length == 1) return page(tabs.single);
+    if (_checkedWorks && (int.tryParse(_member.uid) ?? 0) > 0) {
+      if (tabs.isEmpty && visible.length < Feed.author.length) {
+        tabs.add(_MemberSection.hiddenWorks);
+      }
+      tabs.addAll([_MemberSection.videoCollections, _MemberSection.postCollections]);
+    }
+    if (tabs.isEmpty) {
+      return layout(
+        null,
+        _loading
+            ? const FeedSkeleton(Feed.authorPosts)
+            : visible.length < Feed.author.length
+            ? hiddenWorks()
+            : StatusPanel(context.l10n.noPublicWorks, icon: Icons.video_library_outlined),
+      );
+    }
+    Widget page(Object tab) => switch (tab) {
+      Feed feed => ChangeNotifierProvider.value(
+        value: _models[feed]!,
+        key: ValueKey(feed),
+        child: FeedList(nested: !wide, onRefresh: _refresh),
+      ),
+      _MemberSection.hiddenWorks =>
+        wide
+            ? hiddenWorks()
+            : Builder(
+                builder: (context) => CustomScrollView(
+                  primary: true,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    SliverOverlapInjector(
+                      handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
+                    ),
+                    SliverFillRemaining(child: hiddenWorks()),
+                  ],
+                ),
+              ),
+      _MemberSection type => CollectionNames(
+        _member.uid,
+        video: type == _MemberSection.videoCollections,
+        nested: !wide,
+        key: ValueKey((type, _member.uid)),
+      ),
+      _ => throw StateError('Unknown member tab: $tab'),
+    };
+    String label(Object tab) => switch (tab) {
+      Feed feed => [
+        context.l10n.feed(feed),
+        if (_member.counts[feed] case final n?) context.l10n.countText(n),
+      ].join(' '),
+      _MemberSection.hiddenWorks => context.l10n.uploads,
+      _MemberSection.videoCollections => context.l10n.videoCollections,
+      _MemberSection.postCollections => context.l10n.postCollections,
+      _ => throw StateError('Unknown member tab: $tab'),
+    };
     final index = tabs.indexOf(_selected ?? tabs.first);
     return DefaultTabController(
       key: ValueKey(Object.hashAll(tabs)),
       length: tabs.length,
       initialIndex: index < 0 ? 0 : index,
-      child: Column(
-        children: [
-          TabBar(
+      child: layout(
+        Material(
+          color: Theme.of(context).colorScheme.surface,
+          child: TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,
             padding: const EdgeInsets.symmetric(horizontal: 4),
-            onTap: (i) => _selected = tabs[i],
-            tabs: [
-              for (final feed in tabs)
-                Tab(
-                  text: [
-                    context.l10n.feed(feed),
-                    if (_member.counts[feed] case final n?) context.l10n.countText(n),
-                  ].join(' '),
-                ),
-            ],
+            onTap: context.touchChange((i) => _selected = tabs[i]),
+            tabs: [for (final tab in tabs) Tab(text: label(tab))],
           ),
-          Expanded(
-            child: NotificationListener<ScrollEndNotification>(
-              onNotification: (event) {
-                if (event.metrics case final PageMetrics metrics when event.depth == 0) {
-                  final index = metrics.page?.round();
-                  if (index != null && index >= 0 && index < tabs.length) _selected = tabs[index];
-                }
-                return false;
-              },
-              child: TabBarView(children: tabs.map(page).toList()),
-            ),
-          ),
-        ],
+        ),
+        NotificationListener<ScrollEndNotification>(
+          onNotification: (event) {
+            if (event.metrics case final PageMetrics metrics when event.depth == 0) {
+              final index = metrics.page?.round();
+              if (index != null && index >= 0 && index < tabs.length) _selected = tabs[index];
+            }
+            return false;
+          },
+          child: TouchTabPages(children: tabs.map(page).toList()),
+        ),
       ),
     );
   }
@@ -190,20 +233,16 @@ class _MemberPageState extends State<MemberPage> {
     final cover = images.isEmpty
         ? ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHigh)
         : _SpaceCover(images);
-    final share = ShareButton(Entry(kind: Kind.user, id: _member.uid, title: name));
+    final link = ContentLink.of(Kind.user, _member.uid);
     final actions = <Widget>[
-      share,
-      if (context.watch<Accounts>().owner == _member.uid)
-        IconButton(
-          tooltip: context.l10n.editProfile,
-          icon: const Icon(Icons.edit_outlined),
-          onPressed: () async {
-            final ok = await openPage<bool>(context, const ProfileEditor());
-            if (ok == true && mounted) await _refresh();
-          },
-        )
-      else
-        MemberSafety(_member),
+      MemberMenu(
+        _member,
+        onShare: link == null ? null : () => shareContent(context, link, name),
+        onEdit: () async {
+          final ok = await openPage<bool>(context, const ProfileEditor());
+          if (ok == true && mounted) await _refresh();
+        },
+      ),
     ];
     final info = _MemberInfo(
       tag: widget.tag,
@@ -237,64 +276,49 @@ class _MemberPageState extends State<MemberPage> {
                 ],
               ),
             ),
-            right: _works(true),
+            right: _works(
+              true,
+              (tabs, body) => Column(
+                children: [
+                  ?tabs,
+                  Expanded(child: body),
+                ],
+              ),
+            ),
           ),
         ),
       );
     }
     final extent = (size.width * .41).clamp(128.0, 218.0);
-    return Scaffold(
-      body: SafeArea(
-        top: false,
-        child: RefreshIndicator(
-          onRefresh: _refresh,
-          child: NestedScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            headerSliverBuilder: (context, _) => [
-              SliverLayoutBuilder(
-                builder: (context, constraints) {
-                  final overCover =
-                      hasCover && constraints.scrollOffset < extent - kToolbarHeight - 4;
-                  return SliverAppBar(
-                    pinned: true,
-                    actions: actions,
-                    expandedHeight: hasCover ? extent : null,
-                    foregroundColor: overCover ? Colors.white : null,
-                    systemOverlayStyle: overCover ? SystemUiOverlayStyle.light : null,
-                    title: overCover
-                        ? null
-                        : Text(
-                            constraints.scrollOffset > 30 ? name : context.l10n.memberProfile,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                    flexibleSpace: !hasCover
-                        ? null
-                        : FlexibleSpaceBar(
-                            background: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                cover,
-                                const IgnorePointer(
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topCenter,
-                                        end: Alignment.bottomCenter,
-                                        colors: [Colors.black54, Colors.transparent],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                  );
-                },
-              ),
-              SliverToBoxAdapter(child: info),
-            ],
-            body: _works(false),
+    return _works(
+      false,
+      (tabs, body) => Scaffold(
+        appBar: AppBar(title: Text(context.l10n.memberProfile), actions: actions),
+        body: SafeArea(
+          child: RefreshIndicator(
+            onRefresh: _refresh,
+            child: NestedScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              headerSliverBuilder: (context, _) => [
+                if (hasCover)
+                  SliverToBoxAdapter(
+                    child: SizedBox(height: extent, child: cover),
+                  ),
+                SliverToBoxAdapter(child: info),
+                if (tabs != null)
+                  SliverOverlapAbsorber(
+                    handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
+                    sliver: PinnedHeaderSliver(child: tabs),
+                  ),
+              ],
+              body: tabs != null
+                  ? body
+                  : CustomScrollView(
+                      primary: true,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      slivers: [SliverFillRemaining(child: body)],
+                    ),
+            ),
           ),
         ),
       ),
@@ -329,13 +353,14 @@ class _SpaceCoverState extends State<_SpaceCover> {
       button: true,
       child: InkWell(
         onTap: () => openPhotos(context, images, group: group, visible: 1),
-        child: CoverOrigin(
-          images.first,
-          tag: (group, 0, images.first),
-          option: Option.heroGallery,
-          radius: 0,
-          child: LayoutBuilder(
-            builder: (_, box) => Photo(
+        child: LayoutBuilder(
+          builder: (_, box) => CoverOrigin(
+            images.first,
+            tag: (group, 0, images.first),
+            width: box.maxWidth,
+            option: Option.heroGallery,
+            radius: 0,
+            child: Photo(
               images.first,
               width: box.maxWidth,
               onError: images.length < 2

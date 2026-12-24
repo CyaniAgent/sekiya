@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
 import '../ui/core.dart';
+import 'picture.dart';
 import 'playback.dart';
 import 'system_playback.dart';
 
@@ -90,7 +91,7 @@ class _PipWindowState extends State<_PipWindow> {
               child: Text(l.issue(p.error!), style: const TextStyle(color: Colors.white)),
             )
           else
-            const Center(child: CircularProgressIndicator(color: Colors.white)),
+            const PlayerLoadingIndicator(),
           if (desktop) ...[
             GestureDetector(
               behavior: HitTestBehavior.opaque,

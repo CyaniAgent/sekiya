@@ -9,7 +9,7 @@ import 'privacy_center.dart';
 
 class AboutSekiya extends StatelessWidget {
   const AboutSekiya({super.key});
-  static const _version = '0.2.0';
+  static const _version = '0.3.0';
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -25,18 +25,13 @@ class AboutSekiya extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(18, 32, 18, 36),
               children: [
                 Center(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: c.primaryContainer,
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(22),
-                      child: Icon(
-                        Icons.play_circle_fill_rounded,
-                        color: c.onPrimaryContainer,
-                        size: 48,
-                      ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: Image.asset(
+                      'web/icons/Icon-192.png',
+                      width: 96,
+                      height: 96,
+                      excludeFromSemantics: true,
                     ),
                   ),
                 ),

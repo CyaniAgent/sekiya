@@ -9,8 +9,13 @@ import '../data/library.dart';
 import '../data/live_chat.dart';
 import '../data/preferences.dart';
 import '../l10n/strings.dart';
+import '../ui/chat_latest.dart';
+import '../ui/chat_quote.dart';
 import '../ui/core.dart';
+import '../ui/input_panels.dart';
+import '../ui/browse.dart';
 import '../ui/login.dart';
+import '../ui/motion.dart';
 
 class LiveChatPanel extends StatefulWidget {
   const LiveChatPanel({required this.room, required this.owner, required this.tab, super.key});
@@ -23,14 +28,16 @@ class LiveChatPanel extends StatefulWidget {
 }
 
 class _LiveChatPanelState extends State<LiveChatPanel>
-    with WidgetsBindingObserver, AutomaticKeepAliveClientMixin {
+    with WidgetsBindingObserver, AutomaticKeepAliveClientMixin, InputPanels<LiveChatPanel> {
   late final _chat = context.read<Library>().liveChat(widget.room, signedIn: widget.owner != null);
   final _input = TextEditingController();
   final _focus = FocusNode();
   final _scroll = ScrollController(keepScrollOffset: false);
+  final _reading = ChatReadingPosition();
+  final _locator = ChatQuoteLocator();
   TabController? _tabs;
   LiveComment? _reply;
-  bool _visible = false, _nearEnd = true;
+  bool _visible = false, _inserting = false;
 
   @override
   bool get wantKeepAlive => true;
@@ -38,6 +45,17 @@ class _LiveChatPanelState extends State<LiveChatPanel>
   @override
   void initState() {
     super.initState();
+    if (widget.owner case final uid?) {
+      final drafts = context.read<SessionDrafts>().live(uid);
+      _input.text = drafts[widget.room] ?? '';
+      _input.addListener(() {
+        if (_input.text.isEmpty) {
+          drafts.remove(widget.room);
+        } else {
+          drafts[widget.room] = _input.text;
+        }
+      });
+    }
     WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_scrolled);
   }
@@ -60,24 +78,49 @@ class _LiveChatPanelState extends State<LiveChatPanel>
   void _sync() {
     final state = WidgetsBinding.instance.lifecycleState;
     final selected = _visible && _tabs?.index == widget.tab;
+    if (!selected || (state != null && state != AppLifecycleState.resumed)) {
+      _locator.cancel();
+    }
     if (!selected && _focus.hasFocus) _focus.unfocus();
+    if (!selected && panelOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => closePanel());
+    }
     _chat.setActive(selected && (state == null || state == AppLifecycleState.resumed));
   }
 
   void _scrolled() {
     final near = _scroll.position.extentBefore < 72;
-    if (near != _nearEnd) setState(() => _nearEnd = near);
+    if (near != _reading.paused) return;
+    setState(() => _reading.update(following: near, newest: _chat.comments.firstOrNull?.id));
   }
 
   void _latest() {
-    if (_scroll.hasClients) {
-      unawaited(
-        _scroll.animateTo(0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut),
-      );
+    _locator.cancel();
+    if (_scroll.hasClients && _scroll.offset != 0) {
+      final duration = context.read<Preferences>().timing(context, 220);
+      if (duration == Duration.zero) {
+        _scroll.jumpTo(0);
+      } else {
+        unawaited(_scroll.animateTo(0, duration: duration, curve: Curves.easeOut));
+      }
+    } else if (_reading.paused) {
+      setState(() => _reading.update(following: true, newest: null));
     }
   }
 
+  Future<void> _revealQuote(LiveComment source, int id) => _locator.reveal(
+    id: id,
+    source: source.id,
+    scroll: _scroll,
+    active: () => mounted && _visible && _tabs?.index == widget.tab,
+    contains: () => _chat.comments.any((row) => row.id == id),
+    rebuild: () => setState(() {}),
+    unavailable: () => toast(context, context.l10n.quotedMessageUnavailable),
+    duration: context.read<Preferences>().timing(context, 220),
+  );
+
   Future<void> _send() async {
+    if (_inserting || context.read<Accounts>().busy(Site.live)) return;
     final draft = _input.text;
     if (!await _chat.send(draft, reply: _reply) || !mounted) return;
     if (_input.text == draft) _input.clear();
@@ -107,7 +150,7 @@ class _LiveChatPanelState extends State<LiveChatPanel>
       listenable: _chat,
       builder: (context, _) => LayoutBuilder(
         builder: (context, box) {
-          final short = box.maxHeight < 210;
+          final short = box.maxHeight < 210 || panelOpen;
           final issue = switch (_chat.sendIssue ?? _chat.readIssue) {
             LiveChatIssue.expired => l.liveExpired,
             LiveChatIssue.unavailable => l.liveChatUnavailable,
@@ -117,8 +160,15 @@ class _LiveChatPanelState extends State<LiveChatPanel>
             LiveChatIssue.tooLong => l.chatLimit,
             null => null,
           };
-          final messages = _chat.comments;
-          final busy = auth.busy(Site.live);
+          final all = _chat.comments;
+          final pending = _reading.pending(all, (row) => row.id);
+          final messages = pending == 0 ? all : all.sublist(pending);
+          final busy = auth.busy(Site.live) || auth.busy(Site.main) || _inserting;
+          final signedIn = widget.owner != null && !_chat.disabled && !_chat.expired;
+          final images = auth.owner == widget.owner;
+          if (panelOpen && (!signedIn || !images)) {
+            WidgetsBinding.instance.addPostFrameCallback((_) => closePanel());
+          }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -127,55 +177,60 @@ class _LiveChatPanelState extends State<LiveChatPanel>
                   fit: StackFit.expand,
                   children: [
                     if (messages.isNotEmpty)
-                      ListView.builder(
-                        controller: _scroll,
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        reverse: true,
-                        itemCount: messages.length,
-                        findChildIndexCallback: (key) {
-                          final i = messages.indexWhere((e) => ValueKey(e.id) == key);
-                          return i < 0 ? null : i;
-                        },
-                        itemBuilder: (context, i) {
-                          final row = messages[i];
-                          return _CommentRow(
-                            key: ValueKey(row.id),
-                            message: row,
-                            mine: widget.owner == row.uid,
-                            compact: prefs.on(Option.chatCompact),
-                            showTime: prefs.on(Option.chatTime),
-                            reply:
-                                widget.owner == null ||
-                                    _chat.disabled ||
-                                    _chat.sending ||
-                                    _chat.expired
-                                ? null
-                                : () {
-                                    setState(() => _reply = row);
-                                    _focus.requestFocus();
-                                  },
-                          );
-                        },
+                      _locator.watchScroll(
+                        ListView.builder(
+                          controller: _scroll,
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          reverse: true,
+                          itemCount: messages.length,
+                          findChildIndexCallback: (key) {
+                            final i = messages.indexWhere((e) => ValueKey(e.id) == key);
+                            return i < 0 ? null : i;
+                          },
+                          itemBuilder: (context, i) {
+                            final row = messages[i];
+                            final quoteId = row.quoteId;
+                            return _CommentRow(
+                              key: ValueKey(row.id),
+                              anchor: row.id == _locator.target ? _locator.anchor : null,
+                              message: row,
+                              mine: widget.owner == row.uid,
+                              compact: prefs.on(Option.chatCompact),
+                              showTime: prefs.on(Option.chatTime),
+                              onQuote: quoteId == null
+                                  ? null
+                                  : () => unawaited(_revealQuote(row, quoteId)),
+                              reply:
+                                  widget.owner == null ||
+                                      _chat.disabled ||
+                                      _chat.sending ||
+                                      _chat.expired
+                                  ? null
+                                  : () {
+                                      setState(() => _reply = row);
+                                      _focus.requestFocus();
+                                    },
+                            );
+                          },
+                        ),
                       )
                     else if (!_chat.loaded && issue == null)
                       const Center(child: CircularProgressIndicator())
-                    else if (issue == null && !_chat.disabled)
+                    else if (issue == null && !_chat.disabled && pending == 0)
                       Center(child: Text(l.noComments, style: theme.textTheme.bodyMedium)),
-                    if (!_nearEnd && messages.isNotEmpty)
+                    if (_reading.paused)
                       Positioned(
                         right: 12,
                         bottom: 6,
-                        child: IconButton.filledTonal(
-                          tooltip: l.chatLatest,
-                          onPressed: _latest,
-                          icon: const Icon(Icons.keyboard_double_arrow_down_rounded),
-                        ),
+                        child: ChatLatestButton(pending: pending, onPressed: _latest),
                       ),
                   ],
                 ),
               ),
               ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: box.maxHeight),
+                constraints: BoxConstraints(
+                  maxHeight: panelOpen ? box.maxHeight.clamp(0.0, 144.0) : box.maxHeight,
+                ),
                 child: SingleChildScrollView(
                   primary: false,
                   reverse: true,
@@ -227,11 +282,19 @@ class _LiveChatPanelState extends State<LiveChatPanel>
                           ),
                         )
                       else if (!_chat.disabled)
-                        _composer(context, short, prefs.on(Option.chatEnter), busy),
+                        _composer(context, short, prefs.on(Option.chatEnter), busy, images),
                     ],
                   ),
                 ),
               ),
+              if (signedIn && images)
+                inputPanel(
+                  _input,
+                  owner: widget.owner!,
+                  maxCodeUnits: LiveChat.limit,
+                  enabled: !busy && !_chat.sending,
+                  maxHeight: (box.maxHeight - 144).clamp(0.0, double.infinity),
+                ),
             ],
           );
         },
@@ -239,7 +302,7 @@ class _LiveChatPanelState extends State<LiveChatPanel>
     );
   }
 
-  Widget _composer(BuildContext context, bool short, bool enter, bool busy) {
+  Widget _composer(BuildContext context, bool short, bool enter, bool busy, bool images) {
     final l = context.l10n;
     final theme = Theme.of(context);
     return Padding(
@@ -267,9 +330,19 @@ class _LiveChatPanelState extends State<LiveChatPanel>
             ),
           Row(
             children: [
+              if (images)
+                panelButtons(
+                  _input,
+                  owner: widget.owner!,
+                  enabled: !busy && !_chat.sending,
+                  maxCodeUnits: LiveChat.limit,
+                  onBusy: (busy) => setState(() => _inserting = busy),
+                ),
               Expanded(
                 child: TextField(
                   controller: _input,
+                  onTap: closePanel,
+                  readOnly: _inserting,
                   focusNode: _focus,
                   minLines: 1,
                   maxLines: short ? 1 : 3,
@@ -338,11 +411,14 @@ class _CommentRow extends StatelessWidget {
     required this.compact,
     required this.showTime,
     required this.reply,
+    this.anchor,
+    this.onQuote,
     super.key,
   });
   final LiveComment message;
   final bool mine, compact, showTime;
-  final VoidCallback? reply;
+  final Key? anchor;
+  final VoidCallback? reply, onQuote;
 
   @override
   Widget build(BuildContext context) {
@@ -355,7 +431,9 @@ class _CommentRow extends StatelessWidget {
         await Clipboard.setData(ClipboardData(text: message.text));
         if (context.mounted) toast(context, l.messageCopied);
       },
-      child: Padding(
+      child: Container(
+        key: anchor,
+        color: anchor == null ? null : colors.secondaryContainer,
         padding: EdgeInsets.fromLTRB(14, compact ? 2 : 7, 6, compact ? 2 : 7),
         child: Row(
           children: [
@@ -400,23 +478,12 @@ class _CommentRow extends StatelessWidget {
                         ),
                     ],
                   ),
-                  if (message.quote case final quote?)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      margin: const EdgeInsets.symmetric(vertical: 3),
-                      decoration: BoxDecoration(
-                        color: colors.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        quote,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ),
-                  Text(
+                  if (message.quote != null || onQuote != null)
+                    ChatQuotePreview(message.quote ?? l.quotedMessage, onTap: onQuote),
+                  BodyText(
                     message.text,
+                    chat: true,
+                    selectable: false,
                     style: compact ? theme.textTheme.bodySmall : theme.textTheme.bodyMedium,
                   ),
                 ],

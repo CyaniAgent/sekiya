@@ -11,8 +11,10 @@ import 'package:sekiya/data/accounts.dart';
 import 'package:sekiya/data/library.dart';
 import 'package:sekiya/data/live_chat.dart';
 import 'package:sekiya/domain/content.dart';
+import 'package:sekiya/player/live_chat_panel.dart';
 import 'package:sekiya/player/playback.dart';
 import 'package:sekiya/player/watch.dart';
+import 'package:sekiya/ui/core.dart';
 import 'package:sekiya/ui/shell.dart';
 
 import '../support.dart';
@@ -66,6 +68,7 @@ void main() {
     expect(chat.comments.map((e) => e.id), [305, 301]);
     expect(chat.comments.last.pinned, isTrue);
     expect(chat.comments.first.quote, '一号 · 大家好');
+    expect(chat.comments.first.quoteId, 301);
     expect(chat.comments.first.text, '早上好 <3');
     expect(chat.canSend, isFalse);
     expect(await chat.send('访客'), isFalse);
@@ -159,6 +162,107 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     expect(reads, 3);
     expect(posts, 1);
+  });
+
+  testWidgets('翻看直播聊天历史时，新快照不跳屏，回到底部后合并', (t) async {
+    var latest = 30;
+    final client = fakeApi(
+      handler: (r) async => r.url.host == 'otoo.live'
+          ? _live({
+              'bid': 23,
+              'list': [
+                for (var id = latest; id > 0; id--)
+                  {'bcid': id, 'uid': 5, 'username': '观众', 'content': '直播消息 $id'},
+              ],
+            })
+          : response({
+              'video_list': [video(1)],
+            }),
+    );
+    await mountApp(t, client: client);
+    openPage<void>(
+      t.element(find.byType(Shell)),
+      const DefaultTabController(
+        length: 1,
+        child: Scaffold(body: LiveChatPanel(room: 'sample', owner: null, tab: 0)),
+      ),
+    );
+    await t.pumpAndSettle();
+    final list = find.descendant(of: find.byType(LiveChatPanel), matching: find.byType(ListView));
+    final scroll = find.descendant(of: list, matching: find.byType(Scrollable));
+    final position = t.state<ScrollableState>(scroll).position;
+    position.jumpTo(580);
+    await t.pumpAndSettle();
+    final viewport = t.getRect(list).deflate(60);
+    final anchor = [
+      for (var id = 1; id <= 30; id++)
+        if (find.text('直播消息 $id').evaluate().isNotEmpty &&
+            viewport.contains(t.getCenter(find.text('直播消息 $id'))))
+          find.text('直播消息 $id'),
+    ].first;
+    final before = t.getCenter(anchor);
+    latest = 32;
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    expect(find.text('2 条新消息'), findsOneWidget);
+    expect(t.getCenter(anchor), before);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    expect(find.text('2 条新消息'), findsOneWidget);
+    position.jumpTo(0);
+    await t.pumpAndSettle();
+    expect(find.text('直播消息 32'), findsOneWidget);
+    expect(find.text('2 条新消息'), findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('直播游客可定位引用，原消息不在快照时保留当前位置', (t) async {
+    final client = fakeApi(
+      handler: (r) async => r.url.host == 'otoo.live'
+          ? _live({
+              'bid': 23,
+              'list': [
+                for (var id = 42; id > 2; id--)
+                  {
+                    'bcid': id,
+                    'uid': 5,
+                    'username': '观众',
+                    'content': '直播消息 $id',
+                    if (id == 42) 'parent_bcid': 2,
+                    if (id == 41) ...{
+                      'parent_bcid': 3,
+                      'parent': {'username': '观众', 'content': '直播消息 3'},
+                    },
+                  },
+              ],
+            })
+          : response({
+              'video_list': [video(1)],
+            }),
+    );
+    await mountApp(t, client: client, size: const Size(390, 820));
+    openPage<void>(
+      t.element(find.byType(Shell)),
+      const DefaultTabController(
+        length: 1,
+        child: Scaffold(body: LiveChatPanel(room: 'sample', owner: null, tab: 0)),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    final list = find.descendant(of: find.byType(LiveChatPanel), matching: find.byType(ListView));
+    final scroll = find.descendant(of: list, matching: find.byType(Scrollable));
+    final position = t.state<ScrollableState>(scroll).position;
+    await t.tap(find.text('定位引用消息'));
+    await t.pumpAndSettle();
+    expect(find.text('找不到原消息，可能已撤回或尚未加载'), findsOneWidget);
+    expect(position.pixels, 0);
+
+    expect(find.text('直播消息 3'), findsNothing);
+    await t.tap(find.text('观众 · 直播消息 3'));
+    await t.pumpAndSettle();
+    expect(t.getRect(list).contains(t.getCenter(find.text('直播消息 3'))), isTrue);
+    await t.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('直播聊天只在前台选中时刷新，登录、回复与账号切换不重建播放器', (tester) async {

@@ -10,6 +10,34 @@ import '../data/mapping.dart';
 import '../data/submission.dart';
 import '../domain/content.dart';
 import 'core.dart';
+import 'motion.dart';
+
+bool insertImageLink(
+  TextEditingController field,
+  String url, {
+  int? limit,
+  int? maxCodeUnits,
+  TextEditingValue? before,
+}) {
+  final current = field.value;
+  final selection = before != null && current.text == before.text
+      ? before.selection
+      : current.selection;
+  final start = selection.isValid ? selection.start : current.text.length;
+  final end = selection.isValid ? selection.end : start;
+  final escaped = url.replaceAll('(', '%28').replaceAll(')', '%29');
+  final markdown = '![]($escaped)';
+  final text = current.text.replaceRange(start, end, markdown);
+  if (limit != null && text.characters.length > limit) return false;
+  if (maxCodeUnits != null && text.length > maxCodeUnits) return false;
+  field.value = TextEditingValue(
+    text: text,
+    selection: TextSelection.collapsed(offset: start + markdown.length),
+  );
+  return true;
+}
+
+enum _ImageSource { upload, link }
 
 class InsertImage extends StatefulWidget {
   const InsertImage({
@@ -18,6 +46,7 @@ class InsertImage extends StatefulWidget {
     required this.onBusy,
     required this.enabled,
     this.limit,
+    this.maxCodeUnits,
     this.onInserted,
     this.expanded = false,
     super.key,
@@ -26,7 +55,7 @@ class InsertImage extends StatefulWidget {
   final String owner;
   final ValueChanged<bool> onBusy;
   final bool enabled, expanded;
-  final int? limit;
+  final int? limit, maxCodeUnits;
   final VoidCallback? onInserted;
 
   @override
@@ -49,7 +78,7 @@ class _InsertImageState extends State<InsertImage> {
       widget.owner != 'guest';
 
   Future<Uri?> _select(OttohubCancellationToken task) async {
-    final local = await showModalBottomSheet<bool>(
+    final source = await showModalBottomSheet<_ImageSource>(
       context: context,
       showDragHandle: true,
       builder: (sheet) => SafeArea(
@@ -60,19 +89,19 @@ class _InsertImageState extends State<InsertImage> {
               leading: const Icon(Icons.add_photo_alternate_outlined),
               title: Text(context.l10n.pickImage),
               subtitle: Text(context.l10n.imageHost),
-              onTap: () => Navigator.pop(sheet, true),
+              onTap: () => Navigator.pop(sheet, _ImageSource.upload),
             ),
             ListTile(
               leading: const Icon(Icons.link_rounded),
               title: Text(context.l10n.insertImageLink),
-              onTap: () => Navigator.pop(sheet, false),
+              onTap: () => Navigator.pop(sheet, _ImageSource.link),
             ),
           ],
         ),
       ),
     );
-    if (!mounted || !_active(task) || local == null) return null;
-    if (!local) {
+    if (!mounted || !_active(task) || source == null) return null;
+    if (source == _ImageSource.link) {
       final raw = await inputText(context, context.l10n.insertHttpsImage, max: 4096);
       if (!mounted || raw == null) return null;
       final url = webUri(raw);
@@ -107,20 +136,15 @@ class _InsertImageState extends State<InsertImage> {
     try {
       final uri = await _select(task);
       if (!mounted || !_active(task) || uri == null) return;
-      final current = widget.field.value;
-      final selection = current.text == before.text ? before.selection : current.selection;
-      final start = selection.isValid ? selection.start : current.text.length;
-      final end = selection.isValid ? selection.end : start;
-      final url = uri.toString().replaceAll('(', '%28').replaceAll(')', '%29');
-      final markdown = '![]($url)';
-      final text = current.text.replaceRange(start, end, markdown);
-      if (widget.limit != null && text.characters.length > widget.limit!) {
+      if (!insertImageLink(
+        widget.field,
+        uri.toString(),
+        limit: widget.limit,
+        maxCodeUnits: widget.maxCodeUnits,
+        before: before,
+      )) {
         throw SubmissionIssue(context.l10n.imageTooLong);
       }
-      widget.field.value = TextEditingValue(
-        text: text,
-        selection: TextSelection.collapsed(offset: start + markdown.length),
-      );
       widget.onInserted?.call();
     } catch (e) {
       if (mounted && _active(task)) {
@@ -156,13 +180,13 @@ class _InsertImageState extends State<InsertImage> {
     }
     return widget.expanded
         ? TextButton.icon(
-            onPressed: widget.enabled ? _insert : null,
+            onPressed: context.touchAction(widget.enabled ? _insert : null),
             icon: const Icon(Icons.image_outlined),
             label: Text(context.l10n.insertImage),
           )
         : IconButton(
             tooltip: context.l10n.insertImage,
-            onPressed: widget.enabled ? _insert : null,
+            onPressed: context.touchAction(widget.enabled ? _insert : null),
             icon: const Icon(Icons.image_outlined),
           );
   }

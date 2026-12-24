@@ -18,9 +18,9 @@ import 'comments.dart';
 import 'core.dart';
 import 'creator_editor.dart';
 import 'discovery.dart';
+import 'feed_layout.dart';
 import 'feed_model.dart';
 import 'following.dart';
-import 'filters.dart';
 import 'login.dart';
 import 'message_row.dart';
 import 'motion.dart';
@@ -66,6 +66,7 @@ class FeedTabs extends StatelessWidget {
     this.controller,
     this.tv = false,
     this.onSearch,
+    this.onTabChanged,
     super.key,
   });
   final List<Feed> feeds;
@@ -73,13 +74,16 @@ class FeedTabs extends StatelessWidget {
   final int? retap;
   final TabController? controller;
   final bool tv;
-  final VoidCallback? onSearch;
+  final ValueChanged<Feed>? onSearch;
+  final ValueChanged<Feed>? onTabChanged;
   final String argument;
   @override
   Widget build(BuildContext context) {
     Widget page(int i) {
       final feed = feeds[i];
-      final view = FeedView(feed, argument: argument, tab: i, key: ValueKey((feed, argument)));
+      final view = feed == Feed.popular && argument.isEmpty
+          ? const _PopularPeriods(key: ValueKey(Feed.popular))
+          : FeedView(feed, argument: argument, tab: i, key: ValueKey((feed, argument)));
       if (tv || retap == null) return view;
       return _FeedRetap.tab(
         feeds.length == 1 ? -1 : i,
@@ -93,97 +97,70 @@ class FeedTabs extends StatelessWidget {
     final explore = feeds.every(Feed.explore.contains);
     final search = feeds.every(Feed.search.contains);
     if (feeds.length == 1 && !timeline && !explore) return page(0);
-    final width = MediaQuery.sizeOf(context).width;
     final section = timeline || explore || search;
     final scale = MediaQuery.textScalerOf(context);
     final header = LayoutBuilder(
       builder: (context, constraints) {
         final room = constraints.maxWidth;
-        return SizedBox(
-          height: tv ? 68 : (section ? 50 : 46) + (scale.scale(14) - 14).clamp(0, 26),
-          child: Row(
-            children: [
-              Expanded(
-                child: TabBar(
-                  controller: controller,
-                  isScrollable: true,
-                  tabAlignment: tv || section ? TabAlignment.start : TabAlignment.center,
-                  padding: EdgeInsets.symmetric(horizontal: tv ? 16 : 6),
-                  labelPadding: EdgeInsets.symmetric(
-                    horizontal: tv
-                        ? 20
-                        : section && width < 420
-                        ? 12
-                        : 16,
+        return Row(
+          children: [
+            Expanded(
+              child: FeedTabBar(
+                controller: controller,
+                onTap: (i) => onTabChanged?.call(feeds[i]),
+                tv: tv,
+                section: section,
+                tabs: [
+                  for (final tab in feeds)
+                    if (Feed.messages.contains(tab))
+                      Tab(
+                        child: UnreadBadge(
+                          inline: true,
+                          feed: tab,
+                          child: Text(context.l10n.feed(tab)),
+                        ),
+                      )
+                    else
+                      Tab(text: context.l10n.feed(tab)),
+                ],
+              ),
+            ),
+            if (timeline)
+              IconButton.filledTonal(
+                tooltip: context.l10n.createPost,
+                icon: const Icon(Icons.edit_square, size: 20),
+                onPressed: context.touchAction(() async {
+                  if (!await signIn(context) || !context.mounted) return;
+                  final owner = context.read<Accounts>().owner;
+                  if (owner == 'guest') return;
+                  await openPage<bool>(
+                    context,
+                    CreatorEditor(owner: owner, video: false, cloud: false),
+                  );
+                }),
+              ),
+            if (onSearch != null)
+              IconButton(
+                tooltip: context.l10n.search,
+                icon: const Icon(Icons.search_rounded),
+                onPressed: context.touchAction(() {
+                  final index = (controller ?? DefaultTabController.maybeOf(context))?.index;
+                  onSearch!(feeds[index ?? initial]);
+                }),
+              ),
+            if (tv && room > scale.scale(660))
+              Padding(
+                padding: const EdgeInsets.only(left: 12, right: 24),
+                child: Text(
+                  'Sekiya',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
-                  splashBorderRadius: BorderRadius.circular(12),
-                  overlayColor: tv
-                      ? WidgetStateProperty.resolveWith(
-                          (states) => states.contains(WidgetState.focused)
-                              ? Theme.of(context).colorScheme.primary.withValues(alpha: .32)
-                              : null,
-                        )
-                      : null,
-                  labelStyle: tv
-                      ? const TextStyle(fontSize: 21, fontWeight: FontWeight.w600)
-                      : section
-                      ? Theme.of(context).textTheme.titleSmall
-                            ?.copyWith(fontSize: 15, fontWeight: FontWeight.w600)
-                      : null,
-                  unselectedLabelStyle: tv
-                      ? const TextStyle(fontSize: 19)
-                      : section
-                      ? const TextStyle(fontSize: 14, fontWeight: FontWeight.w400)
-                      : null,
-                  tabs: [
-                    for (final tab in feeds)
-                      if (Feed.messages.contains(tab))
-                        Tab(
-                          child: UnreadBadge(
-                            inline: true,
-                            feed: tab,
-                            child: Text(context.l10n.feed(tab)),
-                          ),
-                        )
-                      else
-                        Tab(text: context.l10n.feed(tab)),
-                  ],
                 ),
               ),
-              if (timeline)
-                IconButton.filledTonal(
-                  tooltip: context.l10n.createPost,
-                  icon: const Icon(Icons.edit_square, size: 20),
-                  onPressed: () async {
-                    if (!await signIn(context) || !context.mounted) return;
-                    final owner = context.read<Accounts>().owner;
-                    if (owner == 'guest') return;
-                    await openPage<bool>(
-                      context,
-                      CreatorEditor(owner: owner, video: false, cloud: false),
-                    );
-                  },
-                ),
-              if (onSearch != null)
-                IconButton(
-                  tooltip: context.l10n.search,
-                  icon: const Icon(Icons.search_rounded),
-                  onPressed: onSearch,
-                ),
-              if (tv && room > scale.scale(660))
-                Padding(
-                  padding: const EdgeInsets.only(left: 12, right: 24),
-                  child: Text(
-                    'Sekiya',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          ],
         );
       },
     );
@@ -194,17 +171,30 @@ class FeedTabs extends StatelessWidget {
             controller: controller,
             header: header,
             pages: pages,
+            onChanged: onTabChanged == null ? null : (i) => onTabChanged!(feeds[i]),
           )
         : Column(
             children: [
               header,
               Expanded(
-                child: TabBarView(
-                  controller: controller,
-                  physics: (feeds.every(Feed.home.contains) || explore || timeline)
-                      ? const ClampingScrollPhysics()
-                      : null,
-                  children: pages,
+                child: NotificationListener<ScrollEndNotification>(
+                  onNotification: (event) {
+                    final metrics = event.metrics;
+                    if (event.depth == 0 && metrics is PageMetrics) {
+                      final index = metrics.page?.round();
+                      if (index != null && index >= 0 && index < feeds.length) {
+                        onTabChanged?.call(feeds[index]);
+                      }
+                    }
+                    return false;
+                  },
+                  child: TouchTabPages(
+                    controller: controller,
+                    physics: (feeds.every(Feed.home.contains) || explore || timeline)
+                        ? const ClampingScrollPhysics()
+                        : null,
+                    children: pages,
+                  ),
                 ),
               ),
             ],
@@ -230,6 +220,38 @@ class FeedTabs extends StatelessWidget {
   }
 }
 
+class _PopularPeriods extends StatelessWidget {
+  const _PopularPeriods({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final tv = context.read<Preferences>().tv;
+    final header = FeedTabBar(
+      tv: tv,
+      tabs: [
+        Tab(text: context.l10n.popularWeek),
+        Tab(text: context.l10n.popularMonth),
+        Tab(text: context.l10n.popularQuarter),
+      ],
+    );
+    final pages = [
+      for (final (i, days) in ['7', '30', '90'].indexed)
+        _FeedRetap.tab(i, FeedView(Feed.popular, argument: days, key: ValueKey(days))),
+    ];
+    return DefaultTabController(
+      length: pages.length,
+      child: tv
+          ? TvChannels(header: header, pages: pages, channelKeys: false)
+          : Column(
+              children: [
+                header,
+                Expanded(child: TouchTabPages(children: pages)),
+              ],
+            ),
+    );
+  }
+}
+
 class _Sections extends StatelessWidget {
   const _Sections();
   @override
@@ -250,6 +272,7 @@ class _Sections extends StatelessWidget {
     final header = Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: TabBar.secondary(
+        onTap: (_) => context.touch(),
         isScrollable: true,
         tabAlignment: TabAlignment.start,
         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -276,7 +299,7 @@ class _Sections extends StatelessWidget {
           : Column(
               children: [
                 header,
-                Expanded(child: TabBarView(children: pages)),
+                Expanded(child: TouchTabPages(children: pages)),
               ],
             ),
     );
@@ -321,8 +344,6 @@ class FeedView extends StatelessWidget {
         ? context.select<Shelf, int>((s) => s.favoritesRevision)
         : feed == Feed.favoritePosts
         ? context.select<Shelf, int>((s) => s.favoritePostsRevision)
-        : feed == Feed.inbox
-        ? context.select<Shelf, int>((s) => s.inboxRevision)
         : feed == Feed.following
         ? context.select<Shelf, int>((s) => s.timelineRevision + s.followingRevision)
         : Feed.timeline.contains(feed)
@@ -341,8 +362,9 @@ class FeedView extends StatelessWidget {
         child: const _Sections(),
       );
     }
+    final session = feed == Feed.inbox ? context.select<Accounts, int>((a) => a.sessionVersion) : 0;
     return ChangeNotifierProvider(
-      key: ValueKey((query, owner, revision)),
+      key: ValueKey((query, owner, session, revision)),
       create: (ctx) =>
           FeedModel(ctx.read<Library>(), query)
             ..open(cache: !ctx.read<Preferences>().on(Option.privateMode)),
@@ -379,12 +401,11 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
   @override
   bool get wantKeepAlive => true;
   final scroll = ScrollController();
-  final _backToTop = ValueNotifier(false);
   final Map<int, FocusNode> _nodes = {};
   int _active = 0;
   int? _preferredColumn;
   int _skippedPages = 0;
-  bool _unread = false;
+  int? _inboxRevision;
   List<Entry>? _checked;
   FocusNode _node(int index) => _nodes.putIfAbsent(index, () => FocusNode(debugLabel: '视频 $index'));
   @override
@@ -445,7 +466,6 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
     for (final node in _nodes.values) {
       node.dispose();
     }
-    _backToTop.dispose();
     scroll.dispose();
     super.dispose();
   }
@@ -565,9 +585,38 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
     final visible = filter == null || filter.count == 0
         ? model.items
         : model.items.where((item) => !filter.blocks(item)).toList(growable: false);
+    Widget nestedHeader() =>
+        SliverOverlapInjector(handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context));
+    Widget status(Widget child) => !widget.nested
+        ? child
+        : CustomScrollView(
+            primary: true,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              nestedHeader(),
+              SliverFillRemaining(child: child),
+            ],
+          );
     final filtered = visible.length != model.items.length;
     final inbox = feed == Feed.inbox;
-    final items = inbox && _unread ? visible.where((e) => e.unread > 0).toList() : visible;
+    final shelf = inbox ? context.read<Shelf>() : null;
+    List<Entry> items = visible;
+    if (shelf != null) {
+      final (revision, _) = context.select<Shelf, (int, int)>(
+        (s) => (s.inboxRevision, s.pinRevision),
+      );
+      if (_inboxRevision != null && _inboxRevision != revision) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && context.read<FeedModel>() == model) model.refresh();
+        });
+      }
+      _inboxRevision = revision;
+      // Reorder only these rows. The server's pagination offset is unchanged.
+      items = [
+        ...visible.where((e) => shelf.conversationPinned(e.id)),
+        ...visible.where((e) => !shelf.conversationPinned(e.id)),
+      ];
+    }
     if (items.isNotEmpty) {
       _skippedPages = 0;
       if (_active >= items.length) _active = items.length - 1;
@@ -581,18 +630,20 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
             model.next();
           }
         });
-        return const Center(child: CircularProgressIndicator());
+        return status(const Center(child: CircularProgressIndicator()));
       }
-      return StatusPanel(
-        context.l10n.filteredOut,
-        autofocus: prefs.tv,
-        icon: Icons.visibility_off_outlined,
-        action: model.more ? context.l10n.continueLoading : context.l10n.manageFilters,
-        onTap: model.more ? model.next : () => openPage<void>(context, const VideoRulesPage()),
+      return status(
+        StatusPanel(
+          context.l10n.filteredOut,
+          autofocus: prefs.tv,
+          icon: Icons.visibility_off_outlined,
+          action: model.more ? context.l10n.continueLoading : context.l10n.manageFilters,
+          onTap: model.more ? model.next : () => openPage<void>(context, const VideoRulesPage()),
+        ),
       );
     }
     final tv = prefs.tv;
-    if (visible.isEmpty && widget.header == null && !model.busy && !(inbox && _unread)) {
+    if (visible.isEmpty && widget.header == null && !model.busy && !inbox) {
       final search = Feed.search.contains(feed);
       final timeline = feed == Feed.following ? DefaultTabController.maybeOf(context) : null;
       final tabs = prefs.tabs(TabArea.timeline);
@@ -602,68 +653,71 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
           timeline.length == tabs.length &&
           tabs.contains(Feed.posts) &&
           model.error == null;
-      return StatusPanel(
-        context.l10n.feedIssue(feed, model.error) ??
-            switch (feed) {
-              Feed.favorites => context.l10n.noFavorites,
-              Feed.favoritePosts => context.l10n.noFavoritePosts,
-              Feed.live => context.l10n.noLiveRooms,
-              Feed.channelItems => context.l10n.noChannelItems,
-              Feed.images => context.l10n.noArt,
-              Feed.channels => context.l10n.noChannels,
-              Feed.chat => context.l10n.noChatMessages,
-              Feed.media => context.l10n.noMedia,
-              Feed.following =>
-                model.query.argument.isEmpty
-                    ? context.l10n.noFollowingUpdates
-                    : context.l10n.creatorEmpty,
-              Feed.comments || Feed.postComments => context.l10n.noComments,
-              Feed.followingUsers => context.l10n.noFollowingUsers,
-              Feed.fans => context.l10n.noFans,
-              Feed.inbox => context.l10n.noMessages,
-              Feed.notices => context.l10n.noNotices,
-              Feed.replies => context.l10n.noReplies,
-              Feed.mentions => context.l10n.noMentions,
-              _ =>
-                Feed.search.contains(feed)
-                    ? context.l10n.noResults(context.l10n.feed(feed))
-                    : context.l10n.noContent,
-            },
-        autofocus: tv && !widget.nested,
-        detail: model.error == null
-            ? switch (feed) {
-                Feed.favorites => context.l10n.favoritesHelp,
-                Feed.favoritePosts => context.l10n.favoritePostsHelp,
-                Feed.following => model.query.argument.isEmpty ? context.l10n.followingHelp : null,
-                Feed.inbox => context.l10n.messagesHelp,
-                _ => null,
-              }
-            : null,
-        icon: model.error != null
-            ? Icons.cloud_off_outlined
-            : switch (feed) {
-                Feed.favorites || Feed.favoritePosts => Icons.bookmark_border_rounded,
-                Feed.following => Icons.people_outline_rounded,
-                Feed.live => Icons.live_tv_rounded,
-                Feed.comments || Feed.postComments || Feed.replies => Icons.mode_comment_outlined,
-                Feed.inbox => Icons.forum_outlined,
-                Feed.mentions => Icons.alternate_email_rounded,
-                Feed.notices => Icons.notifications_none_rounded,
-                Feed.images => Icons.photo_library_outlined,
-                Feed.channels => Icons.tag_rounded,
-                Feed.media => Icons.folder_open_outlined,
-                _ => search ? Icons.search_off_rounded : Icons.inbox_outlined,
+      return status(
+        StatusPanel(
+          context.l10n.feedIssue(feed, model.error) ??
+              switch (feed) {
+                Feed.favorites => context.l10n.noFavorites,
+                Feed.favoritePosts => context.l10n.noFavoritePosts,
+                Feed.live => context.l10n.noLiveRooms,
+                Feed.channelItems => context.l10n.noChannelItems,
+                Feed.images => context.l10n.noArt,
+                Feed.channels => context.l10n.noChannels,
+                Feed.chat => context.l10n.noChatMessages,
+                Feed.media => context.l10n.noMedia,
+                Feed.following =>
+                  model.query.argument.isEmpty
+                      ? context.l10n.noFollowingUpdates
+                      : context.l10n.creatorEmpty,
+                Feed.comments || Feed.postComments => context.l10n.noComments,
+                Feed.followingUsers => context.l10n.noFollowingUsers,
+                Feed.fans => context.l10n.noFans,
+                Feed.inbox => context.l10n.noMessages,
+                Feed.notices => context.l10n.noNotices,
+                Feed.replies => context.l10n.noReplies,
+                Feed.mentions => context.l10n.noMentions,
+                _ =>
+                  Feed.search.contains(feed)
+                      ? context.l10n.noResults(context.l10n.feed(feed))
+                      : context.l10n.noContent,
               },
-        action: canExplore
-            ? context.l10n.browseAll
-            : model.error != null
-            ? context.l10n.retry
-            : context.l10n.refresh,
-        onTap: canExplore
-            ? () => timeline.animateTo(tabs.indexOf(Feed.posts))
-            : search && model.error == null
-            ? null
-            : model.refresh,
+          autofocus: tv && !widget.nested,
+          detail: model.error == null
+              ? switch (feed) {
+                  Feed.favorites => context.l10n.favoritesHelp,
+                  Feed.favoritePosts => context.l10n.favoritePostsHelp,
+                  Feed.following =>
+                    model.query.argument.isEmpty ? context.l10n.followingHelp : null,
+                  Feed.inbox => context.l10n.messagesHelp,
+                  _ => null,
+                }
+              : null,
+          icon: model.error != null
+              ? Icons.cloud_off_outlined
+              : switch (feed) {
+                  Feed.favorites || Feed.favoritePosts => Icons.bookmark_border_rounded,
+                  Feed.following => Icons.people_outline_rounded,
+                  Feed.live => Icons.live_tv_rounded,
+                  Feed.comments || Feed.postComments || Feed.replies => Icons.mode_comment_outlined,
+                  Feed.inbox => Icons.forum_outlined,
+                  Feed.mentions => Icons.alternate_email_rounded,
+                  Feed.notices => Icons.notifications_none_rounded,
+                  Feed.images => Icons.photo_library_outlined,
+                  Feed.channels => Icons.tag_rounded,
+                  Feed.media => Icons.folder_open_outlined,
+                  _ => search ? Icons.search_off_rounded : Icons.inbox_outlined,
+                },
+          action: canExplore
+              ? context.l10n.browseAll
+              : model.error != null
+              ? context.l10n.retry
+              : context.l10n.refresh,
+          onTap: canExplore
+              ? () => timeline.animateTo(tabs.indexOf(Feed.posts))
+              : search && model.error == null
+              ? null
+              : model.refresh,
+        ),
       );
     }
     final art = feed == Feed.images || feed == Feed.imagesFound || feed == Feed.authorArt;
@@ -705,86 +759,29 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
                       (Feed.home.contains(feed) ||
                           feed == Feed.channelItems ||
                           feed == Feed.favorites));
-    final quickTop =
-        !tv &&
-        prefs.on(Option.quickTop) &&
-        !widget.nested &&
-        (Feed.home.contains(feed) ||
-            Feed.timeline.contains(feed) ||
-            Feed.explore.contains(feed) ||
-            Feed.search.contains(feed) ||
-            feed == Feed.channelItems ||
-            feed == Feed.favorites);
 
     final ratio = prefs.cardRatio;
-    final inset = tv ? 22.0 : 12.0;
-    final spacing = tv ? 22.0 : 8.0;
     final textScale = MediaQuery.textScalerOf(context);
-    return LayoutBuilder(
+    final layout = LayoutBuilder(
       builder: (context, box) {
-        final available = math.max(1.0, box.maxWidth - 2 * inset);
-        final horizontal = preferRow && supportsVideoRow(prefs, textScale, available);
-        final preferredColumns = directory
-            ? math.max(1, ((available + spacing) / (tv ? 400 : 326)).floor())
-            : art && !tv
-            ? math.max(
-                1,
-                (available / (prefs.value(Choice.density).clamp(180, 300) + spacing)).ceil(),
-              )
-            : horizontal
-            ? math.max(
-                1,
-                ((available + spacing) /
-                        math.max(
-                          math.max(300, prefs.value(Choice.density) * 1.5),
-                          200 + spacing + textScale.scale(prefs.titleSize) * 5,
-                        ))
-                    .floor(),
-              )
-            : tv
-            ? math.min(
-                prefs.value(Choice.tvColumns),
-                math.max(
-                  1,
-                  ((available + spacing) /
-                          (math.max(150, textScale.scale(prefs.titleSize) * 7.5) + spacing))
-                      .floor(),
-                ),
-              )
-            : math.max(1, (available / (prefs.value(Choice.density) + spacing)).ceil());
-        final columns = preferRow && !horizontal
-            ? 1
-            : tv || horizontal || directory
-            ? preferredColumns
-            : math.min(
-                preferredColumns,
-                math.max(
-                  1,
-                  ((available + spacing) / (math.max(134, textScale.scale(110)) + spacing)).floor(),
-                ),
-              );
-        final width = (available - (columns - 1) * spacing) / columns;
-        final extent = art
-            ? width * (tv ? .70 : .94) +
-                  textScale.scale(tv ? 17 : 14) * 1.5 +
-                  textScale.scale(tv ? 14 : 12) * 1.5 +
-                  21
-            : directory
-            ? math.max(
-                tv ? 112.0 : 96.0,
-                textScale.scale(tv ? 17 : 15) * 1.5 + textScale.scale(tv ? 14 : 12) * 3 + 30,
-              )
-            : videoTileHeight(prefs, textScale, width, horizontal: horizontal);
-        if (model.busy && visible.isEmpty && widget.header == null && !(inbox && _unread)) {
-          return FeedSkeleton(
-            feed,
-            columns: columns,
-            extent: grid ? extent : null,
-            horizontal: horizontal || directory,
-            gap: spacing,
-            inset: inset,
-          );
-        }
+        final (:inset, :spacing, :horizontal, :columns, :width, :extent) = feedGrid(
+          prefs,
+          textScale,
+          box.maxWidth,
+          preferRow: preferRow,
+          directory: directory,
+          art: art,
+        );
+        final loading = model.busy && visible.isEmpty && widget.header == null;
+        Widget skeleton() => FeedSkeleton(
+          feed,
+          columns: columns,
+          extent: grid ? extent : null,
+          horizontal: horizontal || directory,
+          gap: spacing,
+          inset: inset,
+        );
+        if (loading && !widget.nested) return skeleton();
         void open(int i, [Object? tag]) {
           final handler = widget.onOpen;
           if (handler != null) {
@@ -800,6 +797,8 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
           physics: const AlwaysScrollableScrollPhysics(),
           key: PageStorageKey((model.query, model.parent, model.ascending)),
           slivers: [
+            if (widget.nested) nestedHeader(),
+            if (loading) SliverFillRemaining(child: skeleton()),
             if (widget.header != null) SliverToBoxAdapter(child: widget.header),
             if (feed == Feed.channels && items.isNotEmpty)
               SliverToBoxAdapter(
@@ -817,34 +816,14 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
                   ),
                 ),
               ),
-            if (inbox) ...[
+            if (inbox && items.isEmpty && !model.busy && model.error == null)
               SliverToBoxAdapter(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 840),
-                    child: FilterBar<bool>(
-                      options: {false: context.l10n.all, true: context.l10n.unread},
-                      value: _unread,
-                      onChanged: (value) => setState(() => _unread = value),
-                      trailing: IconButton(
-                        tooltip: context.l10n.refreshInbox,
-                        onPressed: model.busy ? null : model.refresh,
-                        icon: const Icon(Icons.refresh_rounded),
-                      ),
-                    ),
-                  ),
+                child: StatusPanel(
+                  context.l10n.noMessages,
+                  detail: context.l10n.messagesHelp,
+                  icon: Icons.forum_outlined,
                 ),
               ),
-              if (items.isEmpty && !model.busy && model.error == null)
-                SliverToBoxAdapter(
-                  child: StatusPanel(
-                    model.more ? context.l10n.noUnreadHere : context.l10n.noUnread,
-                    icon: Icons.mark_chat_read_outlined,
-                    action: context.l10n.showAll,
-                    onTap: () => setState(() => _unread = false),
-                  ),
-                ),
-            ],
             if (grid)
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(inset, tv ? 14 : 8, inset, tv ? 14 : 6),
@@ -896,6 +875,7 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
                   ),
                 ),
                 itemBuilder: (context, i) => Center(
+                  key: inbox ? ValueKey(items[i].key) : null,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: timeline ? 760 : 840),
                     child: Feed.messages.contains(feed)
@@ -905,6 +885,10 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
                             open: feed == Feed.inbox ? () => open(i) : null,
                             selected: widget.selectedId == items[i].id,
                             autofocus: tv && i == 0,
+                            pinned: shelf?.conversationPinned(items[i].id) ?? false,
+                            onPinChanged: shelf == null
+                                ? null
+                                : (pinned) => shelf.setConversationPinned(items[i].id, pinned),
                           )
                         : widget.subject != null && items[i].kind == Kind.comment
                         ? CommentTile(
@@ -931,7 +915,7 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
                   ),
                 ),
               ),
-            if (model.busy || model.error != null || model.more)
+            if (!loading && (model.busy || model.error != null || model.more))
               SliverToBoxAdapter(
                 child: Center(
                   child: Padding(
@@ -957,6 +941,21 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
           onRefresh: widget.onRefresh ?? model.refresh,
           child: content,
         );
+        if (inbox) {
+          return Column(
+            children: [
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: IconButton(
+                  tooltip: context.l10n.refreshInbox,
+                  onPressed: context.touchAction(model.busy ? null : model.refresh),
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              ),
+              Expanded(child: refresh),
+            ],
+          );
+        }
         return Focus(
           canRequestFocus: false,
           skipTraversal: true,
@@ -973,44 +972,10 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
                   },
                   child: content,
                 )
-              : quickTop
-              ? Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    NotificationListener<ScrollUpdateNotification>(
-                      onNotification: (event) {
-                        if (event.depth != 0 || event.metrics.axis != Axis.vertical) return false;
-                        final metrics = event.metrics;
-                        if (metrics.extentBefore < metrics.viewportDimension ||
-                            (event.scrollDelta ?? 0) > 0) {
-                          _backToTop.value = false;
-                        } else if ((event.scrollDelta ?? 0) < 0 && !metrics.outOfRange) {
-                          _backToTop.value = true;
-                        }
-                        return false;
-                      },
-                      child: refresh,
-                    ),
-                    Positioned(
-                      right: 14,
-                      bottom: MediaQuery.paddingOf(context).bottom + 12,
-                      child: ValueListenableBuilder(
-                        valueListenable: _backToTop,
-                        builder: (context, visible, _) => visible
-                            ? FloatingActionButton.small(
-                                heroTag: null,
-                                tooltip: context.l10n.backToTop,
-                                onPressed: () => _toTop(prefs),
-                                child: const Icon(Icons.vertical_align_top_rounded),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    ),
-                  ],
-                )
               : refresh,
         );
       },
     );
+    return layout;
   }
 }

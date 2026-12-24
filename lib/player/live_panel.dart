@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+
+import '../ui/motion.dart';
+
 import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
@@ -97,6 +100,7 @@ class LivePanel extends StatelessWidget {
                 ),
               ),
             TabBar(
+              onTap: (_) => context.touch(),
               tabAlignment: TabAlignment.start,
               isScrollable: true,
               tabs: [
@@ -106,7 +110,7 @@ class LivePanel extends StatelessWidget {
               ],
             ),
             Expanded(
-              child: TabBarView(
+              child: TouchTabPages(
                 children: [
                   ListView(
                     padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),

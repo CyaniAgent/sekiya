@@ -10,6 +10,27 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get playerControlsPreview => '播放控件预览';
+
+  @override
+  String get mpvParameters => 'MPV 参数';
+
+  @override
+  String get mpvParametersHelp => '下次打开媒体时生效。较大的缓冲区会占用更多内存。';
+
+  @override
+  String get mpvVodBuffer => 'MPV 点播缓冲区';
+
+  @override
+  String get mpvLiveBuffer => 'MPV 直播缓冲区';
+
+  @override
+  String get mpvNetworkTimeout => 'MPV 网络超时';
+
+  @override
+  String get hideSensitivePosts => '遮盖敏感动态并在打开时确认';
+
+  @override
   String get liveSessionExpired => '本机登录已失效，请重新登录 otoo.live';
 
   @override
@@ -859,6 +880,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get latestMessage => '回到最新消息';
 
   @override
+  String newChatMessages(int count) {
+    return '$count 条新消息';
+  }
+
+  @override
   String get cancelQuote => '取消引用';
 
   @override
@@ -1117,10 +1143,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get refreshInbox => '刷新私信';
 
   @override
-  String get noUnreadHere => '当前列表没有未读私信';
+  String get pinnedConversation => '已置顶对话';
 
   @override
-  String get noUnread => '没有未读私信';
+  String get pinConversation => '置顶对话';
+
+  @override
+  String get unpinConversation => '取消置顶';
+
+  @override
+  String get reportType => '选择举报类型';
+
+  @override
+  String get memberActions => '更多选项';
 
   @override
   String get showAll => '查看全部';
@@ -1129,7 +1164,73 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loadMore => '加载更多';
 
   @override
-  String get backToTop => '回到顶部';
+  String get advancedSettings => '高级选项';
+
+  @override
+  String get advancedSettingsHelp => '实验性播放选项和设置重置';
+
+  @override
+  String get popularWeek => '本周';
+
+  @override
+  String get popularMonth => '本月';
+
+  @override
+  String get popularQuarter => '本季';
+
+  @override
+  String get aggregateSearch => '聚合搜索';
+
+  @override
+  String get videoCollections => '视频合集';
+
+  @override
+  String get postCollections => '动态合集';
+
+  @override
+  String get noCollections => '没有公开合集';
+
+  @override
+  String get savedImages => '图片收纳';
+
+  @override
+  String get stickers => '表情包';
+
+  @override
+  String get noSavedImages => '在图片查看器的更多菜单里收藏图片';
+
+  @override
+  String get noStickers => '在图片查看器里添加表情，发送时可复用链接';
+
+  @override
+  String get imageActions => '图片选项';
+
+  @override
+  String get saveImage => '收藏图片';
+
+  @override
+  String get removeImage => '取消收藏图片';
+
+  @override
+  String get saveSticker => '添加为表情';
+
+  @override
+  String get removeSticker => '移除表情';
+
+  @override
+  String get imageNotReusable => '这个图片链接包含临时访问参数，不能收藏或复用';
+
+  @override
+  String get imageSaved => '图片已导出';
+
+  @override
+  String get imageExportFailed => '导出图片失败，请重试';
+
+  @override
+  String get quotedMessage => '定位引用消息';
+
+  @override
+  String get quotedMessageUnavailable => '找不到原消息，可能已撤回或尚未加载';
 
   @override
   String get closeImage => '关闭图片';
@@ -1160,6 +1261,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fullscreenGallery => '全屏看图';
+
+  @override
+  String get imageCache => '图片缓存';
+
+  @override
+  String get diskImageCache => '磁盘缓存';
+
+  @override
+  String get diskImageCacheHelp => '将网络图片保存在设备上，重复查看时可直接读取。';
+
+  @override
+  String get imageMemoryLimit => '内存缓存上限';
 
   @override
   String get reloadOriginal => '原图加载失败，重新加载';
@@ -1456,6 +1569,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get messageActions => '消息操作';
 
   @override
+  String get selectMessageText => '选择文字';
+
+  @override
   String get quoteReply => '引用回复';
 
   @override
@@ -1520,9 +1636,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get recentFavorites => '最近收藏';
-
-  @override
-  String get queuedVideos => '待看视频';
 
   @override
   String get studio => '创作中心';
@@ -1759,6 +1872,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get hapticsHelp => '切换导航、调整设置和播放手势';
 
   @override
+  String get predictiveBack => '预测性返回';
+
+  @override
+  String get predictiveBackHelp => '在 Android 上从屏幕边缘滑动时预览上一页。关闭后仍可正常返回。';
+
+  @override
+  String get predictiveBackStyle => '预测性返回动画';
+
+  @override
+  String get predictiveBackShared => '共享元素';
+
+  @override
+  String get predictiveBackFullscreen => '全屏缩放';
+
+  @override
   String get videoCovers => '视频封面';
 
   @override
@@ -1943,12 +2071,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get hideSearch => '滚动时隐藏首页搜索栏';
-
-  @override
-  String get quickTop => '显示回到顶部按钮';
-
-  @override
-  String get quickTopHelp => '列表向上回滚时显示，适用于首页、动态、发现和搜索结果';
 
   @override
   String get barDistance => '导航栏收起距离';
@@ -2329,10 +2451,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get liveAccount => '直播账号';
 
   @override
-  String get autoLive => '自动登录 otoo.live';
+  String get autoLive => '启动时恢复 otoo.live 登录';
 
   @override
-  String get autoLiveHelp => '仅对已保存的直播账号生效，关闭后可手动一键登录';
+  String get autoLiveHelp => '仅恢复已保存的会话，关闭后仍可手动一键登录。';
+
+  @override
+  String get signInLiveTogether => '默认同时登录 otoo.live';
+
+  @override
+  String get signInLiveTogetherHelp => '在 OTTOhub 登录页默认勾选，也可仅取消当次登录。';
+
+  @override
+  String get followLiveAccount => 'otoo.live 跟随 OTTOhub 切换';
+
+  @override
+  String get followLiveAccountHelp => '切换主站账号时，恢复对应的直播会话。没有对应会话时，退出当前直播账号，但不删除已保存的会话。';
+
+  @override
+  String get liveFollowOff => '账号跟随已关闭，本次不会更改 otoo.live 登录状态。';
+
+  @override
+  String get liveFollowSignedOut => '主站账号已切换；没有对应的 otoo.live 会话，当前直播账号已退出。';
+
+  @override
+  String get liveSignedOut => '未登录';
 
   @override
   String get videoRules => '标题关键词、UP 主与单个视频';
@@ -2359,7 +2502,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recentHelp => '在个人中心预览最近观看的视频';
 
   @override
-  String get showQueue => '显示待看视频';
+  String get showQueue => '显示稍后再看';
 
   @override
   String get queueHelp => '在个人中心预览稍后再看的视频';
@@ -3570,9 +3713,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatEnter => '按回车发送';
 
   @override
-  String get chatLatest => '回到最新消息';
-
-  @override
   String get chatRoomHelp => '公开消息对聊天室成员可见。请勿发送密码、验证码或联系方式。';
 
   @override
@@ -3687,6 +3827,39 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get profilePublic => '昵称和简介会显示在你的公开个人空间。';
+
+  @override
+  String get profileImages => '头像与空间封面';
+
+  @override
+  String get profileImagesHelp => '更换头像、横版封面或竖版封面';
+
+  @override
+  String get profileImageReviewHelp => '横版封面用于较宽的布局，竖版用于较窄的布局。图片提交后可能需要审核才会公开显示。';
+
+  @override
+  String profileImagePreview(String name) {
+    return '$name预览';
+  }
+
+  @override
+  String get profileImageSubmit => '提交图片';
+
+  @override
+  String profileImageSubmitted(String name) {
+    return '$name已提交，公开展示以审核结果为准。';
+  }
+
+  @override
+  String get profileImageTooLarge => '请选择不超过 10 MB 的图片。';
+
+  @override
+  String get profileImagePickFailed => '无法读取图片，请换一张重试。';
+
+  @override
+  String profileImageUploadFailed(String issue) {
+    return '未能确认图片已提交。$issue';
+  }
 
   @override
   String get profileSaved => '个人资料已更新';
@@ -3865,7 +4038,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get removeAccountHelp => '移除此设备上的登录信息，仍会保留该账号的本地记录。';
 
   @override
-  String get accountSwitchHelp => '勾选「保持登录」的主站账号可以直接切换。直播账号单独管理。';
+  String get accountSwitchHelp => '勾选「保持登录」的 OTTOhub 账号可以直接切换。';
 
   @override
   String get temporaryAccount => '当前账号未保持登录，切换后需要重新登录。';
@@ -3899,6 +4072,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get welcomePlayHelp => '分别设置视频和直播，顺便选好消息提醒。';
+
+  @override
+  String get welcomeAccount => '登录或先逛逛';
+
+  @override
+  String get welcomeAccountHelp => '登录 OTTOhub 可查看关注动态、私信和云端收藏；登录 otoo.live 可参与直播聊天。也可以先以游客身份开始使用。';
 
   @override
   String get welcomeSkip => '跳过';

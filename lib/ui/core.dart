@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
 import '../domain/content.dart';
 import '../data/preferences.dart';
 import '../player/mini.dart';
+import 'image_cache.dart';
 import 'motion.dart';
 
 Future<T?> openPage<T>(BuildContext context, Widget child) =>
@@ -18,6 +20,39 @@ void toast(BuildContext context, String text) {
     );
 }
 
+Future<T?> showActionSheet<T>(
+  BuildContext context, {
+  required String title,
+  required List<(T, IconData, String)> actions,
+  TouchStrength strength = TouchStrength.medium,
+}) {
+  context.touch(strength);
+  return showModalBottomSheet<T>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (sheet) => SafeArea(
+      child: ListView(
+        primary: false,
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 12),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(title, style: Theme.of(sheet).textTheme.titleMedium),
+          ),
+          for (final (value, icon, label) in actions)
+            ListTile(
+              leading: Icon(icon),
+              title: Text(label),
+              onTap: sheet.touchAction(() => Navigator.pop(sheet, value)),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
 class IconAction extends StatelessWidget {
   const IconAction(
     this.icon,
@@ -26,26 +61,30 @@ class IconAction extends StatelessWidget {
     this.active = false,
     this.hint,
     this.visual,
+    this.onLongPress,
     super.key,
   });
   final IconData icon;
   final String label;
   final String? hint;
   final Widget? visual;
-  final VoidCallback? onPressed;
+  final VoidCallback? onPressed, onLongPress;
   final bool active;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final action = onPressed;
     final button = TextButton(
       style: TextButton.styleFrom(
+        enableFeedback: false,
         foregroundColor: active ? colors.primary : colors.onSurfaceVariant,
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: Theme.of(context).textTheme.bodySmall,
       ),
-      onPressed: onPressed,
+      onPressed: context.touchAction(action, TouchStrength.selection),
+      onLongPress: context.touchAction(onLongPress, TouchStrength.medium),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -59,10 +98,14 @@ class IconAction extends StatelessWidget {
       ),
     );
     final detail = hint;
-    if (detail == null || detail.isEmpty || detail == label || onPressed == null) {
-      return button;
-    }
-    return Tooltip(message: detail, child: button);
+    if (detail == null || detail.isEmpty) return button;
+    // Keep the tooltip's child mounted while this action is pending.
+    return Tooltip(
+      message: detail,
+      excludeFromSemantics: detail == label,
+      enableFeedback: false,
+      child: button,
+    );
   }
 }
 
@@ -119,7 +162,7 @@ class StatusPanel extends StatelessWidget {
                 const SizedBox(height: 16),
                 FilledButton.tonal(
                   autofocus: autofocus,
-                  onPressed: onTap,
+                  onPressed: context.touchAction(onTap),
                   child: Text(action ?? context.l10n.retry),
                 ),
               ],
@@ -150,19 +193,24 @@ class Photo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
+    final cacheOnDisk = context.select<Preferences, bool>(
+      (prefs) => prefs.on(Option.diskImageCache),
+    );
     final backup = ColoredBox(
       color: c.surfaceContainerHighest,
       child: Center(child: Icon(icon, color: c.onSurfaceVariant)),
     );
     if (webUri(url) == null) return backup;
-    return Image.network(
-      url,
+    final cacheWidth = full
+        ? null
+        : ((width ?? 250) * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(48, 1200);
+    return Image(
+      key: ValueKey(imageCacheKey(url)),
+      image: networkImageProvider(url, cacheOnDisk: cacheOnDisk, cacheWidth: cacheWidth),
       width: width,
       fit: fit,
       excludeFromSemantics: true,
-      cacheWidth: full
-          ? null
-          : ((width ?? 250) * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(48, 1200),
+      gaplessPlayback: true,
       errorBuilder: (_, _, _) {
         onError?.call();
         return backup;
@@ -203,8 +251,14 @@ Future<bool> confirm(BuildContext context, String title, String action, {String?
         title: Text(title),
         content: body == null ? null : Text(body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l10n.cancel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action)),
+          TextButton(
+            onPressed: ctx.touchAction(() => Navigator.pop(ctx, false)),
+            child: Text(context.l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: ctx.touchAction(() => Navigator.pop(ctx, true)),
+            child: Text(action),
+          ),
         ],
       ),
     ) ??
@@ -230,9 +284,12 @@ Future<String?> inputText(
           maxLength: max,
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.l10n.cancel)),
+          TextButton(
+            onPressed: ctx.touchAction(() => Navigator.pop(ctx)),
+            child: Text(context.l10n.cancel),
+          ),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            onPressed: ctx.touchAction(() => Navigator.pop(ctx, controller.text.trim())),
             child: Text(context.l10n.ok),
           ),
         ],

@@ -110,6 +110,17 @@ class _LoginPageState extends State<LoginPage> {
   final _account = TextEditingController(), _password = TextEditingController();
   final _form = GlobalKey<FormState>();
   bool _remember = true, _hidden = true, _alsoLive = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _alsoLive =
+        widget.site == Site.main && context.read<Preferences>().on(Option.signInLiveTogether);
+  }
+
+  bool _canLink(Accounts accounts, bool followLive) =>
+      widget.site == Site.main && (widget.add ? followLive : accounts.profile(Site.live) == null);
+
   Future<void> _enroll(Enrollment mode) async {
     final email = _account.text.trim();
     FocusScope.of(context).unfocus();
@@ -122,10 +133,7 @@ class _LoginPageState extends State<LoginPage> {
     if (!mounted || result == null) return;
     _account.text = result;
     _password.clear();
-    setState(() {
-      _alsoLive = false;
-      _hidden = true;
-    });
+    setState(() => _hidden = true);
     toast(
       context,
       mode == Enrollment.register ? context.l10n.registerSuccess : context.l10n.resetSuccess,
@@ -136,8 +144,9 @@ class _LoginPageState extends State<LoginPage> {
     final accounts = context.read<Accounts>();
     if (accounts.busy(widget.site) || !_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    final alsoLive = widget.site == Site.main && _alsoLive && accounts.profile(Site.live) == null;
-    if (alsoLive && accounts.busy(Site.live)) return;
+    final followLive = context.read<Preferences>().on(Option.followLiveAccount);
+    final alsoLive = _alsoLive && _canLink(accounts, followLive);
+    if ((alsoLive || widget.add && followLive) && accounts.busy(Site.live)) return;
     final previous = accounts.sessionVersion;
     await accounts.login(
       widget.site,
@@ -146,6 +155,7 @@ class _LoginPageState extends State<LoginPage> {
       remember: _remember,
       alsoLive: alsoLive,
       add: widget.add,
+      followLive: followLive,
     );
     if (mounted &&
         (!widget.add || accounts.sessionVersion != previous) &&
@@ -156,7 +166,7 @@ class _LoginPageState extends State<LoginPage> {
         final issue = accounts.issue(Site.live);
         toast(
           context,
-          accounts.profile(Site.live) == null
+          accounts.profile(Site.live)?.uid != accounts.owner
               ? context.l10n.partialLogin(
                   issue == null ? context.l10n.retryInSettings : context.l10n.issue(issue),
                 )
@@ -164,6 +174,8 @@ class _LoginPageState extends State<LoginPage> {
               ? context.l10n.bothSignedIn
               : context.l10n.liveWarning(context.l10n.issue(issue)),
         );
+      } else if (widget.add && followLive && accounts.issue(Site.live) != null) {
+        toast(context, context.l10n.liveWarning(context.l10n.issue(accounts.issue(Site.live)!)));
       } else if (accounts.issue(widget.site) case final issue?) {
         toast(context, context.l10n.issue(issue));
       }
@@ -182,10 +194,14 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) {
     final auth = context.watch<Accounts>();
     final busy = auth.busy(widget.site);
-    final tv = context.read<Preferences>().tv;
+    final prefs = context.watch<Preferences>();
+    final tv = prefs.tv;
     final live = widget.site == Site.live;
-    final liveUser = auth.profile(Site.live);
+    final followLive = prefs.on(Option.followLiveAccount);
+    final canLink = _canLink(auth, followLive);
+    final alsoLive = canLink && _alsoLive;
     final checkingLive = auth.busy(Site.live);
+    final waitsForLive = (alsoLive || widget.add && followLive) && checkingLive;
     final theme = Theme.of(context);
     final c = theme.colorScheme;
     InputDecoration field(String label, IconData icon, {Widget? suffix}) => InputDecoration(
@@ -314,16 +330,16 @@ class _LoginPageState extends State<LoginPage> {
                             controlAffinity: ListTileControlAffinity.trailing,
                             title: Text(context.l10n.alsoSignInLive),
                             subtitle: Text(
-                              liveUser != null
+                              !canLink && widget.add
+                                  ? context.l10n.liveFollowOff
+                                  : !canLink
                                   ? context.l10n.keepLive
                                   : checkingLive
                                   ? context.l10n.checkingLive
-                                  : auth.canResumeLive
-                                  ? context.l10n.replaceLive
                                   : context.l10n.sameLogin,
                             ),
-                            value: _alsoLive,
-                            onChanged: busy || checkingLive || liveUser != null
+                            value: alsoLive,
+                            onChanged: busy || checkingLive || !canLink
                                 ? null
                                 : (value) => setState(() => _alsoLive = value ?? false),
                           ),
@@ -336,7 +352,7 @@ class _LoginPageState extends State<LoginPage> {
                           subtitle: Text(
                             !_remember
                                 ? context.l10n.sessionOnly
-                                : _alsoLive
+                                : alsoLive
                                 ? context.l10n.storeBothSessions
                                 : context.l10n.storeSession,
                           ),
@@ -353,10 +369,10 @@ class _LoginPageState extends State<LoginPage> {
                         const SizedBox(height: 18),
                         FilledButton(
                           style: FilledButton.styleFrom(minimumSize: const Size(48, 50)),
-                          onPressed: busy || _alsoLive && checkingLive ? null : _submit,
+                          onPressed: busy || waitsForLive ? null : _submit,
                           child: Text(
                             busy
-                                ? (_alsoLive && checkingLive
+                                ? (waitsForLive
                                       ? context.l10n.signingInLive
                                       : context.l10n.signingIn)
                                 : context.l10n.signIn,

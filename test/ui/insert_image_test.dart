@@ -5,11 +5,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:sekiya/data/preferences.dart';
 import 'package:sekiya/domain/content.dart';
+import 'package:sekiya/l10n/strings.dart';
+import 'package:sekiya/ui/account_switcher.dart';
 import 'package:sekiya/ui/composer.dart';
 import 'package:sekiya/ui/conversation.dart';
 import 'package:sekiya/ui/core.dart';
 import 'package:sekiya/ui/creator_editor.dart';
+import 'package:sekiya/ui/saved_images.dart';
 import 'package:sekiya/ui/shell.dart';
 
 import '../support.dart';
@@ -51,6 +56,87 @@ void main() {
   }
 
   const image = 'https://img.test/a.png';
+  testWidgets('窄屏大字号仍能打开评论面板、切号及发送', (t) async {
+    await login(t, (req) async => null, size: const Size(320, 568));
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final shell = t.element(find.byType(Shell));
+    final l = shell.l10n;
+    unawaited(writeComment(shell, const Entry(kind: Kind.video, id: '1', title: '视频')));
+    await t.pumpAndSettle();
+    final field = find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField));
+    await t.enterText(field, '测试');
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byTooltip(l.stickers));
+    await t.tap(find.byTooltip(l.stickers));
+    await t.pumpAndSettle();
+    expect(find.byType(StickerPicker), findsOneWidget);
+    expect(find.byTooltip(l.switchAccount).hitTestable(), findsOneWidget);
+    expect(find.byIcon(Icons.send_rounded).hitTestable(), findsOneWidget);
+  });
+  for (final chat in [false, true]) {
+    testWidgets('${chat ? "私信" : "评论"}：面板先挂载，键盘收起时工具栏不跳动，保留选区', (t) async {
+      var uploads = 0;
+      await login(t, (req) async {
+        if (req.url.path == '/api/image/upload') uploads++;
+        if (req.url.path.startsWith('/api/im/')) return response({'message_list': <Object>[]});
+        return null;
+      }, size: const Size(320, 700));
+      final shell = t.element(find.byType(Shell));
+      final l = shell.l10n;
+      shell.read<Shelf>().toggleImage(image, sticker: true);
+      if (chat) {
+        unawaited(openConversation(shell, '42', '橘子', ''));
+      } else {
+        unawaited(writeComment(shell, const Entry(kind: Kind.video, id: '1', title: '视频')));
+      }
+      await t.pumpAndSettle();
+      final editor = find.descendant(
+        of: find.byType(chat ? Conversation : BottomSheet),
+        matching: find.byType(TextField),
+      );
+      await t.enterText(editor, '前中后');
+      final field = t.widget<TextField>(editor);
+      field.controller!.selection = const TextSelection(baseOffset: 1, extentOffset: 2);
+      t.view.viewInsets = const FakeViewPadding(bottom: 260);
+      await t.pumpAndSettle();
+      final stickers = find.byTooltip(l.stickers);
+      final accounts = find.byTooltip(l.switchAccount);
+      final y = t.getCenter(stickers).dy;
+      expect(t.getCenter(find.byTooltip(l.insertImage)).dy, y);
+      if (chat) {
+        expect(accounts, findsNothing);
+      } else {
+        expect(t.getCenter(accounts).dy, y);
+      }
+      await t.tap(stickers);
+      expect(field.focusNode!.hasFocus, isTrue);
+      await t.pump();
+      expect(find.byType(StickerPicker), findsOneWidget);
+      await t.pumpAndSettle();
+      expect(field.focusNode!.hasFocus, isFalse);
+      for (final inset in [260.0, 180.0, 60.0, 0.0]) {
+        t.view.viewInsets = FakeViewPadding(bottom: inset);
+        await t.pumpAndSettle();
+        expect(t.getCenter(stickers).dy, closeTo(y, 1), reason: '键盘高度 $inset');
+      }
+      await t.tap(find.descendant(of: find.byType(StickerPicker), matching: find.byType(Photo)));
+      await t.pumpAndSettle();
+      expect(field.controller!.text, '前![]($image)后');
+      expect(uploads, 0);
+      if (!chat) {
+        await t.tap(accounts);
+        await t.pumpAndSettle();
+        expect(find.byType(AccountSwitcher), findsOneWidget);
+        expect(find.byType(StickerPicker), findsNothing);
+      }
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.byType(StickerPicker), findsNothing);
+      expect(find.byType(AccountSwitcher), findsNothing);
+      expect(editor, findsOneWidget);
+    });
+  }
   testWidgets('评论：取消和失败保留草稿，上传未完成时阻止快捷键发送，成功替换选区', (t) async {
     var uploads = 0, sends = 0;
     final pending = Completer<http.Response>();

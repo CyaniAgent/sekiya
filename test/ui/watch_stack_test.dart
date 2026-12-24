@@ -44,6 +44,7 @@ void main() {
     await second.seek(const Duration(seconds: 42));
     unawaited(openPage<void>(here(), const SearchPage()));
     await t.pumpAndSettle();
+    expect(second.playing, isFalse);
     unawaited(
       watch(
         t.element(find.byType(SearchPage)),
@@ -61,7 +62,7 @@ void main() {
     expect(current(), same(second));
     expect(current().item!.id, '2');
     expect(second.position, const Duration(seconds: 42));
-    expect(second.playing, isTrue);
+    expect(second.playing, isFalse);
     await back();
     expect(current(), same(first));
     expect(first.item!.id, '1');

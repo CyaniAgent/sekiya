@@ -53,8 +53,15 @@ class PlatformEngine implements PlaybackEngine {
 }
 
 class MpvEngine implements PlaybackEngine {
-  MpvEngine(this.source, {required this.live, this.prefetch = false});
+  MpvEngine(
+    this.source, {
+    required this.live,
+    this.prefetch = false,
+    required this.bufferMiB,
+    required this.timeoutSeconds,
+  });
   final bool prefetch;
+  final int bufferMiB, timeoutSeconds;
   VideoBuffer? _buffer;
   int get deliveredBytes => _buffer?.deliveredBytes ?? 0;
   final Uri source;
@@ -81,7 +88,7 @@ class MpvEngine implements PlaybackEngine {
     _player = mpv.Player(
       configuration: mpv.PlayerConfiguration(
         // A bounded forward buffer for VOD, with a lower budget for live TV.
-        bufferSize: (live ? 16 : 48) * 1024 * 1024,
+        bufferSize: bufferMiB * 1024 * 1024,
       ),
     );
     _started = true;
@@ -105,12 +112,12 @@ class MpvEngine implements PlaybackEngine {
     // stream. Let real progress or successful initialization supersede them.
     _subscriptions.add(events.error.listen((_) => _deferFault()));
     final native = _player.platform;
-    if (!live && source.scheme == 'https' && native is mpv.NativePlayer) {
+    if (source.scheme == 'https' && native is mpv.NativePlayer) {
       // CDN connections sometimes go quiet for longer than mpv's initial
       // network timeout. Keep the back buffer small on TV and mobile.
-      await native.setProperty('network-timeout', '12');
+      await native.setProperty('network-timeout', timeoutSeconds.toString());
       if (_closed) return;
-      await native.setProperty('demuxer-max-back-bytes', '8388608');
+      if (!live) await native.setProperty('demuxer-max-back-bytes', '8388608');
       if (_closed) return;
     }
     var input = source;

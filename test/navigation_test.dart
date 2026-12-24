@@ -1,8 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:sekiya/data/preferences.dart';
 import 'package:sekiya/ui/cards.dart';
+import 'package:sekiya/ui/browse.dart';
 import 'package:sekiya/ui/search.dart';
+import 'package:sekiya/ui/shell.dart';
 import 'package:sekiya/player/watch.dart';
 
 import 'support.dart';
@@ -25,6 +29,89 @@ Future<void> sendBackGesture(WidgetTester tester, String method, {double progres
 }
 
 void main() {
+  testWidgets('关掉预测性返回后不跟手预览，提交手势仍正常返回', (t) async {
+    await mountApp(t);
+    final prefs = t.element(find.byType(Shell)).read<Preferences>();
+    expect(prefs.on(Option.predictiveBack), isTrue);
+    await t.tap(find.text('片段 1'));
+    await t.pumpAndSettle();
+    final page = find.byType(WatchPage);
+    final route = ModalRoute.of(t.element(page))!;
+    await sendBackGesture(t, 'startBackGesture');
+    await sendBackGesture(t, 'updateBackGestureProgress', progress: .5);
+    expect(route.popGestureInProgress, isTrue);
+    await sendBackGesture(t, 'cancelBackGesture');
+    await t.pumpAndSettle();
+
+    prefs.toggle(Option.predictiveBack, false);
+    await t.pumpAndSettle();
+    await sendBackGesture(t, 'startBackGesture');
+    await sendBackGesture(t, 'updateBackGestureProgress', progress: .5);
+    expect(route.popGestureInProgress, isFalse);
+    expect(page, findsOneWidget);
+    await sendBackGesture(t, 'commitBackGesture');
+    await t.pumpAndSettle();
+    expect(page, findsNothing);
+  });
+
+  testWidgets('标签和长按菜单用不同触感，关闭全局开关后都不触发', (t) async {
+    await mountApp(t);
+    final feedback = <Object?>[];
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') feedback.add(call.arguments);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await t.tap(find.text('动态'));
+    await t.pumpAndSettle();
+    final tabs = find.byType(TabBar);
+    final following = find.descendant(of: tabs, matching: find.text('关注'));
+    await t.tap(following);
+    await t.pumpAndSettle();
+    expect(feedback, List.filled(2, 'HapticFeedbackType.selectionClick'));
+    await t.fling(find.byType(TabBarView), const Offset(-290, 0), 600);
+    await t.pumpAndSettle();
+    expect(find.text('动态标题'), findsOneWidget);
+    expect(feedback, List.filled(3, 'HapticFeedbackType.selectionClick'));
+    await t.longPress(find.text('动态标题'));
+    await t.pumpAndSettle();
+    expect(feedback.last, 'HapticFeedbackType.mediumImpact');
+    expect(feedback, hasLength(4));
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    t.element(find.byType(Shell)).read<Preferences>().toggle(Option.haptics, false);
+    await t.pumpAndSettle();
+    await t.longPress(find.text('动态标题'));
+    await t.pumpAndSettle();
+    expect(feedback, hasLength(4));
+  });
+
+  testWidgets('动态卡片长按打开操作底页，关闭后根页面返回首页', (t) async {
+    await mountApp(t);
+    await t.tap(find.text('动态'));
+    await t.pumpAndSettle();
+    await t.longPress(find.text('动态标题'));
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('复制正文'), findsOneWidget);
+    expect(find.byType(PostPage), findsNothing);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('动态标题'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('片段 1'), findsOneWidget);
+    for (final destination in ['发现', '我的']) {
+      await t.tap(find.text(destination));
+      await t.pumpAndSettle();
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.text('片段 1'), findsOneWidget);
+    }
+  });
+
   testWidgets('首页推荐双列，四个入口切换，游客关注可登录', (tester) async {
     await mountApp(tester);
     expect(find.byType(NavigationBar), findsOneWidget);
@@ -73,7 +160,7 @@ void main() {
   });
 
   testWidgets('全屏先回到详情，播放中返回保留同一个小窗，暂停后退出', (tester) async {
-    final video = await mountApp(tester);
+    final video = await mountApp(tester, values: {'preferences': '{"back":0}'});
     await tester.tap(find.text('片段 1'));
     await tester.pumpAndSettle();
     expect(find.byType(WatchPage), findsOneWidget);
@@ -102,33 +189,60 @@ void main() {
     expect(find.byTooltip('关闭小窗'), findsNothing);
   });
 
-  testWidgets('预测性返回预览与取消不影响播放，提交后才进入小窗', (tester) async {
+  for (final style in [0, 1]) {
+    testWidgets('预测性返回样式 $style 预览与取消不影响播放，提交后才进入小窗', (tester) async {
+      final video = await mountApp(
+        tester,
+        values: {'preferences': '{"back":0,"predictiveBackStyle":$style}'},
+      );
+      final builder = Theme.of(tester.element(find.byType(Shell)))
+          .pageTransitionsTheme
+          .builders[TargetPlatform.android];
+      expect(
+        builder,
+        style == 0
+            ? isA<PredictiveBackPageTransitionsBuilder>()
+            : isA<PredictiveBackFullscreenPageTransitionsBuilder>(),
+      );
+      await tester.tap(find.text('片段 1'));
+      await tester.pumpAndSettle();
+      expect(video.playing, isTrue);
+
+      await sendBackGesture(tester, 'startBackGesture');
+      await sendBackGesture(tester, 'updateBackGestureProgress', progress: 0.38);
+      final route = ModalRoute.of(tester.element(find.byType(WatchPage)))!;
+      expect(route.popGestureInProgress, isTrue);
+      await tester.pumpAndSettle();
+      expect(find.byType(WatchPage), findsOneWidget);
+      expect(video.playing, isTrue);
+      expect(find.byTooltip('关闭小窗'), findsNothing);
+
+      await sendBackGesture(tester, 'cancelBackGesture');
+      await tester.pumpAndSettle();
+      expect(find.byType(WatchPage), findsOneWidget);
+      expect(video.playing, isTrue);
+      expect(find.byTooltip('关闭小窗'), findsNothing);
+
+      await sendBackGesture(tester, 'startBackGesture');
+      await sendBackGesture(tester, 'updateBackGestureProgress', progress: 0.72);
+      await tester.pumpAndSettle();
+      await sendBackGesture(tester, 'commitBackGesture');
+      await tester.pumpAndSettle();
+      expect(find.byType(WatchPage), findsNothing);
+      expect(find.byTooltip('关闭小窗'), findsOneWidget);
+      expect(video.playing, isTrue);
+    });
+  }
+
+  testWidgets('默认返回不保留应用内小窗和解码器', (tester) async {
     final video = await mountApp(tester);
     await tester.tap(find.text('片段 1'));
     await tester.pumpAndSettle();
     expect(video.playing, isTrue);
-
-    await sendBackGesture(tester, 'startBackGesture');
-    await sendBackGesture(tester, 'updateBackGestureProgress', progress: 0.38);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byType(WatchPage), findsOneWidget);
-    expect(video.playing, isTrue);
     expect(find.byTooltip('关闭小窗'), findsNothing);
-
-    await sendBackGesture(tester, 'cancelBackGesture');
-    await tester.pumpAndSettle();
-    expect(find.byType(WatchPage), findsOneWidget);
-    expect(video.playing, isTrue);
-    expect(find.byTooltip('关闭小窗'), findsNothing);
-
-    await sendBackGesture(tester, 'startBackGesture');
-    await sendBackGesture(tester, 'updateBackGestureProgress', progress: 0.72);
-    await tester.pumpAndSettle();
-    await sendBackGesture(tester, 'commitBackGesture');
-    await tester.pumpAndSettle();
-    expect(find.byType(WatchPage), findsNothing);
-    expect(find.byTooltip('关闭小窗'), findsOneWidget);
-    expect(video.playing, isTrue);
+    expect(video.disposed, 1);
   });
 
   testWidgets('TV 遥控器移动、确认、快进与返回焦点', (tester) async {

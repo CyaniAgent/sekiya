@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -57,7 +58,9 @@ class TimelineTile extends StatelessWidget {
     final prefs = context.watch<Preferences>();
     final theme = Theme.of(context);
     final c = theme.colorScheme;
-    final hide = item.sensitive && prefs.on(Option.blockSensitive);
+    final hide =
+        item.sensitive &&
+        prefs.on(item.kind == Kind.post ? Option.hideSensitivePosts : Option.blockSensitive);
     final author = item.author.isNotEmpty
         ? item.author
         : item.uid.isEmpty
@@ -83,10 +86,14 @@ class TimelineTile extends StatelessWidget {
       ...item.attachments,
       if (item.attachments.isEmpty && !inline.hasImages && item.cover.isNotEmpty) item.cover,
     }.toList();
-    return Material(
+    void openActions() => showPostActions(context, item, showBody: !hide);
+    final card = Material(
       color: c.surface,
       child: InkWell(
-        onTap: () => open(tag),
+        enableFeedback: false,
+        onTap: context.touchAction(() => open(tag)),
+        onLongPress: openActions,
+        onSecondaryTap: openActions,
         autofocus: autofocus,
         child: Padding(
           padding: EdgeInsets.fromLTRB(
@@ -102,7 +109,10 @@ class TimelineTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(14),
                 onTap: item.uid.isEmpty || prefs.tv
                     ? null
-                    : () => openMember(context, item.uid, item.author, item.avatar, tag: avatarTag),
+                    : context.touchAction(
+                        () =>
+                            openMember(context, item.uid, item.author, item.avatar, tag: avatarTag),
+                      ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
                   child: Row(
@@ -153,7 +163,6 @@ class TimelineTile extends StatelessWidget {
                           color: c.onSurfaceVariant,
                         ),
                       FollowButton(item.uid, author),
-                      if (item.kind == Kind.post || video) PostMenu(item, showBody: !hide),
                     ],
                   ),
                 ),
@@ -170,6 +179,7 @@ class TimelineTile extends StatelessWidget {
                   ),
                 )
               else ...[
+                if (item.sensitive) ...[const SizedBox(height: 8), const SensitivePostLabel()],
                 if (item.title.trim().isNotEmpty && !video)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -251,7 +261,7 @@ class TimelineTile extends StatelessWidget {
                             foregroundColor: selected ? c.primary : c.onSurfaceVariant,
                             textStyle: theme.textTheme.bodySmall,
                           ),
-                          onPressed: action,
+                          onPressed: context.touchAction(action),
                           icon: Icon(icon, size: 17),
                           label: Text(
                             context.l10n.countText(count),
@@ -269,7 +279,9 @@ class TimelineTile extends StatelessWidget {
                             foregroundColor: c.onSurfaceVariant,
                             textStyle: theme.textTheme.bodySmall,
                           ),
-                          onPressed: () => shareContent(context, link, item.title),
+                          onPressed: context.touchAction(
+                            () => shareContent(context, link, item.title),
+                          ),
                           icon: const Icon(Icons.share_outlined, size: 17),
                           label: Text(context.l10n.share, maxLines: 1),
                         ),
@@ -277,6 +289,39 @@ class TimelineTile extends StatelessWidget {
                   ],
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.contextMenu): openActions,
+        const SingleActivator(LogicalKeyboardKey.f10, shift: true): openActions,
+      },
+      child: card,
+    );
+  }
+}
+
+class SensitivePostLabel extends StatelessWidget {
+  const SensitivePostLabel({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.tertiaryContainer,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          child: Text(
+            context.l10n.sensitive,
+            style: theme.textTheme.labelSmall?.copyWith(color: colors.onTertiaryContainer),
           ),
         ),
       ),

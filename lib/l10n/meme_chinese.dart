@@ -16,6 +16,8 @@ class MemeChinese extends AppLocalizationsZh {
   @override
   String get loginHelp => _standard.contains('loginHelp') ? super.loginHelp : "冲刺，冲！登录后看关注动态、消息和云端冷藏。";
   @override
+  String get welcomeAccountHelp => _standard.contains('welcomeAccountHelp') ? super.welcomeAccountHelp : "登录 OTTOhub 可查看关注动态、私信和云端冷藏；登录 otoo.live 可参与直播聊天。也可以先以游客身份开始使用。";
+  @override
   String get accountId => _standard.contains('accountId') ? super.accountId : "OID / 邮箱";
   @override
   String get enterAccount => _standard.contains('enterAccount') ? super.enterAccount : "请输入邮箱或OID";
@@ -71,6 +73,14 @@ class MemeChinese extends AppLocalizationsZh {
   String get favoritesPreviewHelp => _standard.contains('favoritesPreviewHelp') ? super.favoritesPreviewHelp : "无痕浏览时隐藏冷藏预览";
   @override
   String get homeListHelp => _standard.contains('homeListHelp') ? super.homeListHelp : "首页、频道和冷藏使用左图右文布局";
+  @override
+  String get noSavedImages => _standard.contains('noSavedImages') ? super.noSavedImages : "还没有冷藏的图片";
+  @override
+  String get saveImage => _standard.contains('saveImage') ? super.saveImage : "冷藏图片";
+  @override
+  String get removeImage => _standard.contains('removeImage') ? super.removeImage : "取消冷藏图片";
+  @override
+  String get imageNotReusable => _standard.contains('imageNotReusable') ? super.imageNotReusable : "临时链接无法冷藏或作为表情";
   @override
   String get searchHome => _standard.contains('searchHome') ? super.searchHome : "那我问你";
   @override
@@ -194,8 +204,6 @@ class MemeChinese extends AppLocalizationsZh {
   @override
   String get noMessages => _standard.contains('noMessages') ? super.noMessages : "信箱静悄悄的捏";
   @override
-  String get noUnread => _standard.contains('noUnread') ? super.noUnread : "消息看完啦，接着冲";
-  @override
   String get noChatMessages => _standard.contains('noChatMessages') ? super.noChatMessages : "还没有消息，来说点什么吧";
   @override
   String get submitVideoHint => _standard.contains('submitVideoHint') ? super.submitVideoHint : "把视频分享给更多好汉。";
@@ -247,6 +255,7 @@ List<Wording> _buildGlossary() {
     Wording('resetLink', WordingGroup.account, WordingSource.web, standard.resetLink, meme.resetLink),
     Wording('returnToLogin', WordingGroup.account, WordingSource.web, standard.returnToLogin, meme.returnToLogin),
     Wording('loginHelp', WordingGroup.account, WordingSource.sekiya, standard.loginHelp, meme.loginHelp),
+    Wording('welcomeAccountHelp', WordingGroup.account, WordingSource.sekiya, standard.welcomeAccountHelp, meme.welcomeAccountHelp),
     Wording('accountId', WordingGroup.account, WordingSource.web, standard.accountId, meme.accountId),
     Wording('enterAccount', WordingGroup.account, WordingSource.android, standard.enterAccount, meme.enterAccount),
     Wording('signInHint', WordingGroup.account, WordingSource.sekiya, standard.signInHint, meme.signInHint),
@@ -275,6 +284,10 @@ List<Wording> _buildGlossary() {
     Wording('showFavoritesPreview', WordingGroup.favorites, WordingSource.sekiya, standard.showFavoritesPreview, meme.showFavoritesPreview),
     Wording('favoritesPreviewHelp', WordingGroup.favorites, WordingSource.sekiya, standard.favoritesPreviewHelp, meme.favoritesPreviewHelp),
     Wording('homeListHelp', WordingGroup.favorites, WordingSource.sekiya, standard.homeListHelp, meme.homeListHelp),
+    Wording('noSavedImages', WordingGroup.favorites, WordingSource.sekiya, standard.noSavedImages, meme.noSavedImages),
+    Wording('saveImage', WordingGroup.favorites, WordingSource.sekiya, standard.saveImage, meme.saveImage),
+    Wording('removeImage', WordingGroup.favorites, WordingSource.sekiya, standard.removeImage, meme.removeImage),
+    Wording('imageNotReusable', WordingGroup.favorites, WordingSource.sekiya, standard.imageNotReusable, meme.imageNotReusable),
     Wording('searchHome', WordingGroup.discovery, WordingSource.web, standard.searchHome, meme.searchHome),
     Wording('searchExamples', WordingGroup.discovery, WordingSource.sekiya, standard.searchExamples, meme.searchExamples),
     Wording('recommended', WordingGroup.discovery, WordingSource.sekiya, standard.recommended, meme.recommended),
@@ -336,7 +349,6 @@ List<Wording> _buildGlossary() {
     Wording('firstMessage', WordingGroup.conversation, WordingSource.sekiya, standard.firstMessage, meme.firstMessage),
     Wording('noComments', WordingGroup.conversation, WordingSource.sekiya, standard.noComments, meme.noComments),
     Wording('noMessages', WordingGroup.conversation, WordingSource.sekiya, standard.noMessages, meme.noMessages),
-    Wording('noUnread', WordingGroup.conversation, WordingSource.sekiya, standard.noUnread, meme.noUnread),
     Wording('noChatMessages', WordingGroup.conversation, WordingSource.android, standard.noChatMessages, meme.noChatMessages),
     Wording('submitVideoHint', WordingGroup.creator, WordingSource.web, standard.submitVideoHint, meme.submitVideoHint),
     Wording('creatorIntroHint', WordingGroup.creator, WordingSource.web, standard.creatorIntroHint, meme.creatorIntroHint),

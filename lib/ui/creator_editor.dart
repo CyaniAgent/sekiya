@@ -14,19 +14,36 @@ import 'browse.dart';
 import 'core.dart';
 import 'document_page.dart';
 import 'skeleton.dart';
-import 'insert_image.dart';
+import 'input_panels.dart';
 import 'markdown_toolbar.dart';
 import 'submission_fields.dart';
 
-class CreatorEditor extends StatefulWidget {
+class CreatorEditor extends StatelessWidget {
   const CreatorEditor({required this.owner, required this.video, required this.cloud, super.key});
   final String owner;
   final bool video, cloud;
   @override
-  State<CreatorEditor> createState() => _CreatorEditorState();
+  Widget build(BuildContext context) {
+    final active = context.select<Accounts, String>((a) => a.owner);
+    // Uploaded assets and remote drafts can only be edited by their owner.
+    final uid = video || cloud ? owner : active;
+    if (uid == 'guest' || uid != active) {
+      return Scaffold(body: StatusPanel(context.l10n.accountChanged));
+    }
+    return _Editor(owner: uid, video: video, cloud: cloud, key: ValueKey(uid));
+  }
 }
 
-class _CreatorEditorState extends State<CreatorEditor> {
+class _Editor extends StatefulWidget {
+  const _Editor({required this.owner, required this.video, required this.cloud, super.key});
+  final String owner;
+  final bool video, cloud;
+
+  @override
+  State<_Editor> createState() => _CreatorEditorState();
+}
+
+class _CreatorEditorState extends State<_Editor> with InputPanels<_Editor> {
   final _bodyFocus = FocusNode();
   final _undo = UndoHistoryController();
   final _title = TextEditingController(),
@@ -199,6 +216,7 @@ class _CreatorEditorState extends State<CreatorEditor> {
 
   Future<void> _save({bool submit = false}) async {
     if (_busy || _choosing || !_active) return;
+    closePanel();
     final draft = _current;
     if (draft.title.trim().isEmpty && (submit || widget.video || draft.body.trim().isEmpty)) {
       toast(context, context.l10n.titleRequired);
@@ -318,6 +336,7 @@ class _CreatorEditorState extends State<CreatorEditor> {
   Widget _input(TextEditingController ctrl, String label, {int lines = 1, String? hint}) =>
       TextField(
         controller: ctrl,
+        onTap: closePanel,
         focusNode: ctrl == _body ? _bodyFocus : null,
         undoController: ctrl == _body && !widget.video ? _undo : null,
         readOnly: _busy || _choosing,
@@ -357,12 +376,10 @@ class _CreatorEditorState extends State<CreatorEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = context.select<Accounts, bool>((a) => a.owner == widget.owner);
     final theme = Theme.of(context);
-    final ok = enabled && !_loading && _loadError == null;
-    if (!enabled) _upload?.cancel();
+    final ok = !_loading && _loadError == null;
     return PopScope(
-      canPop: !_busy || !enabled,
+      canPop: !_busy,
       child: Scaffold(
         appBar: AppBar(
           title: Text(
@@ -379,6 +396,7 @@ class _CreatorEditorState extends State<CreatorEditor> {
                 onPressed: _busy || _choosing
                     ? null
                     : () {
+                        closePanel();
                         FocusScope.of(context).unfocus();
                         setState(() => _preview = !_preview);
                       },
@@ -386,7 +404,7 @@ class _CreatorEditorState extends State<CreatorEditor> {
               ),
           ],
         ),
-        bottomNavigationBar: enabled && _busy
+        bottomNavigationBar: _busy
             ? SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
@@ -418,158 +436,171 @@ class _CreatorEditorState extends State<CreatorEditor> {
               )
             : null,
         body: SafeArea(
-          child: !enabled
-              ? StatusPanel(context.l10n.accountChanged)
-              : _loading
-              ? const FeedSkeleton(Feed.posts, rows: 3)
-              : _loadError != null
-              ? StatusPanel(context.l10n.issue(_loadError!), onTap: _load)
-              : Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 780),
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                      children: [
-                        if (widget.video) ...[
-                          SubmissionFields(
-                            media: _media,
-                            choosing: _choosing,
-                            readOnly: _preview || _busy,
-                            onPick: _choose,
-                            onChanged: () {
-                              setState(() {});
-                              _remember();
-                            },
-                          ),
-                          const SizedBox(height: 16),
-                        ],
-                        if (widget.cloud && !_existing && !widget.video)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 16),
-                            child: Text(
-                              context.l10n.noCloudDraft,
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          ),
-                        if (_extra['channel_id'] case final id?)
-                          Text(
-                            '${context.l10n.channelLink(id)}${_extra['channel_only_visible'] == 1 ? context.l10n.channelOnlySuffix : ''}',
-                          ),
-                        if (_extra['forward_bid'] case final id?) Text(context.l10n.forwarded(id)),
-                        if (_preview) ...[
-                          if (_sensitive)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(Icons.visibility_off_outlined),
-                              title: Text(context.l10n.sensitive),
-                            ),
-                          SelectionArea(
-                            child: Text(_title.text.trim(), style: theme.textTheme.headlineSmall),
-                          ),
-                          const SizedBox(height: 14),
-                          if (_body.text.trim().isNotEmpty) BodyText(_body.text),
-                          if (_title.text.trim().isEmpty &&
-                              _body.text.trim().isEmpty &&
-                              !widget.video)
-                            StatusPanel(
-                              context.l10n.noPreview,
-                              icon: Icons.edit_note_rounded,
-                              detail: context.l10n.previewInstructions,
-                            ),
-                          if (!widget.video && _videoId.text.trim().isNotEmpty)
-                            Text(context.l10n.linkedId(_videoId.text)),
-                          if (_tags.text.isNotEmpty)
-                            Wrap(
-                              spacing: 6,
-                              children: [
-                                for (final tag in CreatorDraft.parseTags(_tags.text))
-                                  Chip(label: Text(tag)),
-                              ],
-                            ),
-                        ] else ...[
-                          _input(_title, context.l10n.title),
-                          const SizedBox(height: 12),
-                          if (!widget.video)
-                            MarkdownToolbar(
-                              field: _body,
-                              focus: _bodyFocus,
-                              undo: _undo,
-                              enabled: !_busy && !_choosing,
-                              onChanged: _remember,
-                            ),
-                          _input(
-                            _body,
-                            widget.video ? context.l10n.description : context.l10n.postBody,
-                            lines: widget.video ? 4 : 6,
-                            hint: widget.video
-                                ? context.l10n.creatorIntroHint
-                                : context.l10n.postEditorHint,
-                          ),
-                          if (widget.video) ...[
-                            const SizedBox(height: 12),
-                            _input(_tags, context.l10n.tags, hint: context.l10n.tagsHint),
-                          ] else ...[
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: InsertImage(
-                                field: _body,
-                                owner: widget.owner,
-                                expanded: true,
-                                enabled: !_busy && !_choosing,
-                                onInserted: _remember,
-                                onBusy: (busy) => setState(() => _choosing = busy),
-                              ),
-                            ),
-                            _input(_tags, context.l10n.tags, hint: context.l10n.tagsHint),
-                            if (!_extra.containsKey('forward_bid')) ...[
-                              const SizedBox(height: 12),
-                              _input(
-                                _videoId,
-                                context.l10n.linkedVideo,
-                                hint: context.l10n.enterOv,
-                              ),
-                            ],
-                          ],
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(context.l10n.sensitive),
-                            value: _sensitive,
-                            onChanged: _busy
-                                ? null
-                                : (v) {
-                                    setState(() => _sensitive = v);
+          child: Column(
+            children: [
+              Expanded(
+                child: _loading
+                    ? const FeedSkeleton(Feed.posts, rows: 3)
+                    : _loadError != null
+                    ? StatusPanel(context.l10n.issue(_loadError!), onTap: _load)
+                    : Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 780),
+                          child: ListView(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                            children: [
+                              if (widget.video) ...[
+                                SubmissionFields(
+                                  media: _media,
+                                  choosing: _choosing,
+                                  readOnly: _preview || _busy,
+                                  onPick: _choose,
+                                  onChanged: () {
+                                    setState(() {});
                                     _remember();
                                   },
-                          ),
-                        ],
-                        const SizedBox(height: 16),
-                        if (!_busy && !_choosing)
-                          Wrap(
-                            alignment: WrapAlignment.end,
-                            spacing: 10,
-                            runSpacing: 8,
-                            children: [
-                              FilledButton.tonalIcon(
-                                onPressed: _save,
-                                icon: const Icon(Icons.cloud_upload_outlined),
-                                label: Text(context.l10n.saveDraft),
-                              ),
-                              FilledButton.icon(
-                                onPressed: () => _save(submit: true),
-                                icon: const Icon(Icons.send_rounded),
-                                label: Text(
-                                  widget.video
-                                      ? context.l10n.submitForReview
-                                      : context.l10n.submitPost,
                                 ),
-                              ),
+                                const SizedBox(height: 16),
+                              ],
+                              if (widget.cloud && !_existing && !widget.video)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 16),
+                                  child: Text(
+                                    context.l10n.noCloudDraft,
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                ),
+                              if (_extra['channel_id'] case final id?)
+                                Text(
+                                  '${context.l10n.channelLink(id)}${_extra['channel_only_visible'] == 1 ? context.l10n.channelOnlySuffix : ''}',
+                                ),
+                              if (_extra['forward_bid'] case final id?)
+                                Text(context.l10n.forwarded(id)),
+                              if (_preview) ...[
+                                if (_sensitive)
+                                  ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: Icon(Icons.visibility_off_outlined),
+                                    title: Text(context.l10n.sensitive),
+                                  ),
+                                SelectionArea(
+                                  child: Text(
+                                    _title.text.trim(),
+                                    style: theme.textTheme.headlineSmall,
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                if (_body.text.trim().isNotEmpty) BodyText(_body.text),
+                                if (_title.text.trim().isEmpty &&
+                                    _body.text.trim().isEmpty &&
+                                    !widget.video)
+                                  StatusPanel(
+                                    context.l10n.noPreview,
+                                    icon: Icons.edit_note_rounded,
+                                    detail: context.l10n.previewInstructions,
+                                  ),
+                                if (!widget.video && _videoId.text.trim().isNotEmpty)
+                                  Text(context.l10n.linkedId(_videoId.text)),
+                                if (_tags.text.isNotEmpty)
+                                  Wrap(
+                                    spacing: 6,
+                                    children: [
+                                      for (final tag in CreatorDraft.parseTags(_tags.text))
+                                        Chip(label: Text(tag)),
+                                    ],
+                                  ),
+                              ] else ...[
+                                _input(_title, context.l10n.title),
+                                const SizedBox(height: 12),
+                                if (!widget.video)
+                                  MarkdownToolbar(
+                                    field: _body,
+                                    focus: _bodyFocus,
+                                    undo: _undo,
+                                    enabled: !_busy && !_choosing,
+                                    onChanged: _remember,
+                                  ),
+                                _input(
+                                  _body,
+                                  widget.video ? context.l10n.description : context.l10n.postBody,
+                                  lines: widget.video ? 4 : 6,
+                                  hint: widget.video
+                                      ? context.l10n.creatorIntroHint
+                                      : context.l10n.postEditorHint,
+                                ),
+                                if (widget.video) ...[
+                                  const SizedBox(height: 12),
+                                  _input(_tags, context.l10n.tags, hint: context.l10n.tagsHint),
+                                ] else ...[
+                                  panelButtons(
+                                    _body,
+                                    owner: widget.owner,
+                                    enabled: !_busy && !_choosing,
+                                    expanded: true,
+                                    accounts: !widget.cloud,
+                                    onInserted: _remember,
+                                    onBusy: (busy) => setState(() => _choosing = busy),
+                                  ),
+                                  _input(_tags, context.l10n.tags, hint: context.l10n.tagsHint),
+                                  if (!_extra.containsKey('forward_bid')) ...[
+                                    const SizedBox(height: 12),
+                                    _input(
+                                      _videoId,
+                                      context.l10n.linkedVideo,
+                                      hint: context.l10n.enterOv,
+                                    ),
+                                  ],
+                                ],
+                                SwitchListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(context.l10n.sensitive),
+                                  value: _sensitive,
+                                  onChanged: _busy
+                                      ? null
+                                      : (v) {
+                                          setState(() => _sensitive = v);
+                                          _remember();
+                                        },
+                                ),
+                              ],
+                              const SizedBox(height: 16),
+                              if (!_busy && !_choosing)
+                                Wrap(
+                                  alignment: WrapAlignment.end,
+                                  spacing: 10,
+                                  runSpacing: 8,
+                                  children: [
+                                    FilledButton.tonalIcon(
+                                      onPressed: _save,
+                                      icon: const Icon(Icons.cloud_upload_outlined),
+                                      label: Text(context.l10n.saveDraft),
+                                    ),
+                                    FilledButton.icon(
+                                      onPressed: () => _save(submit: true),
+                                      icon: const Icon(Icons.send_rounded),
+                                      label: Text(
+                                        widget.video
+                                            ? context.l10n.submitForReview
+                                            : context.l10n.submitPost,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                             ],
                           ),
-                      ],
-                    ),
-                  ),
+                        ),
+                      ),
+              ),
+              if (ok && !_preview && !widget.video)
+                inputPanel(
+                  _body,
+                  owner: widget.owner,
+                  enabled: !_busy && !_choosing,
+                  onInserted: _remember,
                 ),
+            ],
+          ),
         ),
       ),
     );

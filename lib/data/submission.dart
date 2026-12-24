@@ -70,14 +70,7 @@ class SelectedMedia {
     if (cover) {
       final data = await _read(file, 0, 12);
       final header = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-      final prefix = String.fromCharCodes(header);
-      final format = switch (header) {
-        [0xff, 0xd8, 0xff, ...] => 'jpg',
-        [137, 80, 78, 71, 13, 10, 26, 10, ...] => 'png',
-        _ when prefix.startsWith('GIF87a') || prefix.startsWith('GIF89a') => 'gif',
-        _ when prefix.startsWith('RIFF') && prefix.substring(8) == 'WEBP' => 'webp',
-        _ => null,
-      };
+      final format = imageExtension(header);
       if (format == null || format != (ext == 'jpeg' ? 'jpg' : ext)) {
         throw const SubmissionIssue('请选择有效的 JPG、PNG、GIF 或 WebP 图片');
       }
@@ -94,6 +87,18 @@ class SelectedMedia {
   }
 
   static const _invalid = SubmissionIssue('无法读取视频时长，请检查文件是否完整');
+
+  static String? imageExtension(Uint8List header) {
+    if (header.length < 12) return null;
+    final prefix = String.fromCharCodes(header.take(12));
+    return switch (header) {
+      [0xff, 0xd8, 0xff, ...] => 'jpg',
+      [137, 80, 78, 71, 13, 10, 26, 10, ...] => 'png',
+      _ when prefix.startsWith('GIF87a') || prefix.startsWith('GIF89a') => 'gif',
+      _ when prefix.startsWith('RIFF') && prefix.substring(8) == 'WEBP' => 'webp',
+      _ => null,
+    };
+  }
 
   static Future<ByteData> _read(XFile file, int offset, int count) async {
     final data = BytesBuilder(copy: false);

@@ -12,6 +12,7 @@ import '../domain/content.dart';
 import 'conversation.dart';
 import 'core.dart';
 import 'login.dart';
+import 'motion.dart';
 import 'video_rules.dart';
 
 class HonourBadges extends StatelessWidget {
@@ -137,7 +138,7 @@ class _FollowState extends State<_Follow> {
         foregroundColor: following ? colors.onSecondaryContainer : null,
         textStyle: widget.compact ? Theme.of(context).textTheme.labelMedium : null,
       ),
-      onPressed: busy ? null : () => _press(status, following),
+      onPressed: context.touchAction(busy ? null : () => _press(status, following)),
       icon: busy
           ? const SizedBox.square(dimension: 15, child: CircularProgressIndicator(strokeWidth: 2))
           : Icon(
@@ -189,7 +190,7 @@ class MemberActions extends StatelessWidget {
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
             ),
-            onPressed: () => _chat(context),
+            onPressed: context.touchAction(() => _chat(context)),
             icon: const Icon(Icons.mail_outline_rounded, size: 19),
             label: Text(context.l10n.inbox),
           ),
@@ -199,12 +200,14 @@ class MemberActions extends StatelessWidget {
               blocked ? Icons.visibility_off_rounded : Icons.person_off_outlined,
               size: 20,
             ),
-            onPressed: () => blockVideo(
-              context,
-              BlockType.author,
-              value: member.uid,
-              label: member.name,
-              remove: blocked,
+            onPressed: context.touchAction(
+              () => blockVideo(
+                context,
+                BlockType.author,
+                value: member.uid,
+                label: member.name,
+                remove: blocked,
+              ),
             ),
           ),
         ],

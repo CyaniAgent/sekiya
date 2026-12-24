@@ -1,13 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:sekiya/data/preferences.dart';
+import 'package:sekiya/data/accounts.dart';
 import 'package:sekiya/player/playback.dart';
 import 'package:sekiya/player/watch.dart';
 import 'package:sekiya/ui/shell.dart';
+import 'package:sekiya/ui/login.dart';
 import 'package:sekiya/ui/welcome.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -58,6 +61,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Next'), findsOneWidget);
     await tap(find.text('Next'));
+    await tap(find.text('Next'));
     await tap(find.text('Get started'));
     expect(find.byType(WelcomePage), findsNothing);
     final store = await SharedPreferences.getInstance();
@@ -84,9 +88,77 @@ void main() {
     expect(find.text('Sekiya TV'), findsOneWidget);
     await t.sendKeyEvent(LogicalKeyboardKey.select);
     await t.pumpAndSettle();
+    expect(find.text('下一步'), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.select);
+    await t.pumpAndSettle();
     expect(find.text('开始使用'), findsOneWidget);
     await t.sendKeyEvent(LogicalKeyboardKey.select);
     await t.pumpAndSettle();
+    expect(find.byType(Shell), findsOneWidget);
+  });
+
+  testWidgets('首次引导可取消登录、返回，也可完成主站与直播联登后再进入首页', (t) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final attempts = <String>[];
+    await mountApp(
+      t,
+      setup: true,
+      client: fakeApi(
+        handler: (request) async {
+          if (request.url.path == '/api/auth/login') {
+            attempts.add(request.url.host);
+            return response(
+              request.url.host == 'otoo.live'
+                  ? {'session_token': 'setup-live'}
+                  : {'token': 'setup-main', 'uid': 72},
+            );
+          }
+          if (request.url.path == '/api/auth/me') {
+            return response({
+              'user': {'uid': 72, 'username': '引导直播账号'},
+            });
+          }
+          if (request.url.path == '/api/profile' || request.url.path == '/api/user/72') {
+            return response({'uid': 72, 'username': '引导主站账号'});
+          }
+          return response({
+            'video_list': [video(1)],
+          });
+        },
+      ),
+    );
+    final accounts = t.element(find.byType(WelcomePage)).read<Accounts>();
+    Future<void> tap(String label) async {
+      await t.ensureVisible(find.text(label));
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+    }
+
+    for (var i = 0; i < 2; i++) {
+      await tap('下一步');
+    }
+    await tap('登录 OTTOhub');
+    expect(find.byType(LoginPage), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('登录或先逛逛'), findsOneWidget);
+    expect(attempts, isEmpty);
+
+    await tap('登录 OTTOhub');
+    final fields = find.byType(TextField);
+    await t.enterText(fields.at(0), '72');
+    await t.enterText(fields.at(1), 'setup-password');
+    expect(t.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isTrue);
+    final submit = find.widgetWithText(FilledButton, '登录');
+    await t.ensureVisible(submit);
+    await t.tap(submit);
+    await t.pumpAndSettle();
+    expect(attempts, [endsWith('ottohub.cn'), 'otoo.live']);
+    expect(accounts.owner, '72');
+    expect(accounts.profile(Site.live)?.uid, '72');
+    expect(find.byType(WelcomePage), findsOneWidget);
+    expect(find.text('开始使用').hitTestable(), findsOneWidget);
+    await tap('开始使用');
     expect(find.byType(Shell), findsOneWidget);
   });
 }

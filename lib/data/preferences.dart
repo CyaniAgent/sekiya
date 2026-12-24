@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/content.dart';
-import 'library.dart' show CreatorDraft;
+import '../domain/image_url.dart';
+import 'library.dart' show CreatorDraft, Library;
 
 part 'looks.dart';
 part 'shortcuts.dart';
@@ -23,7 +24,8 @@ enum Option {
   fullscreenActions(true),
   fullscreenClock(true),
   fullscreenCapture(true),
-  quickTop(true),
+  playerHomeButton(true),
+  playerBulletSettings(true),
   homeList(false),
   searchList(true),
   oldestComments(false),
@@ -74,8 +76,10 @@ enum Option {
   heroMember(true),
   heroSearch(true),
   heroMini(true),
+  diskImageCache(true),
   animateBars(true),
-  haptics(false),
+  haptics(true),
+  predictiveBack(true),
   showAuthor(true),
   showProgress(true),
   boldTitles(false),
@@ -90,7 +94,10 @@ enum Option {
   recoverVideo(true),
   videoBuffer(true),
   autoLive(false),
+  signInLiveTogether(true),
+  followLiveAccount(true),
   blockSensitive(true),
+  hideSensitivePosts(false),
   tvHistory(true),
   tvSaved(true),
   tvFavorites(false),
@@ -118,6 +125,7 @@ enum Choice {
   customSeed(-1, -1, 0xffffff),
   motionStyle(0, 0, 2),
   pageMotion(0, 0, 2),
+  predictiveBackStyle(0, 0, 1),
   motionSpeed(100, 60, 160),
   cardRadius(14, 0, 28),
   cardRatio(0, 0, 2),
@@ -141,18 +149,22 @@ enum Choice {
   imageSplit(68, 35, 82),
   postSplit(60, 30, 72),
   profileSplit(56, 38, 70),
+  imageMemoryMb(100, 50, 400),
   studioSplit(33, 24, 50),
   navigation(0, 0, 3),
   bottomLabels(0, 0, 2),
   fullscreenDirection(0, 0, 3),
   lockPosition(0, 0, 2),
   progressHint(0, 0, 3),
-  back(0, 0, 2),
+  back(1, 0, 2),
   density(240, 160, 360),
   tvColumns(4, 2, 8),
   tvInset(2, 0, 5),
   speed(100, 50, 300),
   seek(10, 5, 60),
+  mpvVodBuffer(48, 16, 96),
+  mpvLiveBuffer(16, 8, 48),
+  mpvNetworkTimeout(12, 5, 30),
   bulletArea(50, 10, 100),
   bulletSize(18, 12, 36),
   bulletOpacity(90, 20, 100),
@@ -171,8 +183,15 @@ class Preferences extends ChangeNotifier {
     try {
       if (jsonDecode(raw) case final Map<String, Object?> values) {
         _values.addAll(values);
+        _values.remove('playerControlStyle');
+        if (values['profileShortcuts'] case final List<Object?> entries) {
+          _values['profileShortcuts'] = entries.where((id) => id != 'messages').toList();
+        }
         _migrateNavigation(_values);
         if (_values['autoplay'] == false) _values.putIfAbsent('autoplayLive', () => false);
+        if (values[Option.blockSensitive.name] case final bool hide) {
+          _values.putIfAbsent(Option.hideSensitivePosts.name, () => hide);
+        }
         // Old visibility switches also suppressed previews. Keep that privacy
         // choice when splitting shortcuts and previews into independent controls.
         final history = _values.remove('showHistory') != false;
@@ -474,8 +493,27 @@ class VideoRules {
   }
 }
 
+// Drafts live only while the account is available in this app session.
+class AccountDrafts {
+  final text = <String, String>{};
+  final creator = <String, ({CreatorDraft draft, bool existing})>{};
+}
+
+class SessionDrafts {
+  final _main = <String, AccountDrafts>{};
+  final _live = <String, Map<String, String>>{};
+
+  void retain({required Set<String> main, required Set<String> live}) {
+    _main.removeWhere((uid, _) => !main.contains(uid));
+    _live.removeWhere((uid, _) => !live.contains(uid));
+  }
+
+  AccountDrafts main(String uid) => _main.putIfAbsent(uid, AccountDrafts.new);
+  Map<String, String> live(String uid) => _live.putIfAbsent(uid, () => {});
+}
+
 class Shelf extends ChangeNotifier {
-  Shelf(this._store, this.owner) {
+  Shelf(this._store, this.owner, {AccountDrafts? drafts}) : _drafts = drafts ?? AccountDrafts() {
     final raw = _store.getString(_key);
     if (raw == null) return;
     try {
@@ -502,6 +540,14 @@ class Shelf extends ChangeNotifier {
       if (json['queries'] case final List<Object?> queries) {
         _queries.addAll(queries.whereType<String>());
       }
+      if (json['pinnedConversations'] case final List<Object?> pins) {
+        _pinnedConversations.addAll(pins.whereType<String>().where(_validConversationId));
+      }
+      for (final (key, target) in [('savedImages', _savedImages), ('stickers', _stickers)]) {
+        if (json[key] case final List<Object?> urls) {
+          target.addAll(urls.whereType<String>().map(reusableImageUrl).nonNulls);
+        }
+      }
     } on FormatException {
       failed = true;
     }
@@ -523,6 +569,37 @@ class Shelf extends ChangeNotifier {
 
   String get _key => 'shelf.$owner';
   final _history = <Entry>[], _saved = <Entry>[], _queries = <String>[];
+  final _pinnedConversations = <String>{};
+  final _savedImages = <String>{}, _stickers = <String>{};
+  List<String> imageLinks({bool stickers = false}) =>
+      (stickers ? _stickers : _savedImages).toList().reversed.toList();
+
+  bool hasImage(String url, {bool sticker = false}) =>
+      (sticker ? _stickers : _savedImages).contains(reusableImageUrl(url));
+
+  bool toggleImage(String raw, {bool sticker = false}) {
+    final url = reusableImageUrl(raw);
+    if (_closed || url == null) return false;
+    final images = sticker ? _stickers : _savedImages;
+    if (!images.remove(url)) images.add(url);
+    _persist();
+    return true;
+  }
+
+  int pinRevision = 0;
+
+  static bool _validConversationId(String id) => (int.tryParse(id) ?? 0) > 0;
+
+  bool conversationPinned(String id) => _pinnedConversations.contains(id);
+
+  void setConversationPinned(String id, bool pinned) {
+    if (_closed || owner == 'guest' || !_validConversationId(id)) return;
+    final changed = pinned ? _pinnedConversations.add(id) : _pinnedConversations.remove(id);
+    if (!changed) return;
+    pinRevision++;
+    _persist();
+  }
+
   // Only save explicitly edited phrases, never derive these from message drafts.
   List<String> _phrases = const [];
   List<String> get phrases => List.unmodifiable(_phrases);
@@ -537,15 +614,15 @@ class Shelf extends ChangeNotifier {
   }
 
   // Account-scoped, memory-only state. Never persist drafts or message text.
-  final _drafts = <String, String>{};
-  final creatorDrafts = <String, ({CreatorDraft draft, bool existing})>{};
-  String draft(String key) => _drafts[key] ?? '';
+  final AccountDrafts _drafts;
+  Map<String, ({CreatorDraft draft, bool existing})> get creatorDrafts => _drafts.creator;
+  String draft(String key) => _drafts.text[key] ?? '';
   void setDraft(String key, String value) {
     if (_closed) return;
     if (value.isEmpty) {
-      _drafts.remove(key);
+      _drafts.text.remove(key);
     } else {
-      _drafts[key] = value;
+      _drafts.text[key] = value;
     }
   }
 
@@ -645,6 +722,43 @@ class Shelf extends ChangeNotifier {
 
   bool contains(Entry item) => _saved.any((e) => e.key == item.key);
 
+  final _coverRequests = <String>{};
+  final _coverRetries = <String, DateTime>{};
+
+  Future<void> repairCover(Entry item, Library library) async {
+    final last = _coverRetries[item.key];
+    if (_closed ||
+        !_saved.contains(item) ||
+        last != null && DateTime.now().difference(last) < const Duration(minutes: 1) ||
+        !_coverRequests.add(item.key)) {
+      return;
+    }
+    try {
+      final result = await library.savedCover(item);
+      final index = _saved.indexOf(item);
+      if (_closed || index < 0 || result == null) return;
+      _saved[index] = Entry(
+        kind: item.kind,
+        id: item.id,
+        title: item.title,
+        uid: item.uid,
+        author: item.author,
+        duration: item.duration,
+        views: item.views,
+        likes: item.likes,
+        when: item.when,
+        sensitive: item.sensitive || result.sensitive,
+        cover: result.url,
+      );
+      await _persist();
+    } on Exception {
+      // Offline: retain the original row and retry on a later visit.
+    } finally {
+      _coverRequests.remove(item.key);
+      if (!_closed && contains(item)) _coverRetries[item.key] = DateTime.now();
+    }
+  }
+
   void watch(Entry item, int seconds) {
     if (_closed) return;
     _history.removeWhere((e) => e.key == item.key);
@@ -667,6 +781,7 @@ class Shelf extends ChangeNotifier {
 
   void toggle(Entry item) {
     if (contains(item)) {
+      _coverRetries.remove(item.key);
       _saved.removeWhere((e) => e.key == item.key);
     } else {
       _saved.insert(0, item);
@@ -708,6 +823,9 @@ class Shelf extends ChangeNotifier {
           'positions': _positions,
           'watched': _watched,
           'queries': _queries,
+          if (_pinnedConversations.isNotEmpty) 'pinnedConversations': _pinnedConversations.toList(),
+          if (_savedImages.isNotEmpty) 'savedImages': _savedImages.toList(),
+          if (_stickers.isNotEmpty) 'stickers': _stickers.toList(),
           if (_phrases.isNotEmpty) 'phrases': _phrases,
           'videoRules': rules.json,
         }),

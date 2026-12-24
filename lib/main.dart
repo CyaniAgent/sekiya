@@ -98,9 +98,20 @@ class Sekiya extends StatelessWidget {
               : Follows(auth.owner, context.read<Library>()),
           dispose: (_, follows) => follows.dispose(),
         ),
+        Provider(create: (_) => SessionDrafts()),
         ListenableProxyProvider<Accounts, Shelf>(
-          update: (_, auth, old) =>
-              old != null && old.owner == auth.owner ? old : Shelf(store, auth.owner),
+          update: (context, auth, old) {
+            final drafts = context.read<SessionDrafts>();
+            drafts.retain(
+              main: {auth.owner, for (final account in auth.savedAccounts) account.uid},
+              live: {
+                ?auth.profile(Site.live)?.uid,
+                for (final account in auth.savedLiveAccounts) account.uid,
+              },
+            );
+            if (old != null && old.owner == auth.owner) return old;
+            return Shelf(store, auth.owner, drafts: drafts.main(auth.owner));
+          },
           dispose: (_, shelf) => shelf.dispose(),
         ),
         ListenableProxyProvider<Accounts, Downloads>(
@@ -120,10 +131,7 @@ class Sekiya extends StatelessWidget {
           ),
           update: (_, shelf, files, player) => player!..bindAccount(shelf, files),
         ),
-        ChangeNotifierProvider(
-          create: (ctx) => SystemPlayback(ctx.read<Playback>()),
-          lazy: false,
-        ),
+        ChangeNotifierProvider(create: (ctx) => SystemPlayback(ctx.read<Playback>()), lazy: false),
         Provider(create: (ctx) => WatchStack(ctx.read<SystemPlayback>())),
       ],
       child: _Application(links, setup),
@@ -167,16 +175,20 @@ class _ApplicationState extends State<_Application> {
       fontFamily: settings.font,
       scaffoldBackgroundColor: bg,
       // A cached route snapshot can retain the thumbnail while the live Hero is in flight.
-      pageTransitionsTheme: settings.value(Choice.motionStyle) == 0
-          ? PageTransitionsTheme(
-              builders: {
-                ...const PageTransitionsTheme().builders,
-                TargetPlatform.android: const PredictiveBackPageTransitionsBuilder(
-                  allowSnapshotting: false,
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          ...const PageTransitionsTheme().builders,
+          // The default Android builder also previews back gestures; select an
+          // explicit non-interactive transition when this option is disabled.
+          TargetPlatform.android: !settings.on(Option.predictiveBack)
+              ? const FadeForwardsPageTransitionsBuilder()
+              : settings.value(Choice.predictiveBackStyle) == 1
+              ? const PredictiveBackFullscreenPageTransitionsBuilder()
+              : PredictiveBackPageTransitionsBuilder(
+                  allowSnapshotting: settings.value(Choice.motionStyle) != 0,
                 ),
-              },
-            )
-          : const PageTransitionsTheme(),
+        },
+      ),
       appBarTheme: AppBarThemeData(
         backgroundColor: bg,
         scrolledUnderElevation: 0,
@@ -209,10 +221,18 @@ class _ApplicationState extends State<_Application> {
         p.on(Option.dynamicColor),
         p.on(Option.expressiveColors),
         p.value(Choice.motionStyle),
+        p.on(Option.predictiveBack),
+        p.value(Choice.predictiveBackStyle),
+        p.value(Choice.imageMemoryMb),
         p.value(Choice.tvInset),
       ),
     );
     final prefs = context.read<Preferences>();
+    final imageCache = PaintingBinding.instance.imageCache;
+    final imageCacheBytes = prefs.value(Choice.imageMemoryMb) * 1024 * 1024;
+    if (imageCache.maximumSizeBytes != imageCacheBytes) {
+      imageCache.maximumSizeBytes = imageCacheBytes;
+    }
     final language = AppLanguage.values[prefs.value(Choice.language)];
     return DynamicColorBuilder(
       builder: (light, dark) => MaterialApp(
@@ -245,7 +265,10 @@ class _ApplicationState extends State<_Application> {
           if (prefs.value(Choice.motionStyle) == 2) {
             media = media.copyWith(disableAnimations: true);
           }
-          return MediaQuery(data: media, child: PipLayer(child: child!));
+          return MediaQuery(
+            data: media,
+            child: PipLayer(child: child!),
+          );
         },
         navigatorObservers: [_incoming],
         home: _setup

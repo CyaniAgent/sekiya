@@ -10,6 +10,28 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get playerControlsPreview => 'Playback controls preview';
+
+  @override
+  String get mpvParameters => 'MPV parameters';
+
+  @override
+  String get mpvParametersHelp =>
+      'Changes apply the next time the player opens media. Larger buffers use more memory.';
+
+  @override
+  String get mpvVodBuffer => 'MPV video buffer';
+
+  @override
+  String get mpvLiveBuffer => 'MPV live buffer';
+
+  @override
+  String get mpvNetworkTimeout => 'MPV network timeout';
+
+  @override
+  String get hideSensitivePosts => 'Hide sensitive posts until confirmed';
+
+  @override
   String get liveSessionExpired => 'Sign in to otoo.live again on this device.';
 
   @override
@@ -862,6 +884,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get latestMessage => 'Jump to latest';
 
   @override
+  String newChatMessages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '# new messages',
+      one: '# new message',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get cancelQuote => 'Cancel quote';
 
   @override
@@ -1120,10 +1153,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get refreshInbox => 'Refresh inbox';
 
   @override
-  String get noUnreadHere => 'No unread messages in this list';
+  String get pinnedConversation => 'Pinned conversation';
 
   @override
-  String get noUnread => 'You\'re all caught up';
+  String get pinConversation => 'Pin conversation';
+
+  @override
+  String get unpinConversation => 'Unpin conversation';
+
+  @override
+  String get reportType => 'Choose what to report';
+
+  @override
+  String get memberActions => 'More options';
 
   @override
   String get showAll => 'Show all';
@@ -1132,7 +1174,75 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loadMore => 'Load more';
 
   @override
-  String get backToTop => 'Back to top';
+  String get advancedSettings => 'Advanced';
+
+  @override
+  String get advancedSettingsHelp => 'Experimental playback options and settings reset';
+
+  @override
+  String get popularWeek => 'This week';
+
+  @override
+  String get popularMonth => 'This month';
+
+  @override
+  String get popularQuarter => 'This quarter';
+
+  @override
+  String get aggregateSearch => 'Search all categories';
+
+  @override
+  String get videoCollections => 'Video collections';
+
+  @override
+  String get postCollections => 'Post collections';
+
+  @override
+  String get noCollections => 'No public collections';
+
+  @override
+  String get savedImages => 'Saved images';
+
+  @override
+  String get stickers => 'Stickers';
+
+  @override
+  String get noSavedImages => 'Save an image from the viewer’s options menu';
+
+  @override
+  String get noStickers => 'Add stickers from the image viewer to reuse their links';
+
+  @override
+  String get imageActions => 'Image options';
+
+  @override
+  String get saveImage => 'Save image to collection';
+
+  @override
+  String get removeImage => 'Remove saved image';
+
+  @override
+  String get saveSticker => 'Add as sticker';
+
+  @override
+  String get removeSticker => 'Remove sticker';
+
+  @override
+  String get imageNotReusable =>
+      'This link uses temporary access parameters and can’t be saved or reused';
+
+  @override
+  String get imageSaved => 'Image exported';
+
+  @override
+  String get imageExportFailed => 'Couldn’t export the image. Try again.';
+
+  @override
+  String get quotedMessage => 'Jump to quoted message';
+
+  @override
+  String get quotedMessageUnavailable =>
+      'The original message may have been recalled or isn’t loaded';
 
   @override
   String get closeImage => 'Close image';
@@ -1163,6 +1273,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fullscreenGallery => 'Fullscreen gallery';
+
+  @override
+  String get imageCache => 'Image cache';
+
+  @override
+  String get diskImageCache => 'Disk cache';
+
+  @override
+  String get diskImageCacheHelp =>
+      'Keep downloaded images on this device for faster repeat viewing.';
+
+  @override
+  String get imageMemoryLimit => 'Memory cache limit';
 
   @override
   String get reloadOriginal => 'Couldn\'t load original. Reload';
@@ -1461,6 +1584,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageActions => 'Message actions';
 
   @override
+  String get selectMessageText => 'Select text';
+
+  @override
   String get quoteReply => 'Quote';
 
   @override
@@ -1525,9 +1651,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recentFavorites => 'Recent favorites';
-
-  @override
-  String get queuedVideos => 'Up next';
 
   @override
   String get studio => 'Creator studio';
@@ -1765,6 +1888,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hapticsHelp => 'When navigating, changing settings and using playback gestures';
 
   @override
+  String get predictiveBack => 'Predictive back';
+
+  @override
+  String get predictiveBackHelp =>
+      'Preview the previous screen when swiping back on Android. Turning this off keeps normal back navigation.';
+
+  @override
+  String get predictiveBackStyle => 'Predictive back animation';
+
+  @override
+  String get predictiveBackShared => 'Shared element';
+
+  @override
+  String get predictiveBackFullscreen => 'Full-screen zoom';
+
+  @override
   String get videoCovers => 'Video covers';
 
   @override
@@ -1949,12 +2088,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hideSearch => 'Hide home search on scroll';
-
-  @override
-  String get quickTop => 'Show back-to-top button';
-
-  @override
-  String get quickTopHelp => 'Appears when scrolling up in Home, Posts, Explore and search results';
 
   @override
   String get barDistance => 'Scroll distance to hide bars';
@@ -2338,10 +2471,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get liveAccount => 'Live account';
 
   @override
-  String get autoLive => 'Sign in to otoo.live automatically';
+  String get autoLive => 'Restore the otoo.live session on startup';
 
   @override
-  String get autoLiveHelp => 'Only for saved accounts. Quick sign-in is still available when off.';
+  String get autoLiveHelp =>
+      'Only for saved sessions. You can still restore one manually when off.';
+
+  @override
+  String get signInLiveTogether => 'Also sign in to otoo.live by default';
+
+  @override
+  String get signInLiveTogetherHelp =>
+      'Preselect the option on the OTTOhub sign-in form. You can uncheck it each time.';
+
+  @override
+  String get followLiveAccount => 'Switch otoo.live with OTTOhub';
+
+  @override
+  String get followLiveAccountHelp =>
+      'When switching OTTOhub accounts, use the matching saved otoo.live session. If there is no match, sign out of the current live account without removing saved sessions.';
+
+  @override
+  String get liveFollowOff =>
+      'Account following is off. The current otoo.live session will not change.';
+
+  @override
+  String get liveFollowSignedOut =>
+      'OTTOhub account switched. No matching otoo.live session is saved.';
+
+  @override
+  String get liveSignedOut => 'Not signed in';
 
   @override
   String get videoRules => 'Title keywords, creators and individual videos';
@@ -2369,7 +2528,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recentHelp => 'Preview recently watched videos in your profile';
 
   @override
-  String get showQueue => 'Show queued videos';
+  String get showQueue => 'Show Watch later';
 
   @override
   String get queueHelp => 'Preview your Watch later list in your profile';
@@ -3654,9 +3813,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatEnter => 'Press Enter to send';
 
   @override
-  String get chatLatest => 'Jump to latest';
-
-  @override
   String get chatRoomHelp =>
       'Public messages are visible in the room. Keep passwords, verification codes and contact details private.';
 
@@ -3775,6 +3931,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get profilePublic => 'Your name and bio are visible on your public profile.';
+
+  @override
+  String get profileImages => 'Avatar and profile covers';
+
+  @override
+  String get profileImagesHelp => 'Change your avatar or either profile cover';
+
+  @override
+  String get profileImageReviewHelp =>
+      'The landscape cover is for wider layouts; the portrait cover is for narrower layouts. Submitted images may need review before appearing publicly.';
+
+  @override
+  String profileImagePreview(String name) {
+    return 'Preview: $name';
+  }
+
+  @override
+  String get profileImageSubmit => 'Submit image';
+
+  @override
+  String profileImageSubmitted(String name) {
+    return '$name submitted. It may need review before appearing publicly.';
+  }
+
+  @override
+  String get profileImageTooLarge => 'Choose an image no larger than 10 MB.';
+
+  @override
+  String get profileImagePickFailed => 'Could not read this image. Try another one.';
+
+  @override
+  String profileImageUploadFailed(String issue) {
+    return 'Could not confirm the image submission. $issue';
+  }
 
   @override
   String get profileSaved => 'Profile updated';
@@ -3957,8 +4147,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'This removes the saved sign-in from this device and keeps local history.';
 
   @override
-  String get accountSwitchHelp =>
-      'Switch between OTTOhub accounts saved with Keep me signed in. Manage your live account separately.';
+  String get accountSwitchHelp => 'Switch between OTTOhub accounts saved with Keep me signed in.';
 
   @override
   String get temporaryAccount => 'Your current sign-in is temporary. Switching will sign you out.';
@@ -3994,6 +4183,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get welcomePlayHelp =>
       'Choose how videos and live streams start and how you see unread messages.';
+
+  @override
+  String get welcomeAccount => 'Sign in or look around';
+
+  @override
+  String get welcomeAccountHelp =>
+      'Sign in to OTTOhub for followed posts, messages, and cloud favorites, or to otoo.live for live chat. You can also get started as a guest.';
 
   @override
   String get welcomeSkip => 'Skip';

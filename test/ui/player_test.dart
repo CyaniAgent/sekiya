@@ -1,15 +1,21 @@
+import 'dart:async';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:sekiya/data/accounts.dart';
 import 'package:sekiya/data/preferences.dart';
 import 'package:sekiya/domain/content.dart';
 import 'package:sekiya/player/controls.dart';
 import 'package:sekiya/player/playback.dart';
 import 'package:sekiya/player/surface.dart';
+import 'package:sekiya/ui/downloads.dart';
+import 'package:sekiya/ui/local_page.dart';
 import 'package:sekiya/ui/comments.dart';
+import 'package:sekiya/ui/core.dart';
 import 'package:sekiya/ui/shell.dart';
 
 import '../support.dart';
@@ -19,6 +25,158 @@ void main() {
     await t.tap(target);
     await t.pumpAndSettle();
   }
+
+  testWidgets('简洁播放按钮透明，播放选项底页不透明', (t) async {
+    await mountApp(t);
+    await tap(t, find.text('片段 1'));
+    final button = t.widget<IconButton>(
+      find.ancestor(of: find.byTooltip('暂停'), matching: find.byType(IconButton)),
+    );
+    final style = button.style!;
+    expect(style.backgroundColor!.resolve({}), Colors.transparent);
+    expect(style.backgroundColor!.resolve({WidgetState.pressed}), Colors.transparent);
+    expect(style.foregroundColor!.resolve({}), Colors.white);
+    expect(style.shape!.resolve({WidgetState.pressed}), isA<StadiumBorder>());
+    await tap(t, find.byTooltip('播放选项'));
+    final sheet = t.widget<Material>(find.byKey(const ValueKey('player-bottom-sheet')));
+    expect(sheet.color!.a, 1);
+  });
+
+  testWidgets('简介默认收起，标题和播放量共用展开区域，箭头反映状态', (t) async {
+    await mountApp(t);
+    await tap(t, find.text('片段 1'));
+    final heading = find.byKey(const ValueKey('video-description-heading'));
+    final title = find.descendant(of: heading, matching: find.text('片段 1'));
+    final metadata = find.descendant(of: heading, matching: find.textContaining('OV1'));
+    final intro = find.text('测试简介', findRichText: true);
+    final arrow = find.byIcon(Icons.expand_more_rounded);
+    final rotation = find.ancestor(of: arrow, matching: find.byType(RotationTransition));
+    double turns() => t.widget<RotationTransition>(rotation).turns.value;
+    expect(intro, findsNothing);
+    expect(turns(), 0);
+    expect(t.getCenter(arrow).dx, greaterThan(t.getCenter(title).dx));
+    await t.tap(title);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 110));
+    expect(turns(), inExclusiveRange(0, .5));
+    final reveal = find.ancestor(of: intro, matching: find.byType(SizeTransition));
+    expect(t.widget<SizeTransition>(reveal).sizeFactor.value, inExclusiveRange(0, 1));
+    await t.pumpAndSettle();
+    expect(turns(), .5);
+    expect(intro, findsOneWidget);
+    expect(t.getTopLeft(intro).dy, greaterThan(t.getTopLeft(metadata).dy));
+    expect(t.getTopLeft(intro).dy, lessThan(t.getTopLeft(find.byType(IconAction).first).dy));
+    await t.tap(metadata);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 110));
+    expect(turns(), inExclusiveRange(0, .5));
+    await t.pumpAndSettle();
+    expect(intro, findsNothing);
+    expect(turns(), 0);
+  });
+
+  testWidgets('长按缓存只打开管理页面，不启动下载', (t) async {
+    final backend = await mountApp(t);
+    await tap(t, find.text('片段 1'));
+    await t.longPress(find.byType(DownloadButton));
+    await t.pumpAndSettle();
+    expect(find.byType(LocalPage), findsOneWidget);
+    expect(t.widget<LocalPage>(find.byType(LocalPage)).type, LocalList.offline);
+    expect(backend.playing, isFalse);
+    expect(find.textContaining('已加入下载'), findsNothing);
+  });
+
+  testWidgets('详情操作使用轻触反馈，点赞和收藏各自防重复且不改变对方的按钮', (t) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final likeResult = Completer<void>();
+    final favoriteResult = Completer<void>();
+    final writes = <String>[];
+    await mountApp(
+      t,
+      client: fakeApi(
+        handler: (r) async {
+          final path = r.url.path;
+          if (path == '/api/video/like/1') {
+            writes.add('like');
+            await likeResult.future;
+            return response({'if_like': 1, 'like_count': 34});
+          }
+          if (path == '/api/video/favorite/1') {
+            writes.add('favorite');
+            await favoriteResult.future;
+            return response({'if_favorite': 1});
+          }
+          return response(switch (path) {
+            '/api/auth/login' => {'uid': 7, 'token': 'main'},
+            '/api/user/7' || '/api/profile' => {'uid': 7, 'username': '用户'},
+            '/api/video/1' => video(1),
+            '/api/danmaku/1' => [],
+            _ => {
+              'video_list': [video(1)],
+            },
+          });
+        },
+      ),
+    );
+    final shell = t.element(find.byType(Shell));
+    await shell.read<Accounts>().login(Site.main, '7', 'test', remember: false);
+    await t.pumpAndSettle();
+    await tap(t, find.text('片段 1'));
+
+    final messenger = t.binding.defaultBinaryMessenger;
+    var touches = 0;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate' &&
+          call.arguments == 'HapticFeedbackType.selectionClick') {
+        touches++;
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    Finder button(IconData icon) =>
+        find.ancestor(of: find.byIcon(icon), matching: find.byType(TextButton));
+
+    final like = button(Icons.thumb_up_outlined);
+    final favorite = button(Icons.bookmark_border);
+    final likeElement = t.element(like);
+    final favoriteElement = t.element(favorite);
+    await t.tap(like);
+    await t.pump();
+    expect(writes, ['like']);
+    expect(touches, 1);
+    expect(t.widget<TextButton>(like).onPressed, isNull);
+    expect(t.element(like), same(likeElement));
+    expect(t.widget<TextButton>(favorite).onPressed, isNotNull);
+    expect(t.element(favorite), same(favoriteElement));
+    await t.tap(like);
+    await t.pump();
+    expect(writes, ['like']);
+    expect(touches, 1);
+
+    await t.tap(favorite);
+    await t.pump();
+    expect(writes, ['like', 'favorite']);
+    expect(touches, 2);
+    expect(t.widget<TextButton>(favorite).onPressed, isNull);
+    expect(t.element(favorite), same(favoriteElement));
+    favoriteResult.complete();
+    await t.pumpAndSettle();
+    expect(t.widget<TextButton>(button(Icons.bookmark)).onPressed, isNotNull);
+    expect(t.widget<TextButton>(like).onPressed, isNull);
+    likeResult.complete();
+    await t.pumpAndSettle();
+    expect(button(Icons.thumb_up_rounded), findsOneWidget);
+    expect(find.text('34'), findsOneWidget);
+    expect(button(Icons.bookmark), findsOneWidget);
+
+    await tap(t, button(Icons.watch_later_outlined));
+    expect(touches, 3);
+    shell.read<Preferences>().toggle(Option.haptics, false);
+    await t.pumpAndSettle();
+    await tap(t, button(Icons.watch_later));
+    expect(touches, 3);
+    expect(button(Icons.watch_later_outlined), findsOneWidget);
+  });
 
   testWidgets('横视频和竖视频按媒体尺寸申请全屏方向，换片、系统返回和手动设置可恢复', (t) async {
     final backend = await mountApp(t);
@@ -80,6 +238,53 @@ void main() {
     expect(bars, [true, false, true, false]);
   });
 
+  for (final separate in [true, false]) {
+    testWidgets('暂停后${separate ? "短简介" : "简介及推荐"}先折叠，横滑不折叠，关闭自动收起恢复高度', (t) async {
+      await mountApp(t, values: {'preferences': '{"relatedTab":$separate}'});
+      await tap(t, find.text('片段 1'));
+      final surface = find.byType(PlayerSurface);
+      final p = t.element(surface).read<Playback>();
+      final header = find.byKey(const ValueKey('video-description-heading'));
+      final list = find
+          .ancestor(
+            of: header,
+            matching: find.byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            ),
+          )
+          .first;
+      ScrollPosition position() => t.state<ScrollableState>(list).position;
+      final tabs = find.widgetWithText(Tab, '简介');
+      final full = t.getTopLeft(tabs).dy;
+      await tap(t, find.byTooltip('暂停'));
+      await t.drag(list, const Offset(-270, 0));
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(tabs).dy, full);
+      expect(DefaultTabController.of(t.element(tabs)).index, 1);
+      await tap(t, tabs);
+      await t.fling(list, const Offset(0, -82), 1500);
+      await t.pumpAndSettle();
+      final partial = t.getTopLeft(tabs).dy;
+      expect(partial, inExclusiveRange(kToolbarHeight, full));
+      expect(position().pixels, 0);
+      p.prefs.toggle(Option.foldPaused, false);
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(tabs).dy, full);
+      p.prefs.toggle(Option.foldPaused, true);
+      await t.pumpAndSettle();
+      await t.drag(list, const Offset(0, -290));
+      await t.pumpAndSettle();
+      expect(find.byTooltip('展开视频'), findsOneWidget);
+      if (!separate) {
+        expect(position().maxScrollExtent, greaterThan(0));
+        expect(position().pixels, greaterThan(0));
+      }
+      t.view.physicalSize = const Size(430, 844);
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(tabs).dy, closeTo(kToolbarHeight, 1));
+    });
+  }
+
   testWidgets('暂停后在评论区上滑收起，展开和续播保留阅读位置，播放中保持展开', (t) async {
     final backend = await mountApp(
       t,
@@ -115,12 +320,35 @@ void main() {
     await t.pumpAndSettle();
     expect(t.getTopLeft(list).dy, initialY);
     await tap(t, find.byTooltip('暂停'));
-    await t.drag(list, const Offset(0, -200));
+    final scroll = t.widget<CustomScrollView>(list).controller!;
+    final before = scroll.offset;
+    final drag = await t.startGesture(t.getCenter(list));
+    await drag.moveBy(const Offset(0, -32));
+    await t.pump();
+    await drag.moveBy(const Offset(0, -50));
+    await t.pump();
+    final partial = t.getTopLeft(list).dy;
+    expect(partial, lessThan(initialY));
+    expect(scroll.offset, closeTo(before, .1));
+    await drag.moveBy(const Offset(0, -200));
+    await t.pump();
+    expect(t.getTopLeft(list).dy, lessThan(partial));
+    expect(scroll.offset, greaterThan(before));
+    final foldedY = t.getTopLeft(list).dy;
+    await drag.moveBy(Offset(0, scroll.offset - 20));
+    await t.pump();
+    expect(scroll.offset, closeTo(20, .1));
+    expect(t.getTopLeft(list).dy, foldedY);
+    await drag.moveBy(const Offset(0, 60));
+    await t.pump();
+    expect(scroll.offset, closeTo(0, .1));
+    expect(t.getTopLeft(list).dy, closeTo(foldedY + 40, .1));
+    await drag.moveBy(const Offset(0, -170));
+    await drag.up();
     await t.pumpAndSettle();
     expect(find.byTooltip('展开视频'), findsOneWidget);
     expect(t.getTopLeft(list).dy, lessThan(initialY - 100));
     expect(p.playing, isFalse);
-    final scroll = t.widget<CustomScrollView>(list).controller!;
     final offset = scroll.offset;
     await tap(t, find.byTooltip('展开视频'));
     expect(scroll.offset, closeTo(offset, .1));
@@ -142,7 +370,7 @@ void main() {
     expect(t.getTopLeft(list).dy, initialY);
   });
 
-  testWidgets('窄屏调速、长按还原、锁定阻止跳转，取消静音恢复原音量', (t) async {
+  testWidgets('窄屏调速、长按还原、锁定阻止跳转，控件不显示静音按钮', (t) async {
     await mountApp(t, size: const Size(320, 700));
     await tap(t, find.text('片段 1'));
     final surface = find.byType(PlayerSurface);
@@ -153,9 +381,8 @@ void main() {
     expect(p.rate, 1.5);
     await p.volume(.42);
     await t.pump();
-    await tap(t, find.byTooltip('静音'));
-    expect(p.controller!.value.volume, 0);
-    await tap(t, find.byTooltip('取消静音'));
+    expect(find.byTooltip('静音'), findsNothing);
+    expect(find.byTooltip('取消静音'), findsNothing);
     expect(p.controller!.value.volume, closeTo(.42, .001));
     await tap(t, find.byTooltip('全屏'));
     final press = await t.startGesture(t.getCenter(surface));

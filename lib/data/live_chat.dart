@@ -11,6 +11,7 @@ typedef LiveComment = ({
   String text,
   String time,
   String? quote,
+  int? quoteId,
   bool pinned,
 });
 
@@ -51,6 +52,7 @@ List<LiveComment> _comments(List<Object?> list) {
       text: text,
       time: row.string('time') ?? '',
       quote: quote is String ? '${quoted?['username'] ?? ''} · ${_plain(quote)}' : null,
+      quoteId: parent > 0 && parent != id ? parent : null,
       pinned: row.integer('is_pinned') == 1 || json['is_pinned'] == true,
     );
     if (result.length == 100) break;

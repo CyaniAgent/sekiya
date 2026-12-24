@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'motion.dart';
+
 /// Compact filters scroll horizontally. Search categories wrap in equal rows.
 class FilterBar<T> extends StatelessWidget {
   const FilterBar({
@@ -37,7 +39,10 @@ class FilterBar<T> extends StatelessWidget {
           ),
           selected: value == option.key,
           onSelected: (_) {
-            if (value != option.key) onChanged(option.key);
+            if (value != option.key) {
+              context.touch();
+              onChanged(option.key);
+            }
           },
         ),
     ];

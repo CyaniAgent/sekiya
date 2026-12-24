@@ -7,6 +7,7 @@ import '../domain/content_link.dart';
 import '../l10n/strings.dart';
 import 'community.dart';
 import 'core.dart';
+import 'motion.dart';
 
 /// Shared by the post body and the comment thread. The page owns all mutations.
 class PostActionBar extends StatelessWidget {
@@ -56,7 +57,7 @@ class PostActionBar extends StatelessWidget {
                 if (caption == null) {
                   return IconButton(
                     tooltip: label,
-                    onPressed: onTap,
+                    onPressed: context.touchAction(onTap),
                     color: color,
                     icon: Icon(icon),
                   );
@@ -65,7 +66,7 @@ class PostActionBar extends StatelessWidget {
                   message: label,
                   excludeFromSemantics: true,
                   child: TextButton.icon(
-                    onPressed: onTap,
+                    onPressed: context.touchAction(onTap),
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       foregroundColor: color,
@@ -93,7 +94,7 @@ class PostActionBar extends StatelessWidget {
                         if (prompt.maxWidth < 57 + scale.scale(66)) {
                           return IconButton.filledTonal(
                             tooltip: l.writeComment,
-                            onPressed: onComment,
+                            onPressed: context.touchAction(onComment),
                             icon: const Icon(Icons.edit_outlined),
                           );
                         }
@@ -107,7 +108,7 @@ class PostActionBar extends StatelessWidget {
                           ),
                           icon: const Icon(Icons.edit_outlined, size: 19),
                           label: Text(l.writeComment, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          onPressed: onComment,
+                          onPressed: context.touchAction(onComment),
                         );
                       },
                     ),
@@ -152,6 +153,44 @@ class PostActionBar extends StatelessWidget {
 
 enum _Action { copy, link, report }
 
+List<(_Action, IconData, String)> _options(BuildContext context, Entry item, bool showBody) => [
+  if (showBody && item.kind == Kind.post && _body(item).isNotEmpty)
+    (_Action.copy, Icons.copy_rounded, context.l10n.copyBody),
+  if (ContentLink.of(item.kind, item.id) != null)
+    (_Action.link, Icons.link_rounded, context.l10n.copyLink),
+  if ((item.kind == Kind.post || item.kind == Kind.video) &&
+      !item.owned &&
+      (int.tryParse(item.id) ?? 0) > 0)
+    (_Action.report, Icons.flag_outlined, context.l10n.reportContent),
+];
+
+String _body(Entry item) => [item.title, item.description].join('\n').trim();
+
+Future<void> _apply(BuildContext context, Entry item, _Action value) async {
+  if (value == _Action.report) {
+    await reportContent(
+      context,
+      item.kind == Kind.video ? ReportKind.video : ReportKind.post,
+      item.id,
+    );
+    return;
+  }
+  final copyBody = value == _Action.copy;
+  await Clipboard.setData(
+    ClipboardData(
+      text: copyBody ? _body(item) : ContentLink.of(item.kind, item.id)!.url.toString(),
+    ),
+  );
+  if (context.mounted) toast(context, copyBody ? context.l10n.bodyCopied : context.l10n.linkCopied);
+}
+
+Future<void> showPostActions(BuildContext context, Entry item, {required bool showBody}) async {
+  final options = _options(context, item, showBody);
+  if (options.isEmpty) return;
+  final value = await showActionSheet(context, title: context.l10n.moreActions, actions: options);
+  if (value != null && context.mounted) await _apply(context, item, value);
+}
+
 class PostMenu extends StatelessWidget {
   const PostMenu(this.item, {this.showBody = true, super.key});
   final Entry item;
@@ -160,15 +199,7 @@ class PostMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final link = ContentLink.of(item.kind, item.id);
-    final body = [item.title, item.description].join('\n').trim();
-    final options = <(_Action, IconData, String)>[
-      if (showBody && item.kind == Kind.post && body.isNotEmpty)
-        (_Action.copy, Icons.copy_rounded, l.copyBody),
-      if (link != null) (_Action.link, Icons.link_rounded, l.copyLink),
-      if (!item.owned && (int.tryParse(item.id) ?? 0) > 0)
-        (_Action.report, Icons.flag_outlined, l.reportContent),
-    ];
+    final options = _options(context, item, showBody);
     if (options.isEmpty) return const SizedBox.shrink();
     return PopupMenuButton<_Action>(
       tooltip: l.moreActions,
@@ -186,18 +217,10 @@ class PostMenu extends StatelessWidget {
             ),
           ),
       ],
-      onSelected: (value) async {
-        if (value == _Action.report) {
-          await reportContent(
-            context,
-            item.kind == Kind.video ? ReportKind.video : ReportKind.post,
-            item.id,
-          );
-          return;
-        }
-        final copyBody = value == _Action.copy;
-        await Clipboard.setData(ClipboardData(text: copyBody ? body : link!.url.toString()));
-        if (context.mounted) toast(context, copyBody ? l.bodyCopied : l.linkCopied);
+      onOpened: () => context.touch(TouchStrength.light),
+      onSelected: (value) {
+        context.touch();
+        _apply(context, item, value);
       },
     );
   }

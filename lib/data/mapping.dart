@@ -184,7 +184,7 @@ Entry mapEntry(ApiObject record, Feed feed, int index, {bool preview = false}) {
         ? record.integer('last_watch_second') ?? obj.integer('last_watch_second')
         : null,
     description: feed == Feed.inbox
-        ? str('last_message')
+        ? str('last_message').replaceAll(r'\n', '\n')
         : feed == Feed.conversation
         ? first(['content', 'message', 'text']).replaceAll(r'\n', '\n')
         : first(['content', 'excerpt', 'intro', 'description', 'message', 'tag', 'text']),

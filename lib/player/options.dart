@@ -8,6 +8,7 @@ import '../data/preferences.dart';
 import '../ui/motion.dart';
 import '../ui/community.dart';
 import '../data/accounts.dart';
+import '../domain/content.dart';
 import 'bullets.dart';
 import 'picture.dart';
 import 'playback.dart';
@@ -34,8 +35,9 @@ String rateLabel(double rate) => rate == rate.roundToDouble() ? '${rate.toInt()}
 
 bool _sidePanel(Size size) => size.width >= 600 && size.width > size.height;
 
-/// Return true only for navigation to the app settings after closing the panel.
-Future<bool?> showPlayerMenu(
+enum PlayerMenuAction { settings, report }
+
+Future<PlayerMenuAction?> showPlayerMenu(
   BuildContext context,
   PlayerMenu menu, {
   required PictureFit fit,
@@ -43,11 +45,11 @@ Future<bool?> showPlayerMenu(
 }) {
   final prefs = context.read<Preferences>();
   final player = context.read<Playback>();
-  return showGeneralDialog<bool>(
+  return showGeneralDialog<PlayerMenuAction>(
     context: context,
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: Colors.black38,
+    barrierColor: Colors.black54,
     transitionDuration: prefs.timing(context, 220),
     transitionBuilder: (context, animation, _, child) {
       final side = _sidePanel(MediaQuery.sizeOf(context));
@@ -83,10 +85,7 @@ Future<bool?> showPlayerMenu(
             ),
             child: Material(
               key: ValueKey(side ? 'player-side-sheet' : 'player-bottom-sheet'),
-              color: Color.alphaBlend(
-                scheme.primary.withValues(alpha: .045),
-                const Color(0xfa101114),
-              ),
+              color: scheme.surfaceContainerHigh,
               borderRadius: side
                   ? const BorderRadius.horizontal(left: Radius.circular(20))
                   : const BorderRadius.vertical(top: Radius.circular(24)),
@@ -155,7 +154,7 @@ class _MenuContentState extends State<_MenuContent> {
       label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
       selected: selected,
       showCheckmark: false,
-      selectedColor: colors.primary,
+      selectedColor: colors.primary.withValues(alpha: .24),
       backgroundColor: Colors.white10,
       autofocus: prefs.tv && !all && menu != PlayerMenu.danmaku && selected,
       side: prefs.tv
@@ -168,11 +167,11 @@ class _MenuContentState extends State<_MenuContent> {
           : BorderSide.none,
       labelStyle: TextStyle(
         fontSize: prefs.tv ? 17 : null,
-        color: selected ? colors.onPrimary : colors.onSurface,
+        color: selected ? colors.primary : colors.onSurface,
         fontWeight: FontWeight.w600,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
-      onSelected: (_) => action(),
+      onSelected: context.touchChange((_) => action()),
     );
 
     return Column(
@@ -195,7 +194,7 @@ class _MenuContentState extends State<_MenuContent> {
                 tooltip: context.l10n.closePanel,
                 autofocus: prefs.tv && (p.loading || all && sources.isEmpty),
                 icon: const Icon(Icons.close_rounded),
-                onPressed: () => Navigator.pop(context),
+                onPressed: context.touchAction(() => Navigator.pop(context)),
               ),
             ],
           ),
@@ -214,10 +213,10 @@ class _MenuContentState extends State<_MenuContent> {
                     key: const ValueKey('menu-pip'),
                     leading: const Icon(Icons.picture_in_picture_alt_rounded),
                     title: Text(context.l10n.systemPip),
-                    onTap: () {
+                    onTap: context.touchAction(() {
                       Navigator.pop(context);
                       unawaited(enterSystemPip(context));
-                    },
+                    }),
                   ),
                 SwitchListTile(
                   key: const ValueKey('menu-background-audio'),
@@ -225,7 +224,9 @@ class _MenuContentState extends State<_MenuContent> {
                   title: Text(context.l10n.backgroundAudio),
                   subtitle: system.audioFailed ? Text(context.l10n.backgroundAudioFailed) : null,
                   value: prefs.on(Option.backgroundAudio),
-                  onChanged: (value) => prefs.toggle(Option.backgroundAudio, value),
+                  onChanged: context.touchChange(
+                    (value) => prefs.toggle(Option.backgroundAudio, value),
+                  ),
                 ),
               ],
               if ((all || menu == PlayerMenu.source) && sources.isNotEmpty) ...[
@@ -248,10 +249,12 @@ class _MenuContentState extends State<_MenuContent> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     trailing: name == p.line ? const Icon(Icons.check_rounded) : null,
-                    onTap: () {
-                      Navigator.pop(context);
-                      if (name != p.line || p.error != null) unawaited(p.changeLine(name));
-                    },
+                    onTap: !p.loading
+                        ? context.touchAction(() {
+                            Navigator.pop(context);
+                            if (name != p.line || p.error != null) unawaited(p.changeLine(name));
+                          }, TouchStrength.selection)
+                        : null,
                   ),
               ],
               if ((all || menu == PlayerMenu.speed) && p.ready && !p.live) ...[
@@ -280,7 +283,7 @@ class _MenuContentState extends State<_MenuContent> {
                   autofocus: prefs.tv,
                   title: Text(context.l10n.showBullets),
                   value: danmaku,
-                  onChanged: (value) => prefs.toggle(Option.danmaku, value),
+                  onChanged: context.touchChange((value) => prefs.toggle(Option.danmaku, value)),
                 ),
                 if (p.bullets.any((b) => (int.tryParse(b.id ?? '') ?? 0) > 0))
                   ListTile(
@@ -354,13 +357,23 @@ class _MenuContentState extends State<_MenuContent> {
                     secondary: const Icon(Icons.subtitles_outlined),
                     title: Text(context.l10n.showBullets),
                     value: danmaku,
-                    onChanged: (value) => prefs.toggle(Option.danmaku, value),
+                    onChanged: context.touchChange((value) => prefs.toggle(Option.danmaku, value)),
+                  ),
+                if (!p.local && p.item?.kind == Kind.video)
+                  ListTile(
+                    leading: const Icon(Icons.flag_outlined),
+                    title: Text(context.l10n.reportContent),
+                    onTap: context.touchAction(
+                      () => Navigator.pop(context, PlayerMenuAction.report),
+                    ),
                   ),
                 ListTile(
                   leading: const Icon(Icons.settings_outlined),
                   title: Text(context.l10n.moreSettings),
                   trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.pop(context, true),
+                  onTap: context.touchAction(
+                    () => Navigator.pop(context, PlayerMenuAction.settings),
+                  ),
                 ),
               ],
             ],

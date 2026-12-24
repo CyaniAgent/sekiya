@@ -12,6 +12,8 @@ import 'mapping.dart';
 part 'enrollment.dart';
 part 'community.dart';
 part 'saved_accounts.dart';
+part 'live_accounts.dart';
+part 'profile_images.dart';
 
 enum Site {
   main('OTTOhub'),
@@ -40,8 +42,14 @@ class Accounts extends ChangeNotifier {
   bool busy(Site site) => _busy.contains(site);
   String? issue(Site site) => _issues[site];
   String _key(Site site) => 'sekiya.session.${site.name}';
+  void _notify() {
+    if (!_closed) notifyListeners();
+  }
 
-  bool _savedLive = false;
+  bool _liveStorageLoaded = false;
+  bool _resumeLegacyLive = false;
+  String? _legacyLiveToken, _selectedLiveUid;
+  final _savedLive = <String, String>{};
   bool _rememberMain = false;
   final _saved = <String, _SavedAccount>{};
   List<Identity> get savedAccounts => [for (final account in _saved.values) account.identity];
@@ -49,45 +57,22 @@ class Accounts extends ChangeNotifier {
   int _sessionVersion = 0;
   int get sessionVersion => _sessionVersion;
 
-  bool get canResumeLive => _savedLive && profile(Site.live) == null;
+  bool get canResumeLive =>
+      (_savedLive.containsKey(_selectedLiveUid) ||
+          _legacyLiveToken != null && (_resumeLegacyLive || _selectedLiveUid != null)) &&
+      profile(Site.live) == null;
 
   Future<void> restore({bool autoLive = true}) => Future.wait<void>([
-    _run(Site.main, () => _restore(Site.main)),
+    _run(Site.main, () async => _restoreAccounts(await _storage.read(key: _key(Site.main)))),
     _run(Site.live, () async {
-      if (autoLive) {
-        await _restore(Site.live);
-      } else {
-        _savedLive = await _storage.containsKey(key: _key(Site.live));
-      }
+      await _readLiveAccounts();
+      if (autoLive && canResumeLive) await _resumeSelectedLive();
     }),
   ]);
 
   Future<void> resumeLive() => _run(Site.live, () async {
-    if (!canResumeLive) return;
-    await _restore(Site.live);
-    if (!_savedLive) _issues[Site.live] = '本机登录已失效，请重新登录 otoo.live';
+    if (!busy(Site.main) && canResumeLive) await _resumeSelectedLive();
   });
-
-  Future<void> _restore(Site site) async {
-    final value = await _storage.read(key: _key(site));
-    if (site == Site.main) {
-      await _restoreAccounts(value);
-      return;
-    }
-    final token = value;
-    _savedLive = token != null && token.trim().isNotEmpty;
-    if (token == null || !_savedLive || _closed) return;
-    try {
-      final result = await _api.otooLive.resumeSession(token);
-      _setLiveUser(result.data);
-    } on OttohubApiException catch (e) {
-      if (e.statusCode == 401) {
-        _savedLive = false;
-        await _storage.delete(key: _key(site));
-      }
-      rethrow;
-    }
-  }
 
   Future<void> login(
     Site site,
@@ -96,13 +81,16 @@ class Accounts extends ChangeNotifier {
     required bool remember,
     bool alsoLive = false,
     bool add = false,
+    bool followLive = true,
   }) => _run(site, () async {
     if (_profiles.containsKey(site) && !(add && site == Site.main)) return;
     final id = account.trim();
     if (site == Site.live) {
-      await _loginLive(id, password, remember);
+      if (!busy(Site.main)) await _loginLive(id, password, remember);
       return;
     }
+    final previous = profile(Site.main)?.uid;
+    if (busy(Site.live) && (add && followLive || alsoLive && profile(Site.live) == null)) return;
     // The candidate borrows the app transport, owned and closed by _api.
     final candidate = OttohubClient(options: _api.options);
     final login = (await candidate.auth.loginWithPassword(uidOrEmail: id, password: password)).data;
@@ -115,42 +103,20 @@ class Accounts extends ChangeNotifier {
       expected: login.userId,
       avatar: login.avatarUrl,
     );
-    if (!alsoLive || _closed || _profiles.containsKey(Site.live)) return;
-    // Only a verified main account may start the optional second login.
-    // Keep each site's failure and storage state independent.
-    await _run(
-      Site.live,
-      () => _loginLive(id, password, remember, expectedUid: owner),
-      login: true,
-    );
+    if (_closed) return;
+    if (followLive && add && previous != owner) {
+      await _followLive(
+        owner,
+        signIn: alsoLive ? () => _loginLive(id, password, remember, expectedUid: owner) : null,
+      );
+    } else if (alsoLive && (!add || followLive) && profile(Site.live) == null) {
+      await _run(
+        Site.live,
+        () => _loginLive(id, password, remember, expectedUid: owner),
+        login: true,
+      );
+    }
   }, login: true);
-
-  Future<void> _loginLive(String id, String password, bool remember, {String? expectedUid}) async {
-    final login = (await _api.otooLive.login(uidOrEmail: id, password: password)).data;
-    final token = login.token;
-    if (token == null || token.trim().isEmpty) throw const FormatException();
-    final state = (await _api.otooLive.restoreSession()).data;
-    if (expectedUid != null && state.user?.string('uid') != expectedUid) {
-      _forget(Site.live);
-      _issues[Site.live] = '直播账号与主站 UID 不一致，请单独登录';
-      return;
-    }
-    _setLiveUser(state);
-    await _remember(Site.live, token, remember);
-  }
-
-  Future<void> _remember(Site site, String token, bool remember) async {
-    try {
-      if (remember) {
-        await _storage.write(key: _key(site), value: token);
-      } else {
-        await _storage.delete(key: _key(site));
-      }
-      if (site == Site.live) _savedLive = remember;
-    } on Exception {
-      _issues[site] = '已登录，但系统无法更新安全存储';
-    }
-  }
 
   Future<void> editProfile(int version, ProfileText previous, ProfileText next) async {
     _check(version);
@@ -215,17 +181,6 @@ class Accounts extends ChangeNotifier {
     }
   }
 
-  void _setLiveUser(LiveAccountState state) {
-    final p = state.user;
-    final uid = p?.string('uid');
-    if (p == null || uid == null || uid.trim().isEmpty) throw const FormatException();
-    _profiles[Site.live] = (
-      uid: uid,
-      name: (p.string('username') ?? p.string('name') ?? '').trim(),
-      avatar: p.string('avatar_url') ?? p.string('avatar') ?? '',
-    );
-  }
-
   void _forget(Site site) {
     _profiles.remove(site);
     if (site == Site.main) {
@@ -244,8 +199,18 @@ class Accounts extends ChangeNotifier {
       await _writeAccounts(next, null);
       _saved.remove(owner);
     } else {
-      await _storage.delete(key: _key(site));
-      _savedLive = false;
+      if (busy(Site.main)) return;
+      await _readLiveAccounts();
+      final uid = profile(Site.live)?.uid ?? _selectedLiveUid;
+      final next = {..._savedLive}..remove(uid);
+      final legacy = _resumeLegacyLive || _selectedLiveUid != null && !_savedLive.containsKey(uid)
+          ? null
+          : _legacyLiveToken;
+      await _writeLiveAccounts(next, null, legacy: legacy);
+      _savedLive.remove(uid);
+      _selectedLiveUid = null;
+      _resumeLegacyLive = false;
+      _legacyLiveToken = legacy;
     }
     _forget(site);
   });

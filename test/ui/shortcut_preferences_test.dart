@@ -28,6 +28,13 @@ Future<void> _tap(WidgetTester t, Finder target) async {
 }
 
 void main() {
+  test('升级移除个人中心的消息按钮时不恢复用户已隐藏的其它快捷入口', () async {
+    SharedPreferences.setMockInitialValues({'preferences': '{"profileShortcuts":["messages"]}'});
+    final prefs = Preferences(await SharedPreferences.getInstance(), tv: false);
+    addTearDown(prefs.dispose);
+    expect(prefs.profileShortcuts, isEmpty);
+  });
+
   test('升级时保留旧隐藏状态，电视侧栏与个人入口从此独立，非法列表自动回退', () async {
     SharedPreferences.setMockInitialValues({
       'preferences': jsonEncode({
@@ -116,7 +123,8 @@ void main() {
     ]);
     await t.pumpAndSettle();
     expect(t.getCenter(find.text('我的冷藏')).dx, lessThan(t.getCenter(find.text('搜索')).dx));
-    expect(t.getCenter(find.text('我的冷藏')).dy, lessThan(t.getCenter(find.text('稍后再看')).dy));
+    final shortcut = find.widgetWithText(IconAction, '稍后再看');
+    expect(t.getCenter(find.text('我的冷藏')).dy, lessThan(t.getCenter(shortcut).dy));
     await _tap(t, find.text('搜索'));
     expect(find.byType(SearchPage), findsOneWidget);
     await t.binding.handlePopRoute();

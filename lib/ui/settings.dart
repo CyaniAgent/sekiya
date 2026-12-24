@@ -32,6 +32,18 @@ import 'video_rules.dart';
 part 'settings_controls.dart';
 part 'settings_search.dart';
 
+Future<void> openPlaybackSettings(BuildContext context) => _openSection(context, _Section.player);
+
+Future<void> _openSection(BuildContext context, _Section section) => openPage<void>(
+  context,
+  Builder(
+    builder: (context) => Scaffold(
+      appBar: AppBar(title: Text(section.title(context))),
+      body: SafeArea(child: _Options(section)),
+    ),
+  ),
+);
+
 enum _Section {
   appearance(Icons.palette_outlined),
   navigation(Icons.dashboard_customize_outlined),
@@ -42,7 +54,8 @@ enum _Section {
   search(Icons.manage_search_rounded),
   cards(Icons.view_quilt_outlined),
   viewer(Icons.photo_library_outlined),
-  privacy(Icons.shield_outlined);
+  privacy(Icons.shield_outlined),
+  advanced(Icons.tune_rounded);
 
   const _Section(this.icon);
   final IconData icon;
@@ -58,6 +71,7 @@ enum _Section {
     _Section.cards => context.l10n.cards,
     _Section.viewer => context.l10n.viewer,
     _Section.privacy => context.l10n.privacy,
+    _Section.advanced => context.l10n.advancedSettings,
   };
 
   String caption(BuildContext context) => switch (this) {
@@ -71,6 +85,7 @@ enum _Section {
     _Section.cards => context.l10n.cardsSummary,
     _Section.viewer => context.l10n.viewerSummary,
     _Section.privacy => context.l10n.privacySummary,
+    _Section.advanced => context.l10n.advancedSettingsHelp,
   };
 }
 
@@ -99,15 +114,7 @@ class _SettingsPageState extends State<SettingsPage> {
   void _select(_Section section, bool split) {
     setState(() => _active = section);
     if (!split) {
-      openPage<void>(
-        context,
-        Builder(
-          builder: (context) => Scaffold(
-            appBar: AppBar(title: Text(section.title(context))),
-            body: SafeArea(child: _Options(section)),
-          ),
-        ),
-      );
+      _openSection(context, section);
     } else if (context.read<Preferences>().tv) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || _active != section || _details.context == null) return;
@@ -130,21 +137,6 @@ class _SettingsPageState extends State<SettingsPage> {
             tooltip: context.l10n.searchSettings,
             icon: const Icon(Icons.search_rounded),
             onPressed: () => openPage<void>(context, const _FindSetting()),
-          ),
-          IconButton(
-            tooltip: context.l10n.resetSettings,
-            icon: const Icon(Icons.restart_alt_rounded),
-            onPressed: () async {
-              if (await confirm(
-                    context,
-                    context.l10n.resetQuestion,
-                    context.l10n.restore,
-                    body: context.l10n.resetNotice,
-                  ) &&
-                  context.mounted) {
-                prefs.reset();
-              }
-            },
           ),
         ],
       ),

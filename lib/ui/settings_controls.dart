@@ -229,6 +229,18 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
         if (!prefs.tv) ...[
           toggle(Option.animateBars, context.l10n.animateBars),
           toggle(Option.haptics, context.l10n.haptics, context.l10n.hapticsHelp),
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
+            toggle(
+              Option.predictiveBack,
+              context.l10n.predictiveBack,
+              context.l10n.predictiveBackHelp,
+            ),
+            if (prefs.on(Option.predictiveBack))
+              choice(Choice.predictiveBackStyle, context.l10n.predictiveBackStyle, [
+                context.l10n.predictiveBackShared,
+                context.l10n.predictiveBackFullscreen,
+              ]),
+          ],
         ],
       ]),
       if (prefs.value(Choice.motionStyle) == 0)
@@ -244,6 +256,20 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
         ]),
     ],
     if (section == _Section.viewer) ...[
+      group(context.l10n.imageCache, [
+        if (!kIsWeb)
+          toggle(
+            Option.diskImageCache,
+            context.l10n.diskImageCache,
+            context.l10n.diskImageCacheHelp,
+          ),
+        choice(
+          Choice.imageMemoryMb,
+          context.l10n.imageMemoryLimit,
+          ['50 MB', '100 MB', '200 MB', '400 MB'],
+          keys: [50, 100, 200, 400],
+        ),
+      ]),
       group(context.l10n.fullscreenGallery, [
         toggle(Option.galleryTools, context.l10n.showToolbar, context.l10n.toolbarHelp),
         if (!prefs.tv) ...[
@@ -375,7 +401,6 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
             context.l10n.retapTop,
             context.l10n.retapRefresh,
           ]),
-          toggle(Option.quickTop, context.l10n.quickTop, context.l10n.quickTopHelp),
           if (prefs.on(Option.hideSearchBar) || prefs.on(Option.hideBottomBar))
             choice(
               Choice.barThreshold,
@@ -615,6 +640,9 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
         ],
       ]),
       group(context.l10n.fullscreenControls, [
+        if (query.isEmpty) const PlayerControlsPreview(),
+        toggle(Option.playerHomeButton, context.l10n.backHome),
+        toggle(Option.playerBulletSettings, context.l10n.bulletSettings),
         if (!prefs.tv &&
             !kIsWeb &&
             (defaultTargetPlatform == TargetPlatform.android ||
@@ -679,9 +707,6 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
         ]),
       ]),
       group(context.l10n.engineOptions, [
-        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
-          toggle(Option.useMpv, context.l10n.useMpv, context.l10n.mpvHelp),
-        if (mpv) toggle(Option.videoBuffer, context.l10n.preload, context.l10n.preloadHelp),
         toggle(Option.recoverVideo, context.l10n.autoResume, context.l10n.autoResumeHelp),
         toggle(Option.autoReconnect, context.l10n.reconnect),
         choice(
@@ -718,6 +743,57 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
               keys: [125, 150, 200, 250, 300, 400],
             ),
         ]),
+    ],
+    if (section == _Section.advanced) ...[
+      group(context.l10n.engineOptions, [
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+          toggle(Option.useMpv, context.l10n.useMpv, context.l10n.mpvHelp),
+        if (mpv) ...[
+          toggle(Option.videoBuffer, context.l10n.preload, context.l10n.preloadHelp),
+          if (query.isEmpty)
+            ListTile(
+              leading: const Icon(Icons.info_outline_rounded),
+              title: Text(context.l10n.mpvParameters),
+              subtitle: Text(context.l10n.mpvParametersHelp),
+            ),
+          choice(
+            Choice.mpvVodBuffer,
+            context.l10n.mpvVodBuffer,
+            ['16 MiB', '32 MiB', '48 MiB', '64 MiB', '96 MiB'],
+            keys: [16, 32, 48, 64, 96],
+          ),
+          choice(
+            Choice.mpvLiveBuffer,
+            context.l10n.mpvLiveBuffer,
+            ['8 MiB', '16 MiB', '24 MiB', '32 MiB', '48 MiB'],
+            keys: [8, 16, 24, 32, 48],
+          ),
+          choice(
+            Choice.mpvNetworkTimeout,
+            context.l10n.mpvNetworkTimeout,
+            ['5 s', '8 s', '12 s', '20 s', '30 s'],
+            keys: [5, 8, 12, 20, 30],
+          ),
+        ],
+      ]),
+      group(context.l10n.advancedSettings, [
+        ListTile(
+          leading: Icon(Icons.restart_alt_rounded, color: c.error),
+          title: Text(context.l10n.resetSettings),
+          subtitle: Text(context.l10n.resetNotice),
+          onTap: () async {
+            if (await confirm(
+                  context,
+                  context.l10n.resetQuestion,
+                  context.l10n.restore,
+                  body: context.l10n.resetNotice,
+                ) &&
+                context.mounted) {
+              prefs.reset();
+            }
+          },
+        ),
+      ]),
     ],
     if (section == _Section.bullets) ...[
       group(context.l10n.bulletFilters, [
@@ -766,18 +842,26 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
       ]),
     ],
     if (section == _Section.account) ...[
-      group('OTTOhub', [
-        const _MainAccount(),
-        ListTile(
-          leading: const Icon(Icons.switch_account_outlined),
-          title: Text(context.l10n.switchAccount),
-          subtitle: Text(context.l10n.addAccount),
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => openPage<void>(context, const AccountSwitcher()),
-        ),
-      ]),
+      group('OTTOhub', [const _MainAccount(), const SavedAccountSettings()]),
       group(context.l10n.liveAccount, [
         const LiveAccountTile(),
+        if (context.watch<Accounts>().canSwitchLive)
+          ListTile(
+            leading: const Icon(Icons.switch_account_outlined),
+            title: Text(context.l10n.switchAccount),
+            subtitle: const Text('otoo.live'),
+            onTap: context.touchAction(() => showAccountSwitcher(context, site: Site.live)),
+          ),
+        toggle(
+          Option.signInLiveTogether,
+          context.l10n.signInLiveTogether,
+          context.l10n.signInLiveTogetherHelp,
+        ),
+        toggle(
+          Option.followLiveAccount,
+          context.l10n.followLiveAccount,
+          context.l10n.followLiveAccountHelp,
+        ),
         toggle(Option.autoLive, context.l10n.autoLive, context.l10n.autoLiveHelp),
       ]),
     ],
@@ -809,6 +893,7 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
         ),
         toggle(Option.privateMode, context.l10n.privateMode, context.l10n.privateModeHelp),
         toggle(Option.blockSensitive, context.l10n.sensitiveFilter),
+        toggle(Option.hideSensitivePosts, context.l10n.hideSensitivePosts),
         choice(Choice.messageBadge, context.l10n.messageBadge, [
           context.l10n.alwaysHide,
           context.l10n.badgeDot,

@@ -88,6 +88,41 @@ void main() {
     expect(compactCount(12345), '1.2万');
   });
 
+  test('本地摘要保留公开封面和变体，读取旧数据时拒绝临时凭据和非法地址', () {
+    const public = 'https://cdn.example.org/cover.png?width=640';
+    const item = Entry(
+      kind: Kind.video,
+      id: '3',
+      title: '示例',
+      cover: '$public#preview',
+      views: 34,
+      likes: 5,
+      when: '2026-05-04',
+      sensitive: true,
+    );
+    final summary = item.summary;
+    expect(summary['cover'], public);
+    final restored = Entry.fromSummary(summary)!;
+    expect(restored.cover, public);
+    expect(restored.views, 34);
+    expect(restored.likes, 5);
+    expect(restored.when, item.when);
+    expect(restored.sensitive, isTrue);
+    for (final bad in [
+      null,
+      12,
+      'http://example.org/test',
+      'https://test@example.org/a',
+      '$public&Signature=secret',
+      '$public&exp=1800000000',
+      '$public&X-Amz-Credential=x',
+    ]) {
+      expect(Entry.fromSummary({...summary, 'cover': bad})!.cover, isEmpty);
+    }
+    summary.remove('cover');
+    expect(Entry.fromSummary(summary)!.cover, isEmpty);
+  });
+
   test('设置容错回退，观看记录和稍后再看按用户隔离', () async {
     SharedPreferences.setMockInitialValues({
       'preferences': jsonEncode({

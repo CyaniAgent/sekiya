@@ -16,6 +16,8 @@ import 'package:sekiya/ui/member.dart';
 import 'package:sekiya/ui/shell.dart';
 import 'package:sekiya/ui/message_row.dart';
 import 'package:sekiya/ui/cards.dart';
+import 'package:sekiya/ui/chat_quote.dart';
+import 'package:sekiya/ui/gallery.dart';
 
 import '../support.dart';
 
@@ -134,6 +136,7 @@ void main() {
     expect(find.byTooltip('引用回复'), findsNothing);
     await tester.longPress(find.text('今天去拍照吗？'));
     await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.text('撤回'), findsNothing);
     await tester.tap(find.text('引用回复'));
     await tester.pumpAndSettle();
@@ -150,13 +153,58 @@ void main() {
     await tester.pump();
     expect(writes.length, 2);
     expect(writes.last['receiver'], 42);
-    expect(writes.last['message'], r'> 今天去拍照吗？\n好呀');
+    expect(writes.last['message'], r'> [今天去拍照吗？](message-quote:3)\n\n好呀');
     sent.complete(response({}));
     await tester.pumpAndSettle();
-    expect(find.text('> 今天去拍照吗？\n好呀'), findsOneWidget);
+    expect(find.text('好呀', findRichText: true), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChatQuotePreview, '今天去拍照吗？'));
+    await tester.pumpAndSettle();
+    expect(find.text('今天去拍照吗？', findRichText: true).hitTestable(), findsNWidgets(2));
     expect(find.byTooltip('对方已读'), findsNWidgets(2));
     expect(find.byTooltip('取消引用'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('私信引用和正文分开，普通 Markdown 块不变成消息引用', (t) async {
+    const reply = r'> [被引用的消息](sekiya-quote:1)\n\n新回复正文';
+    const ordinary =
+        '> 普通 Markdown 引用\n\n**引用之外的正文**\n\n'
+        '```md\n![](https://img.example/not-an-attachment.jpg)\n```';
+    await login(
+      t,
+      (r) async => switch (r.url.path) {
+        '/api/im/conversations' => response({
+          'user_list': [
+            {'uid': 42, 'username': '橘子', 'last_message': reply},
+          ],
+        }),
+        '/api/im/conversations/42/messages' => response({
+          'message_list': [
+            {'msg_id': 3, 'sender': 42, 'content': reply},
+            {'msg_id': 2, 'sender': 42, 'content': ordinary},
+            {'msg_id': 1, 'sender': 42, 'content': '被引用的消息'},
+          ],
+        }),
+        _ => null,
+      },
+    );
+    await t.tap(find.byTooltip('消息').first);
+    await t.pumpAndSettle();
+    final inboxRow = find.widgetWithText(MessageRow, '新回复正文');
+    expect(inboxRow, findsOneWidget);
+    expect(find.textContaining('sekiya-quote:'), findsNothing);
+    await t.tap(find.descendant(of: inboxRow, matching: find.text('新回复正文')));
+    await t.pumpAndSettle();
+
+    final preview = find.byType(ChatQuotePreview);
+    expect(preview, findsOneWidget);
+    expect(t.widget<ChatQuotePreview>(preview).text, '被引用的消息');
+    expect(find.text('新回复正文', findRichText: true).hitTestable(), findsOneWidget);
+    expect(find.text('普通 Markdown 引用', findRichText: true).hitTestable(), findsOneWidget);
+    expect(find.text('引用之外的正文', findRichText: true).hitTestable(), findsOneWidget);
+    expect(find.byType(PhotoLink), findsNothing);
+    expect(find.textContaining('not-an-attachment.jpg', findRichText: true), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('最近收藏可隐藏，打开自己的主页不出现自我互动操作', (tester) async {

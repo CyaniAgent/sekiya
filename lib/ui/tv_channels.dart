@@ -4,11 +4,20 @@ import 'package:material_ui/material_ui.dart';
 /// Keep the focus history of each channel separate, including on empty pages.
 /// Hidden channels must never participate in directional traversal.
 class TvChannels extends StatefulWidget {
-  const TvChannels({required this.header, required this.pages, this.controller, super.key});
+  const TvChannels({
+    required this.header,
+    required this.pages,
+    this.controller,
+    this.channelKeys = true,
+    this.onChanged,
+    super.key,
+  });
 
   final Widget header;
   final List<Widget> pages;
   final TabController? controller;
+  final bool channelKeys;
+  final ValueChanged<int>? onChanged;
 
   static bool focusHeader(BuildContext context) =>
       context.findAncestorStateOfType<_TvChannelsState>()?._focusHeader() ?? false;
@@ -59,6 +68,7 @@ class _TvChannelsState extends State<TvChannels> {
       _index = next;
       _seen.add(next);
     });
+    widget.onChanged?.call(next);
     if (move) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _index == next && ModalRoute.isCurrentOf(context) == true) _enter();
@@ -73,7 +83,11 @@ class _TvChannelsState extends State<TvChannels> {
     if (previous != null && previous.canRequestFocus) {
       scope.requestFocus();
     } else {
-      (scope.traversalDescendants.firstOrNull ?? scope).requestFocus();
+      final descendants = scope.traversalDescendants;
+      final content = descendants
+          .where((node) => node.context?.findAncestorWidgetOfExactType<TabBar>() == null)
+          .firstOrNull;
+      (content ?? descendants.firstOrNull ?? scope).requestFocus();
     }
   }
 
@@ -116,7 +130,8 @@ class _TvChannelsState extends State<TvChannels> {
       _enter();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.channelUp || key == LogicalKeyboardKey.channelDown) {
+    if (widget.channelKeys &&
+        (key == LogicalKeyboardKey.channelUp || key == LogicalKeyboardKey.channelDown)) {
       final next = _index + (key == LogicalKeyboardKey.channelUp ? 1 : -1);
       if (event is KeyDownEvent && next >= 0 && next < widget.pages.length) {
         _tabs!.animateTo(next, duration: const Duration(milliseconds: 160));

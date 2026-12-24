@@ -34,31 +34,41 @@ class WatchColumn extends StatefulWidget {
 }
 
 class _WatchColumnState extends State<WatchColumn> {
-  bool _collapsed = false;
-  double _distance = 0;
+  double _foldedBy = 0;
+  bool _animate = false;
 
-  void _fold(bool value) {
-    _distance = 0;
-    if (_collapsed != value) setState(() => _collapsed = value);
+  @override
+  void didUpdateWidget(WatchColumn oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.height == oldWidget.height || _foldedBy == 0) return;
+    final oldRange = oldWidget.height - kToolbarHeight;
+    final newRange = widget.height - kToolbarHeight;
+    _foldedBy = oldRange > 0 && newRange > 0 ? (_foldedBy / oldRange) * newRange : 0;
   }
 
-  bool _scroll(ScrollNotification event) {
-    if (event.metrics.axis != Axis.vertical || event.depth > 1) return false;
-    if (event is ScrollStartNotification) _distance = 0;
-    final delta = switch (event) {
-      ScrollUpdateNotification(:final scrollDelta) => scrollDelta ?? 0.0,
-      OverscrollNotification(:final overscroll, dragDetails: != null) => overscroll,
-      _ => 0.0,
-    };
-    if (delta == 0) return false;
-    if (_distance.sign != delta.sign) _distance = 0;
-    _distance += delta;
-    if (!_collapsed && _distance >= 36) {
-      _fold(true);
-    } else if (_collapsed && event.metrics.extentBefore <= 2 && _distance <= -18) {
-      _fold(false);
+  void _fold(bool value) {
+    setState(() {
+      _animate = true;
+      _foldedBy = value ? widget.height - kToolbarHeight : 0;
+    });
+  }
+
+  bool _dragEnabled = false;
+
+  // ScrollPosition subtracts finger motion from the list offset. Consume the
+  // header's share here, before the list (and any pull-to-refresh) sees it.
+  double _consume(ScrollMetrics metrics, double offset) {
+    if (!mounted || !_dragEnabled || metrics.axisDirection != AxisDirection.down) return offset;
+    final remaining = offset > 0 ? (offset - metrics.extentBefore).clamp(0.0, offset) : offset;
+    final next = (_foldedBy - remaining).clamp(0.0, widget.height - kToolbarHeight);
+    final consumed = _foldedBy - next;
+    if (consumed != 0) {
+      setState(() {
+        _animate = false;
+        _foldedBy = next;
+      });
     }
-    return false;
+    return offset - consumed;
   }
 
   @override
@@ -69,14 +79,23 @@ class _WatchColumnState extends State<WatchColumn> {
     );
     final canFold = paused && !prefs.tv && widget.height > kToolbarHeight + 20;
     final restoring = context.select<Playback, bool>((p) => p.suspended || p.loading);
-    if (!canFold && !restoring) _collapsed = false;
+    final auto = prefs.on(Option.foldPaused);
+    if ((!canFold && !restoring || _dragEnabled && !auto) && _foldedBy > 0) {
+      _foldedBy = 0;
+      _animate = true;
+    }
+    final range = widget.height - kToolbarHeight;
+    _dragEnabled = canFold && auto;
+    if (range > 0 && _foldedBy > range) _foldedBy = range;
+    final behavior = ScrollConfiguration.of(context);
+    final fraction = range <= 0 ? 0.0 : (_foldedBy / range).clamp(0.0, 1.0);
     final player = widget.player(canFold ? () => _fold(true) : null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TweenAnimationBuilder<double>(
-          tween: Tween(end: _collapsed ? 1 : 0),
-          duration: prefs.timing(context, 210),
+          tween: Tween(end: fraction),
+          duration: _animate ? prefs.timing(context, 210) : Duration.zero,
           curve: Curves.easeOutCubic,
           child: player,
           builder: (context, t, child) => SizedBox(
@@ -87,22 +106,28 @@ class _WatchColumnState extends State<WatchColumn> {
                 Positioned(
                   left: 0,
                   right: 0,
-                  top: 0,
+                  bottom: 0,
                   height: widget.height,
                   child: Visibility(
                     visible: t < 1,
                     maintainState: true,
-                    child: IgnorePointer(ignoring: _collapsed, child: child),
+                    child: IgnorePointer(ignoring: t > .8, child: child),
                   ),
                 ),
                 if (t > 0)
-                  Opacity(
-                    opacity: t,
-                    child: Material(
-                      color: Theme.of(context).colorScheme.surface,
-                      child: Align(
-                        alignment: Alignment.topCenter,
-                        child: _FoldedBar(onBack: widget.onBack, onExpand: () => _fold(false)),
+                  IgnorePointer(
+                    ignoring: t <= .8,
+                    child: ExcludeSemantics(
+                      excluding: t <= .8,
+                      child: Opacity(
+                        opacity: t,
+                        child: Material(
+                          color: Theme.of(context).colorScheme.surface,
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: _FoldedBar(onBack: widget.onBack, onExpand: () => _fold(false)),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -111,13 +136,48 @@ class _WatchColumnState extends State<WatchColumn> {
           ),
         ),
         Expanded(
-          child: NotificationListener<ScrollNotification>(
-            onNotification: canFold && prefs.on(Option.foldPaused) ? _scroll : null,
+          child: ScrollConfiguration(
+            behavior: behavior.copyWith(
+              physics: _FoldPhysics(this, parent: behavior.getScrollPhysics(context)),
+            ),
             child: widget.details,
           ),
         ),
       ],
     );
+  }
+}
+
+class _FoldPhysics extends ScrollPhysics {
+  const _FoldPhysics(this.column, {super.parent});
+
+  final _WatchColumnState column;
+
+  @override
+  _FoldPhysics applyTo(ScrollPhysics? ancestor) =>
+      _FoldPhysics(column, parent: buildParent(ancestor));
+
+  bool _active(ScrollMetrics metrics) =>
+      column.mounted && column._dragEnabled && metrics.axisDirection == AxisDirection.down;
+
+  @override
+  bool shouldAcceptUserOffset(ScrollMetrics position) =>
+      _active(position) || super.shouldAcceptUserOffset(position);
+
+  @override
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) =>
+      super.applyPhysicsToUserOffset(position, column._consume(position, offset));
+
+  @override
+  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
+    // A fling that ends midway through the header must not start moving the list.
+    if (_active(position) &&
+        velocity > 0 &&
+        !position.outOfRange &&
+        column._foldedBy < column.widget.height - kToolbarHeight) {
+      return null;
+    }
+    return super.createBallisticSimulation(position, velocity);
   }
 }
 

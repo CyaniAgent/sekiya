@@ -38,15 +38,16 @@ class PlayerControlButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tv = context.select<Preferences, bool>((prefs) => prefs.tv);
+    final size = tv ? 56.0 : 44.0;
     return IconButton(
       tooltip: label,
-      onPressed: onPressed,
+      onPressed: context.touchAction(onPressed),
       focusNode: focusNode,
       iconSize: tv ? iconSize + 5 : iconSize,
       style:
           IconButton.styleFrom(
             foregroundColor: Colors.white,
-            minimumSize: Size.square(tv ? 56 : 44),
+            minimumSize: Size.square(size),
             padding: EdgeInsets.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             visualDensity: VisualDensity.standard,

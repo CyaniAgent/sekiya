@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -9,19 +10,39 @@ import 'package:provider/provider.dart';
 import 'package:sekiya/data/accounts.dart';
 import 'package:sekiya/data/offline.dart';
 import 'package:sekiya/data/preferences.dart';
+import 'package:sekiya/domain/content.dart';
+import 'package:sekiya/l10n/strings.dart';
+import 'package:sekiya/player/playback.dart';
+import 'package:sekiya/player/surface.dart';
 import 'package:sekiya/player/watch.dart';
+import 'package:sekiya/ui/account_switcher.dart';
+import 'package:sekiya/ui/composer.dart';
+import 'package:sekiya/ui/conversation.dart';
+import 'package:sekiya/ui/core.dart';
+import 'package:sekiya/ui/creator_editor.dart';
 import 'package:sekiya/ui/login.dart';
 import 'package:sekiya/ui/member.dart';
 import 'package:sekiya/ui/profile.dart';
+import 'package:sekiya/ui/saved_images.dart';
+import 'package:sekiya/ui/settings.dart';
 import 'package:sekiya/ui/shell.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support.dart';
 
-Future<void> submitLogin(WidgetTester tester, {bool syncLive = false}) async {
+Future<void> submitLogin(WidgetTester tester, {bool syncLive = true}) async {
   final fields = find.byType(TextFormField);
   await tester.enterText(fields.first, ' 72 ');
   await tester.enterText(fields.last, 'demo-password');
-  if (syncLive) await tester.tap(find.text('同时登录 otoo.live'));
+  final link = find.byType(CheckboxListTile);
+  if (link.evaluate().isNotEmpty) {
+    final checkbox = tester.widget<CheckboxListTile>(link);
+    if (checkbox.onChanged != null && checkbox.value != syncLive) {
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await tester.pump();
+    }
+  }
   final submit = find.widgetWithText(FilledButton, '登录');
   await tester.ensureVisible(submit);
   await tester.tap(submit);
@@ -45,6 +66,13 @@ void main() {
   const user = {
     'user': {'uid': 72, 'username': '直播用户'},
   };
+  Map<String, dynamic> liveRecord({String? active, required Map<String, String> accounts}) => {
+    'active': active,
+    'accounts': accounts,
+  };
+  String savedLive({String? active, required Map<String, String> accounts}) =>
+      'sekiya-live-v1:${jsonEncode(liveRecord(active: active, accounts: accounts))}';
+  final saved72 = savedLive(active: '72', accounts: {'72': 'demo-live'});
 
   http.Response authResponse(http.Request req) => response(switch (req.url.path) {
     '/api/auth/login' when req.url.host == 'otoo.live' => {'session_token': 'demo-live'},
@@ -58,6 +86,424 @@ void main() {
     _ => {
       'video_list': [video(1)],
     },
+  });
+
+  http.Response multiAccountResponse(http.Request req, {int? liveStatus, String? liveUid}) {
+    final live = req.url.host == 'otoo.live';
+    if (req.url.path == '/api/auth/login') {
+      final uid = (jsonDecode(req.body) as Map)['uid_email'];
+      return response(live ? {'session_token': 'live-$uid'} : {'uid': uid, 'token': 'main-$uid'});
+    }
+    if (req.url.path == '/api/auth/me') {
+      if (liveStatus != null) return http.Response('{"status":"error"}', liveStatus);
+      final uid = liveUid ?? req.headers['Authorization']!.split('-').last;
+      return response({
+        'user': {'uid': uid, 'username': '直播 $uid'},
+      });
+    }
+    if (req.url.path == '/api/profile') {
+      final uid = req.url.queryParameters['token']!.split('-').last;
+      return response({
+        'uid': uid,
+        'username': '主站 $uid',
+        'avatar_url': 'https://example.org/a.jpg',
+      });
+    }
+    return response({});
+  }
+
+  test('默认切换对应直播账号，可关闭；未登录同 UID 时不带入旧身份，重启也不会', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final client = fakeApi(handler: (req) async => multiAccountResponse(req));
+    addTearDown(client.close);
+    final a = Accounts(client);
+    addTearDown(a.dispose);
+    await a.login(Site.main, '7', 'unused', remember: true, alsoLive: true);
+    await a.login(Site.main, '9', 'unused', remember: true, add: true, followLive: false);
+    expect(a.profile(Site.live)?.uid, '7');
+    await a.login(Site.main, '8', 'unused', remember: true, add: true, alsoLive: true);
+    expect(a.owner, '8');
+    expect(a.profile(Site.live)?.uid, '8');
+    await a.switchTo('7', followLive: false);
+    expect(a.owner, '7');
+    expect(client.liveToken, 'live-8');
+    await a.switchTo('8');
+    await a.switchTo('7');
+    expect(a.profile(Site.live)?.uid, '7');
+    await a.switchTo('9');
+    expect(a.owner, '9');
+    expect(a.profile(Site.live), isNull);
+    expect(client.liveToken, isNull);
+    expect(
+      await storage.read(key: key),
+      savedLive(active: '9', accounts: {'7': 'live-7', '8': 'live-8'}),
+    );
+    final b = Accounts(client);
+    addTearDown(b.dispose);
+    await b.restore();
+    expect(b.owner, '9');
+    expect(b.profile(Site.live), isNull);
+    await b.switchTo('8');
+    expect(b.profile(Site.live)?.uid, '8');
+  });
+
+  test('跟随验证暂时失败保留重试，401 只删除该 UID，错误 UID 不激活', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    int? status;
+    String? wrongUid;
+    final client = fakeApi(
+      handler: (req) async => multiAccountResponse(req, liveStatus: status, liveUid: wrongUid),
+    );
+    addTearDown(client.close);
+    final a = Accounts(client);
+    addTearDown(a.dispose);
+    await a.login(Site.main, '7', 'unused', remember: true, alsoLive: true);
+    await a.login(Site.main, '8', 'unused', remember: true, add: true, alsoLive: true);
+    status = 503;
+    await a.switchTo('7');
+    expect(a.owner, '7');
+    expect(a.issue(Site.live), contains('服务暂不可用'));
+    expect(client.liveToken, isNull);
+    expect(a.canResumeLive, isTrue);
+    status = 401;
+    await a.resumeLive();
+    expect(a.canResumeLive, isFalse);
+    expect(a.issue(Site.live), contains('过期'));
+    expect(await storage.read(key: key), savedLive(accounts: {'8': 'live-8'}));
+    status = null;
+    wrongUid = '7';
+    await a.switchTo('8');
+    expect(a.owner, '8');
+    expect(client.liveToken, isNull);
+    expect(a.issue(Site.live), contains('UID 不一致'));
+  });
+
+  test('旧直播会话在验证失败后跨重启保留，识别真实 UID 但不激活不匹配账号', () async {
+    FlutterSecureStorage.setMockInitialValues({key: 'live-7'});
+    int? status = 503;
+    final client = fakeApi(handler: (req) async => multiAccountResponse(req, liveStatus: status));
+    addTearDown(client.close);
+    final a = Accounts(client);
+    addTearDown(a.dispose);
+    await a.restore(autoLive: false);
+    await a.login(Site.main, '7', 'unused', remember: true);
+    await a.login(Site.main, '8', 'unused', remember: true, add: true);
+    expect(a.owner, '8');
+    expect(a.canResumeLive, isTrue);
+    expect(await storage.read(key: key), contains('"legacy":"live-7"'));
+    final b = Accounts(client);
+    addTearDown(b.dispose);
+    status = null;
+    await b.restore();
+    expect(b.owner, '8');
+    expect(b.profile(Site.live), isNull);
+    expect(b.canResumeLive, isFalse);
+    expect(await storage.read(key: key), savedLive(active: '8', accounts: {'7': 'live-7'}));
+    await b.switchTo('7');
+    expect(client.liveToken, 'live-7');
+  });
+
+  testWidgets('快切只列账号，在设置关闭跟随后切主站保留直播身份并保存偏好', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final client = fakeApi(handler: (req) async => multiAccountResponse(req));
+    await mountApp(tester, client: client);
+    final context = tester.element(find.byType(Shell));
+    final a = context.read<Accounts>();
+    await a.login(Site.main, '7', 'unused', remember: true, alsoLive: true);
+    await a.login(Site.main, '8', 'unused', remember: true, add: true, alsoLive: true);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('我的'));
+    await tester.pumpAndSettle();
+    await accountSettings(tester);
+    final follow = find.widgetWithText(SwitchListTile, 'otoo.live 跟随 OTTOhub 切换');
+    await tester.ensureVisible(follow);
+    expect(tester.widget<SwitchListTile>(follow).value, isTrue);
+    await tester.tap(follow);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(follow).value, isFalse);
+    final stored = Preferences(await SharedPreferences.getInstance(), tv: false);
+    addTearDown(stored.dispose);
+    expect(stored.on(Option.followLiveAccount), isFalse);
+    for (var i = 0; i < 2; i++) {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+    final sheet = showAccountSwitcher(context);
+    await tester.pumpAndSettle();
+    expect(find.byType(SwitchListTile), findsNothing);
+    expect(find.text('无痕浏览'), findsNothing);
+    expect(find.text('添加账号'), findsNothing);
+    expect(find.textContaining('直播 8 ·'), findsNothing);
+    expect(find.byKey(const ValueKey('account-8')), findsOneWidget);
+    final row = find.byKey(const ValueKey('account-7'));
+    await tester.ensureVisible(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await sheet;
+    expect(a.owner, '7');
+    expect(a.profile(Site.live)?.uid, '8');
+  });
+
+  testWidgets('直播聊天没有切号入口，从账号管理切换时保护主站图片、草稿和当前播放器', (t) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    int? status;
+    final client = fakeApi(
+      handler: (request) async {
+        if (request.url.path == '/api/live/list') {
+          return response({
+            'list': [
+              {
+                'uuid': 'sample',
+                'owner_uid': 42,
+                'title': '直播',
+                'online': true,
+                'hls': 'https://example.org/room.m3u8',
+              },
+            ],
+          });
+        }
+        if (request.url.path.endsWith('/danmaku')) {
+          return response({'bid': 12, 'list': <Object>[]});
+        }
+        return multiAccountResponse(request, liveStatus: status);
+      },
+    );
+    await mountApp(t, client: client);
+    final shell = t.element(find.byType(Shell));
+    final accounts = shell.read<Accounts>();
+    final l = shell.l10n;
+    await accounts.login(Site.main, '7', 'unused', remember: true, alsoLive: true);
+    await accounts.login(Site.main, '8', 'unused', remember: true, add: true, alsoLive: true);
+    await t.pumpAndSettle();
+    shell.read<Shelf>().toggleImage('https://img.test/live.jpg', sticker: true);
+    unawaited(watch(shell, const Entry(kind: Kind.live, id: 'sample', title: '直播')));
+    await t.pumpAndSettle();
+    final player = shell.read<Playback>().controller;
+    await t.tap(find.text(l.liveChat));
+    await t.pumpAndSettle();
+    expect(find.byTooltip(l.switchAccount), findsNothing);
+    expect(find.byTooltip(l.insertImage), findsOneWidget);
+    await t.tap(find.byTooltip(l.stickers));
+    await t.pumpAndSettle();
+    await t.tap(find.descendant(of: find.byType(StickerPicker), matching: find.byType(Photo)));
+    await t.pumpAndSettle();
+    String draft() => t.widget<TextField>(find.byType(TextField)).controller!.text;
+    expect(draft(), '![](https://img.test/live.jpg)');
+    Future<void> select(String uid) async {
+      unawaited(openPage<void>(shell, const SettingsPage()));
+      await t.pumpAndSettle();
+      await t.tap(find.text(l.accounts));
+      await t.pumpAndSettle();
+      final switcher = find.widgetWithText(ListTile, l.switchAccount);
+      await t.ensureVisible(switcher);
+      await t.tap(switcher);
+      await t.pumpAndSettle();
+      final entry = find.byKey(ValueKey('account-$uid'));
+      await t.ensureVisible(entry);
+      await t.tap(entry);
+      await t.pumpAndSettle();
+      if (status != null) {
+        expect(find.byType(AccountSwitcher), findsOneWidget);
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      }
+      expect(find.byType(AccountSwitcher), findsNothing);
+      for (var i = 0; i < 2; i++) {
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      }
+      expect(find.byTooltip(l.switchAccount), findsNothing);
+      expect(accounts.owner, '8');
+      expect(shell.read<Playback>().controller, same(player));
+    }
+
+    status = 503;
+    await select('7');
+    expect(accounts.profile(Site.live)?.uid, '8');
+    expect(draft(), '![](https://img.test/live.jpg)');
+    status = null;
+    await select('7');
+    expect(accounts.profile(Site.live)?.uid, '7');
+    expect(draft(), isEmpty);
+    expect(find.byTooltip(l.stickers), findsNothing);
+    expect(find.byTooltip(l.insertImage), findsNothing);
+    await t.enterText(find.byType(TextField), '七的直播草稿');
+    await select('8');
+    expect(accounts.profile(Site.live)?.uid, '8');
+    expect(draft(), '![](https://img.test/live.jpg)');
+    await accounts.logout(Site.live);
+    await t.pumpAndSettle();
+    expect(shell.read<SessionDrafts>().live('8'), isEmpty);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('用户关闭默认联登后，登录页不预选，但仍可勾选当次联登', (tester) async {
+    await mountApp(tester, values: {'preferences': '{"signInLiveTogether":false}'});
+    final pending = signIn(tester.element(find.byType(Shell)));
+    await tester.pumpAndSettle();
+    final link = find.byType(CheckboxListTile);
+    expect(tester.widget<CheckboxListTile>(link).value, isFalse);
+    await tester.ensureVisible(link);
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(link).value, isTrue);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(await pending, isFalse);
+  });
+
+  for (final chat in [true, false]) {
+    testWidgets('${chat ? "私信" : "新动态"}切号隔离草稿，切回可恢复，退出后清理且不写盘', (t) async {
+      FlutterSecureStorage.setMockInitialValues({});
+      await mountApp(
+        t,
+        client: fakeApi(
+          handler: (req) async {
+            if (req.url.path.startsWith('/api/im/')) return response({'message_list': <Object>[]});
+            return multiAccountResponse(req);
+          },
+        ),
+      );
+      final shell = t.element(find.byType(Shell));
+      final accounts = shell.read<Accounts>();
+      final l = shell.l10n;
+      await accounts.login(Site.main, '7', 'unused', remember: true);
+      await accounts.login(Site.main, '8', 'unused', remember: true, add: true);
+      await t.pumpAndSettle();
+      if (chat) {
+        unawaited(openConversation(shell, '42', '朋友', ''));
+      } else {
+        unawaited(
+          openPage<void>(shell, const CreatorEditor(owner: '8', video: false, cloud: false)),
+        );
+      }
+      await t.pumpAndSettle();
+      final editor = find.widgetWithText(TextField, chat ? l.messageHint : l.postBody);
+      String draft() => t.widget<TextField>(editor).controller!.text;
+      Future<void> select(String uid) async {
+        if (chat) {
+          expect(find.byTooltip(l.switchAccount), findsNothing);
+          await accounts.switchTo(uid);
+          await t.pumpAndSettle();
+          expect(accounts.owner, uid);
+          return;
+        }
+        final button = find.byTooltip(l.switchAccount);
+        await t.ensureVisible(button);
+        await t.tap(button);
+        await t.pumpAndSettle();
+        final row = find.byKey(ValueKey('account-$uid'));
+        await t.ensureVisible(row);
+        await t.tap(row);
+        await t.pumpAndSettle();
+        expect(accounts.owner, uid);
+        expect(find.byType(AccountSwitcher), findsNothing);
+      }
+
+      await t.enterText(editor, '八的未发草稿');
+      await select('7');
+      expect(draft(), isEmpty);
+      await t.enterText(editor, '七的未发草稿');
+      await select('8');
+      expect(draft(), '八的未发草稿');
+      await select('7');
+      expect(draft(), '七的未发草稿');
+      await accounts.logout(Site.main);
+      await t.pumpAndSettle();
+      await accounts.login(Site.main, '7', 'unused', remember: true);
+      await t.pumpAndSettle();
+      expect(draft(), isEmpty);
+      final store = await SharedPreferences.getInstance();
+      for (final key in store.getKeys()) {
+        expect(store.get(key).toString(), isNot(contains('未发草稿')));
+      }
+    });
+  }
+
+  testWidgets('视频评论与弹幕编辑时暂停，换账号不带走另一个账号的草稿', (t) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final playbackTokens = <String?>[];
+    final writes = <Map<String, dynamic>>[];
+    final videoBackend = await mountApp(
+      t,
+      client: fakeApi(
+        handler: (req) async {
+          if (req.url.path == '/api/video/1') {
+            playbackTokens.add(req.url.queryParameters['token']);
+            return response(video(1));
+          }
+          if (req.url.path == '/api/danmaku' && req.method == 'POST') {
+            writes.add(jsonDecode(req.body) as Map<String, dynamic>);
+            return response({});
+          }
+          if (req.url.path.startsWith('/api/auth/') || req.url.path == '/api/profile') {
+            return multiAccountResponse(req);
+          }
+          return response({
+            'video_list': [video(1)],
+          });
+        },
+      ),
+    );
+    final shell = t.element(find.byType(Shell));
+    final accounts = shell.read<Accounts>();
+    final l = shell.l10n;
+    await accounts.login(Site.main, '7', 'unused', remember: true);
+    await accounts.login(Site.main, '8', 'unused', remember: true, add: true);
+    await t.pumpAndSettle();
+    await t.tap(find.text('片段 1'));
+    await t.pumpAndSettle();
+    final editor = find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField));
+    String draft() => t.widget<TextField>(editor).controller!.text;
+    Future<void> switchTo(String uid) async {
+      await t.tap(find.byTooltip(l.switchAccount));
+      await t.pumpAndSettle();
+      final row = find.byKey(ValueKey('account-$uid'));
+      await t.ensureVisible(row);
+      await t.tap(row);
+      await t.pumpAndSettle();
+      expect(accounts.owner, uid);
+    }
+
+    for (final bullet in [false, true]) {
+      final surface = t.element(find.byType(PlayerSurface));
+      final player = surface.read<Playback>();
+      final item = player.item!;
+      await player.setPlaying(true);
+      await player.seek(const Duration(seconds: 17));
+      await t.pumpAndSettle();
+      final editorContext = t.element(find.byType(PlayerSurface));
+      if (bullet) {
+        unawaited(writeBullet(editorContext, item));
+      } else {
+        unawaited(writeComment(editorContext, item));
+      }
+      await t.pumpAndSettle();
+      expect(videoBackend.playing, isFalse);
+      expect(draft(), isEmpty);
+      await t.enterText(editor, '账号八的草稿');
+      await switchTo('7');
+      expect(draft(), isEmpty);
+      expect(player.position.inSeconds, 17);
+      expect(playbackTokens.last, 'main-7');
+      await t.enterText(editor, '账号七的草稿');
+      await switchTo('8');
+      expect(draft(), '账号八的草稿');
+      expect(playbackTokens.last, 'main-8');
+      if (bullet) {
+        await t.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text(l.send)));
+      } else {
+        await t.tap(
+          find.descendant(of: find.byType(BottomSheet), matching: find.byTooltip(l.close)),
+        );
+      }
+      await t.pumpAndSettle();
+      expect(videoBackend.playing, isFalse);
+      expect(find.byType(PlayerSurface), findsOneWidget);
+    }
+    expect(writes.single, containsPair('token', 'main-8'));
+    expect(writes.single, containsPair('text', '账号八的草稿'));
+    expect(writes.single, containsPair('time', 17));
   });
 
   test('添加、切换、退出和恢复多账号，过期或错误身份不影响当前会话', () async {
@@ -143,7 +589,7 @@ void main() {
     expect(await storage.read(key: mainKey), isNull);
   });
 
-  testWidgets('勾选同步登录只输入一次，两站独立验证和保存，退出主站后还原游客记录', (tester) async {
+  testWidgets('默认联登只输入一次，两站独立验证和保存，退出主站后还原游客记录', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     final requests = <http.Request>[];
     final client = fakeApi(
@@ -159,14 +605,14 @@ void main() {
     profileContext().read<Shelf>().search('仅游客可见');
     await tester.tap(find.text('登录 OTTOhub'));
     await tester.pumpAndSettle();
-    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isFalse);
-    await submitLogin(tester, syncLive: true);
+    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isTrue);
+    await submitLogin(tester);
     expect(find.text('主站用户'), findsOneWidget);
     expect(find.byType(LiveAccountTile), findsNothing);
     expect(find.text('已登录 OTTOhub 和 otoo.live'), findsOneWidget);
     expect(profileContext().read<Shelf>().queries, isEmpty);
     expect(profileContext().read<Downloads>().owner, '72');
-    expect(await storage.readAll(), {mainKey: 'demo-main', key: 'demo-live'});
+    expect(await storage.readAll(), {mainKey: 'demo-main', key: saved72});
     final posts = requests.where((req) => req.method == 'POST').toList();
     expect(posts, hasLength(2));
     expect(posts.first.url.host, endsWith('ottohub.cn'));
@@ -198,10 +644,10 @@ void main() {
     expect(find.text('直播用户'), findsOneWidget);
     expect(profileContext().read<Shelf>().queries, ['仅游客可见']);
     expect(profileContext().read<Downloads>().owner, 'guest');
-    expect(await storage.readAll(), {key: 'demo-live'});
+    expect(await storage.readAll(), {key: saved72});
   });
 
-  testWidgets('播放页发起登录后继续同一视频，刷新收藏状态，不自动提交互动', (tester) async {
+  testWidgets('播放页发起登录会暂停，返回同一视频并刷新收藏状态，不自动提交互动', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     final requests = <http.Request>[];
     final client = fakeApi(
@@ -215,17 +661,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('冷藏'));
     await tester.pumpAndSettle();
-    await submitLogin(tester);
+    await submitLogin(tester, syncLive: false);
     expect(find.byType(WatchPage), findsOneWidget);
     expect(video.created, 1);
-    expect(video.playing, isTrue);
+    expect(video.playing, isFalse);
     expect(find.text('已冷藏'), findsOneWidget);
     expect(requests.where((req) => req.method == 'POST').map((r) => r.url.path), [
       '/api/auth/login',
     ]);
   });
 
-  testWidgets('从我的收藏登录后留在原页，返回仍是个人中心，默认只登录主站', (tester) async {
+  testWidgets('从我的收藏可取消当次联登，登录后留在原页，返回仍是个人中心', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     final requests = <http.Request>[];
     final client = fakeApi(
@@ -241,7 +687,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('登录'));
     await tester.pumpAndSettle();
-    await submitLogin(tester);
+    await submitLogin(tester, syncLive: false);
     expect(requests.where((r) => r.url.host == 'otoo.live'), isEmpty);
     expect(client.token, 'demo-main');
     expect(find.text('我的冷藏'), findsOneWidget);
@@ -254,7 +700,11 @@ void main() {
   });
 
   testWidgets('小窗不遮挡登录，键盘弹出后能滚动勾选，取消登录恢复小窗', (tester) async {
-    final video = await mountApp(tester, size: const Size(320, 640));
+    final video = await mountApp(
+      tester,
+      size: const Size(320, 640),
+      values: {'preferences': '{"back":0}'},
+    );
     await tester.tap(find.text('片段 1'));
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
@@ -269,7 +719,7 @@ void main() {
     await tester.ensureVisible(check);
     await tester.tap(check);
     await tester.pumpAndSettle();
-    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isTrue);
+    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isFalse);
     tester.view.resetViewInsets();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -297,7 +747,7 @@ void main() {
     expect(tester.getRect(check).contains(FocusManager.instance.primaryFocus!.rect.center), isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
-    expect(tester.widget<CheckboxListTile>(check).value, isTrue);
+    expect(tester.widget<CheckboxListTile>(check).value, isFalse);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(await result, isFalse);
@@ -438,7 +888,7 @@ void main() {
     final first = Accounts(client);
     await first.login(Site.live, '72', 'demo-password', remember: true);
     expect(first.profile(Site.live)?.uid, '72');
-    expect(await storage.readAll(), {key: 'demo-live'});
+    expect(await storage.readAll(), {key: saved72});
     first.dispose();
     client.otooLive.clearSession();
     requests.clear();
