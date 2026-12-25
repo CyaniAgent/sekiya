@@ -20,6 +20,7 @@ import 'creator_editor.dart';
 import 'discovery.dart';
 import 'feed_layout.dart';
 import 'feed_model.dart';
+import 'feed_prediction.dart';
 import 'following.dart';
 import 'login.dart';
 import 'message_row.dart';
@@ -32,26 +33,11 @@ import 'tv_channels.dart';
 // A repeated navigation tap applies only to the visible feed, including
 // the selected subcategory inside Sections. Kept-alive siblings keep their offset.
 class _FeedRetap extends InheritedWidget {
-  const _FeedRetap(this.serial, this.active, {required super.child});
+  const _FeedRetap(this.serial, {required super.child});
   final int serial;
-  final bool active;
 
   static _FeedRetap? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_FeedRetap>();
-
-  static Widget tab(int index, Widget child, {int? serial, TabController? controller}) => Builder(
-    key: child.key,
-    builder: (context) {
-      final parent = of(context);
-      if (serial == null && parent == null) return child;
-      final tabs = controller ?? DefaultTabController.maybeOf(context);
-      return _FeedRetap(
-        serial ?? parent!.serial,
-        (parent?.active ?? true) && (index < 0 || tabs?.index == index),
-        child: child,
-      );
-    },
-  );
 
   @override
   bool updateShouldNotify(_FeedRetap oldWidget) => serial != oldWidget.serial;
@@ -81,22 +67,16 @@ class FeedTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget page(int i) {
       final feed = feeds[i];
-      final view = feed == Feed.popular && argument.isEmpty
+      return feed == Feed.popular && argument.isEmpty
           ? const _PopularPeriods(key: ValueKey(Feed.popular))
           : FeedView(feed, argument: argument, tab: i, key: ValueKey((feed, argument)));
-      if (tv || retap == null) return view;
-      return _FeedRetap.tab(
-        feeds.length == 1 ? -1 : i,
-        view,
-        serial: retap,
-        controller: controller,
-      );
     }
 
     final timeline = feeds.every(Feed.timeline.contains);
     final explore = feeds.every(Feed.explore.contains);
     final search = feeds.every(Feed.search.contains);
-    if (feeds.length == 1 && !timeline && !explore) return page(0);
+    Widget wrap(Widget child) => tv || retap == null ? child : _FeedRetap(retap!, child: child);
+    if (feeds.length == 1 && !timeline && !explore) return wrap(page(0));
     final section = timeline || explore || search;
     final scale = MediaQuery.textScalerOf(context);
     final header = LayoutBuilder(
@@ -215,8 +195,8 @@ class FeedTabs extends StatelessWidget {
         child: content,
       ),
     );
-    if (controller != null) return frame;
-    return DefaultTabController(length: feeds.length, initialIndex: initial, child: frame);
+    if (controller != null) return wrap(frame);
+    return wrap(DefaultTabController(length: feeds.length, initialIndex: initial, child: frame));
   }
 }
 
@@ -235,8 +215,8 @@ class _PopularPeriods extends StatelessWidget {
       ],
     );
     final pages = [
-      for (final (i, days) in ['7', '30', '90'].indexed)
-        _FeedRetap.tab(i, FeedView(Feed.popular, argument: days, key: ValueKey(days))),
+      for (final days in ['7', '30', '90'])
+        FeedView(Feed.popular, argument: days, key: ValueKey(days)),
     ];
     return DefaultTabController(
       length: pages.length,
@@ -287,7 +267,7 @@ class _Sections extends StatelessWidget {
         ],
       ),
     );
-    final pages = [for (final (i, tab) in tabs.indexed) _FeedRetap.tab(i, panel(tab))];
+    final pages = tabs.map(panel).toList();
     return DefaultTabController(
       length: tabs.length,
       child: context.read<Preferences>().tv
@@ -399,10 +379,16 @@ class FeedList extends StatefulWidget {
   State<FeedList> createState() => _FeedListState();
 }
 
-class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin {
+class _FeedListState extends State<FeedList>
+    with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
   @override
   bool get wantKeepAlive => true;
   final scroll = ScrollController();
+  final _prediction = FeedPrediction();
+  final _clock = Stopwatch()..start();
+  FeedModel? _model;
+  int? _session;
+  bool _foreground = true, _visible = true;
   final Map<int, FocusNode> _nodes = {};
   int _active = 0;
   int? _preferredColumn;
@@ -413,7 +399,21 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
   @override
   void initState() {
     super.initState();
-    scroll.addListener(_load);
+    final binding = WidgetsBinding.instance;
+    _foreground =
+        binding.lifecycleState == null || binding.lifecycleState == AppLifecycleState.resumed;
+    binding.addObserver(this);
+  }
+
+  void _cancelPrediction() {
+    _prediction.reset();
+    _model?.cancelPreload();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (!_foreground) _cancelPrediction();
   }
 
   int? _lastRetap;
@@ -421,12 +421,16 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final selected = TouchTabPages.activeOf(context);
+    final current = ModalRoute.isCurrentOf(context) ?? true;
+    _visible = TickerMode.valuesOf(context).enabled && current && selected;
+    if (!_visible) _cancelPrediction();
     final event = _FeedRetap.of(context);
     final previous = _lastRetap;
     _lastRetap = event?.serial;
-    if (event == null || !event.active || previous == null || previous == event.serial) return;
+    if (event == null || !_visible || previous == null || previous == event.serial) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || widget.nested || ModalRoute.isCurrentOf(context) != true) return;
+      if (!mounted || widget.nested || !_visible) return;
       final prefs = context.read<Preferences>();
       if (scroll.hasClients && scroll.offset > 1) {
         _toTop(prefs);
@@ -446,25 +450,42 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
     }
   }
 
-  void _load() {
-    if (!scroll.hasClients || !mounted) return;
-    final model = context.read<FeedModel>();
-    _approachEnd(model, scroll.position);
-  }
-
-  void _approachEnd(FeedModel model, ScrollMetrics metrics) {
-    if (model.error != null || !model.more || model.busy) return;
-    final prefs = context.read<Preferences>();
-    if (!prefs.on(Option.preloadPage) || prefs.on(Option.privateMode)) {
-      model.cancelPreload();
-    } else if (metrics.extentBefore > 0 && metrics.extentAfter < metrics.viewportDimension * 2.5) {
-      model.preload();
+  bool _onScroll(ScrollNotification event) {
+    final metrics = event.metrics;
+    if (event.depth != 0 || metrics.axis != Axis.vertical || !_visible || !_foreground) {
+      return false;
     }
-    if (metrics.extentAfter < 450) model.next();
+    if (event is ScrollEndNotification) _prediction.reset();
+    if (event is! ScrollUpdateNotification) return false;
+    final model = _model!;
+    if (model.error != null || !model.more || model.busy) return false;
+    // Only count motion inside the list. Crossing the end in one frame
+    // still requests a page; springing back from either edge does not.
+    double bound(double p) => p.clamp(metrics.minScrollExtent, metrics.maxScrollExtent);
+    final before = metrics.pixels - (event.scrollDelta ?? 0);
+    final demand = _prediction.update(
+      now: _clock.elapsed,
+      delta: bound(metrics.pixels) - bound(before),
+      viewport: metrics.viewportDimension,
+      remaining: metrics.extentAfter,
+    );
+    switch (demand) {
+      case PageDemand.none:
+        break;
+      case PageDemand.preload:
+        final prefs = context.read<Preferences>();
+        if (prefs.on(Option.preloadPage) && !prefs.on(Option.privateMode)) model.preload();
+      case PageDemand.next:
+        _prediction.reset();
+        model.next();
+    }
+    return false;
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _cancelPrediction();
     for (final node in _nodes.values) {
       node.dispose();
     }
@@ -565,6 +586,15 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
     super.build(context);
     final prefs = context.watch<Preferences>();
     final model = context.watch<FeedModel>();
+    final session = context.select<Accounts, int>((a) => a.sessionVersion);
+    if (model != _model ||
+        session != _session ||
+        !prefs.on(Option.preloadPage) ||
+        prefs.on(Option.privateMode)) {
+      _cancelPrediction();
+    }
+    _model = model;
+    _session = session;
     final feed = model.query.feed;
     final applyRules = switch (feed) {
       Feed.recommended ||
@@ -896,10 +926,11 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
               SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 8)),
           ],
         );
-        final refresh = RefreshIndicator(
-          onRefresh: widget.onRefresh ?? model.refresh,
+        final list = NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
           child: content,
         );
+        final refresh = RefreshIndicator(onRefresh: widget.onRefresh ?? model.refresh, child: list);
         if (inbox && tv) {
           return Column(
             children: [
@@ -921,17 +952,7 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
           onKeyEvent: tv && grid
               ? (_, event) => _direction(event, columns, extent + spacing, items.length)
               : null,
-          child: widget.nested
-              ? NotificationListener<ScrollUpdateNotification>(
-                  onNotification: (event) {
-                    if (event.depth == 0 && event.metrics.axis == Axis.vertical) {
-                      _approachEnd(model, event.metrics);
-                    }
-                    return false;
-                  },
-                  child: content,
-                )
-              : refresh,
+          child: widget.nested ? list : refresh,
         );
       },
     );

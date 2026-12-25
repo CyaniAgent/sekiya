@@ -4032,10 +4032,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mdRedo => '重做编辑';
 
   @override
-  String get preloadPage => '预加载下一页';
+  String get preloadPage => '预测性加载';
 
   @override
-  String get preloadPageHelp => '浏览列表时提前获取下一页内容，可能增加流量消耗';
+  String get preloadPageHelp => '按滚动速度为公开列表预加载下一页，可能增加流量消耗。无痕浏览时停用。';
 
   @override
   String get messageBadge => '消息入口角标';

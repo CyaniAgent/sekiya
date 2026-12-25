@@ -38,6 +38,9 @@ class Library {
   int _epoch = 0;
   int? _session;
   bool _private = false;
+  // A speculative page must never outlive its account or privacy context.
+  int? get preloadEpoch => _private ? null : _epoch;
+
   void setSession(int version, {required bool private}) {
     if (_session != version || _private != private) clearPages();
     _session = version;

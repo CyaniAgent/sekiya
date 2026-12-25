@@ -7686,13 +7686,13 @@ abstract class AppLocalizations {
   /// No description provided for @preloadPage.
   ///
   /// In zh, this message translates to:
-  /// **'预加载下一页'**
+  /// **'预测性加载'**
   String get preloadPage;
 
   /// No description provided for @preloadPageHelp.
   ///
   /// In zh, this message translates to:
-  /// **'浏览列表时提前获取下一页内容，可能增加流量消耗'**
+  /// **'按滚动速度为公开列表预加载下一页，可能增加流量消耗。无痕浏览时停用。'**
   String get preloadPageHelp;
 
   /// No description provided for @messageBadge.

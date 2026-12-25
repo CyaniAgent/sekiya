@@ -4146,10 +4146,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mdRedo => 'Redo edit';
 
   @override
-  String get preloadPage => 'Preload the next page';
+  String get preloadPage => 'Predictive loading';
 
   @override
-  String get preloadPageHelp => 'Fetch the next page as you browse. May use additional data.';
+  String get preloadPageHelp =>
+      'Preload the next page of public lists based on scroll speed. May use more data. Off in incognito mode.';
 
   @override
   String get messageBadge => 'Message badge';

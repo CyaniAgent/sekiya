@@ -29,9 +29,7 @@ class FeedModel extends ChangeNotifier {
   OttohubCancellationToken? _request;
 
   bool _failedRefresh = false;
-  OttohubCancellationToken? _prefetch;
-  Future<PageData?>? _ahead;
-  DateTime? _started;
+  ({int epoch, Stopwatch age, OttohubCancellationToken token, Future<PageData?> page})? _ahead;
 
   /// Paint the last public page immediately and revalidate in the background.
   Future<void> open({required bool cache}) {
@@ -41,7 +39,9 @@ class FeedModel extends ChangeNotifier {
   }
 
   void preload() {
-    if (_ahead != null ||
+    final epoch = library.preloadEpoch;
+    if (epoch == null ||
+        _ahead != null ||
         busy ||
         !more ||
         error != null ||
@@ -63,24 +63,26 @@ class FeedModel extends ChangeNotifier {
         }.contains(query.feed)) {
       return;
     }
-    final token = _prefetch = OttohubCancellationToken();
-    _started = DateTime.now();
-    _ahead = _prepare(_offset, token);
+    final token = OttohubCancellationToken();
+    _ahead = (
+      epoch: epoch,
+      age: Stopwatch()..start(),
+      token: token,
+      page: _prepare(_offset, token),
+    );
   }
 
   Future<PageData?> _prepare(int offset, OttohubCancellationToken token) async {
     try {
-      return await library.load(query, offset, token);
+      return await library.load(query, offset, token, parent: parent, ascending: ascending);
     } on Exception {
       return null;
     }
   }
 
   void cancelPreload() {
-    _prefetch?.cancel();
-    _prefetch = null;
+    _ahead?.token.cancel();
     _ahead = null;
-    _started = null;
   }
 
   Future<void> refresh() => _fetch(true);
@@ -92,20 +94,20 @@ class FeedModel extends ChangeNotifier {
   Future<void> _fetch(bool reset) async {
     _request?.cancel();
     if (reset ||
-        _started != null && DateTime.now().difference(_started!) > const Duration(seconds: 30)) {
+        _ahead?.epoch != library.preloadEpoch ||
+        (_ahead?.age.elapsed ?? Duration.zero) > const Duration(seconds: 30)) {
       cancelPreload();
     }
     final ahead = _ahead;
-    final request = _request = _prefetch ?? OttohubCancellationToken();
+    final request = _request = ahead?.token ?? OttohubCancellationToken();
     _ahead = null;
-    _prefetch = null;
-    _started = null;
     busy = true;
     error = null;
     notifyListeners();
     try {
-      final prepared = ahead == null ? null : await ahead;
+      final prepared = ahead == null ? null : await ahead.page;
       if (_request != request) return;
+      if (ahead != null && ahead.epoch != library.preloadEpoch) return;
       final result =
           prepared ??
           await library.load(

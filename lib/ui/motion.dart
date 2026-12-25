@@ -65,12 +65,24 @@ extension TouchFeedback on BuildContext {
 class TouchTabPages extends StatefulWidget {
   const TouchTabPages({required this.children, this.controller, this.physics, super.key});
 
+  /// Kept-alive pages can remain mounted and ticking while off screen.
+  static bool activeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_ActiveTab>()?.active ?? true;
+
   final List<Widget> children;
   final TabController? controller;
   final ScrollPhysics? physics;
 
   @override
   State<TouchTabPages> createState() => _TouchTabPagesState();
+}
+
+class _ActiveTab extends InheritedWidget {
+  const _ActiveTab(this.active, {required super.child});
+  final bool active;
+
+  @override
+  bool updateShouldNotify(_ActiveTab oldWidget) => active != oldWidget.active;
 }
 
 class _TouchTabPagesState extends State<TouchTabPages> {
@@ -94,14 +106,27 @@ class _TouchTabPagesState extends State<TouchTabPages> {
   }
 
   @override
-  Widget build(BuildContext context) => NotificationListener<ScrollNotification>(
-    onNotification: _scroll,
-    child: TabBarView(
-      controller: widget.controller,
-      physics: widget.physics,
-      children: widget.children,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final tabs = widget.controller ?? DefaultTabController.of(context);
+    final active = TouchTabPages.activeOf(context);
+    return NotificationListener<ScrollNotification>(
+      onNotification: _scroll,
+      child: TabBarView(
+        controller: tabs,
+        physics: widget.physics,
+        children: [
+          for (final (index, child) in widget.children.indexed)
+            ListenableBuilder(
+              // The page may own a GlobalKey for transitions between layouts.
+              key: child.key == null ? null : ValueKey(child.key),
+              listenable: tabs,
+              builder: (_, page) => _ActiveTab(active && tabs.index == index, child: page!),
+              child: child,
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 // Navigator.popUntil can pop several ContentRoutes for a single press.

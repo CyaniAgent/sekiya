@@ -251,6 +251,17 @@ void main() {
     expect(find.text('编辑常用语'), findsNothing);
     expect(find.textContaining('滚幕快捷语'), findsNothing);
     expect(find.byType(SwitchListTile), findsNothing);
+    for (final term in ['预加载下一页', '预测性加载']) {
+      await t.enterText(input, term);
+      await t.pumpAndSettle();
+      final toggle = find.widgetWithText(SwitchListTile, '预测性加载');
+      expect(toggle, findsOneWidget);
+      final before = prefs.on(Option.preloadPage);
+      expect(t.widget<SwitchListTile>(toggle).value, before);
+      await t.tap(toggle);
+      await t.pumpAndSettle();
+      expect(prefs.on(Option.preloadPage), !before);
+    }
   });
 
   testWidgets('搜索小窗始终能启用，停用隐藏相关项，重置看图不影响小窗', (t) async {
