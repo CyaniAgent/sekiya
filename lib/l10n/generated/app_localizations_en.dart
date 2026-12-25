@@ -831,6 +831,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get allReplies => 'All replies';
 
   @override
+  String get commentDetails => 'Comment details';
+
+  @override
   String get oldestFirst => 'Oldest first';
 
   @override

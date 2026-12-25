@@ -234,27 +234,31 @@ class _WatchPageState extends State<WatchPage> {
                                           widget.showComments && item.key == widget.source?.key
                                           ? 1
                                           : 0,
-                                      child: Column(
-                                        children: [
-                                          _WatchTabs(item, separate: separate),
-                                          Expanded(
-                                            child: TouchTabPages(
-                                              children: [
-                                                if (local || separate)
-                                                  SingleChildScrollView(child: _Info(item))
-                                                else
-                                                  FeedView(
-                                                    Feed.related,
-                                                    argument: item.id,
-                                                    header: _Info(item),
-                                                  ),
-                                                CommentPanel(item),
-                                                if (separate)
-                                                  FeedView(Feed.related, argument: item.id),
-                                              ],
+                                      child: VideoReplyPane(
+                                        active: !_full,
+                                        subject: item,
+                                        child: Column(
+                                          children: [
+                                            _WatchTabs(item, separate: separate),
+                                            Expanded(
+                                              child: TouchTabPages(
+                                                children: [
+                                                  if (local || separate)
+                                                    SingleChildScrollView(child: _Info(item))
+                                                  else
+                                                    FeedView(
+                                                      Feed.related,
+                                                      argument: item.id,
+                                                      header: _Info(item),
+                                                    ),
+                                                  CommentPanel(item),
+                                                  if (separate)
+                                                    FeedView(Feed.related, argument: item.id),
+                                                ],
+                                              ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
                                     ),
                             );

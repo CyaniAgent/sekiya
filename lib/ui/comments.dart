@@ -9,8 +9,6 @@ import '../data/library.dart';
 import '../data/preferences.dart';
 import '../domain/content.dart';
 import '../domain/inline_images.dart';
-import '../player/watch_column.dart';
-import '../player/playback.dart';
 import 'browse.dart';
 import 'core.dart';
 import 'community.dart';
@@ -19,6 +17,9 @@ import 'motion.dart';
 import 'feed_model.dart';
 import 'feeds.dart';
 import 'member.dart';
+
+part 'video_reply_pane.dart';
+part 'comment_menu.dart';
 
 class CommentPanel extends StatelessWidget {
   const CommentPanel(
@@ -52,6 +53,8 @@ class _Comments extends StatefulWidget {
     required this.revision,
     required this.showComposer,
     this.parent,
+    this.onClose,
+    this.replyCount,
     this.onReplySent,
     super.key,
   });
@@ -59,6 +62,8 @@ class _Comments extends StatefulWidget {
   final bool showComposer;
   final int revision;
   final Entry? parent;
+  final VoidCallback? onClose;
+  final int? replyCount;
   final VoidCallback? onReplySent;
   @override
   State<_Comments> createState() => _CommentsState();
@@ -77,62 +82,54 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
     if (_showing) return;
     final subject = widget.subject;
     final model = list.read<FeedModel>();
-    final player = list.read<Playback?>();
+    void recordReply() {
+      if (!list.mounted) return;
+      model.recordReply(parent);
+      widget.onReplySent?.call();
+    }
+
+    if (subject.kind == Kind.video) {
+      final pane = list.findAncestorStateOfType<_VideoReplyPaneState>();
+      if (pane != null) {
+        pane.open(parent, model.replyCount(parent), recordReply);
+        return;
+      }
+    }
+
     final duration = list.read<Preferences>().timing(list, 230);
     _showing = true;
     try {
       await showModalBottomSheet<void>(
         context: list,
-        backgroundColor: subject.kind == Kind.video
-            ? Theme.of(list).colorScheme.surfaceContainer
-            : null,
-        shape: subject.kind == Kind.video
-            ? const RoundedRectangleBorder(
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-              )
-            : null,
         isScrollControlled: true,
         useSafeArea: true,
         showDragHandle: true,
         constraints: const BoxConstraints(maxWidth: 720),
         sheetAnimationStyle: AnimationStyle(duration: duration, reverseDuration: duration),
-        builder: (sheet) {
-          final size = MediaQuery.sizeOf(sheet);
-          var height = size.height * .84;
-          if (subject.kind == Kind.video) {
-            // The modal's SafeArea consumes the top inset. Use the original
-            // insets when matching the player's layout after rotation.
-            final padding = MediaQueryData.fromView(View.of(sheet)).padding;
-            final playerHeight = WatchColumn.stackedHeight(padding.deflateSize(size));
-            if (playerHeight > 0) {
-              final remaining = size.height - padding.top - playerHeight - kTextTabBarHeight;
-              if (remaining < height) height = remaining;
-            }
-          }
-          final thread = SizedBox(
-            height: height.clamp(140.0, double.infinity),
-            child: SafeArea(
-              top: false,
-              child: _Comments(
-                subject,
-                parent: parent,
-                showComposer: true,
-                revision: 0,
-                onReplySent: () {
-                  if (!list.mounted) return;
-                  model.recordReply(parent);
-                  widget.onReplySent?.call();
-                },
-              ),
+        builder: (sheet) => SizedBox(
+          height: MediaQuery.sizeOf(sheet).height * .84,
+          child: SafeArea(
+            top: false,
+            child: _Comments(
+              subject,
+              parent: parent,
+              showComposer: true,
+              revision: 0,
+              onReplySent: recordReply,
             ),
-          );
-          return player == null
-              ? thread
-              : ChangeNotifierProvider.value(value: player, child: thread);
-        },
+          ),
+        ),
       );
     } finally {
       _showing = false;
+    }
+  }
+
+  void _close() {
+    if (widget.onClose case final close?) {
+      close();
+    } else {
+      Navigator.of(context).pop();
     }
   }
 
@@ -148,7 +145,7 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
       _leavingGuestThread = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && ModalRoute.isCurrentOf(context) == true) {
-          Navigator.of(context).pop();
+          _close();
         }
         _leavingGuestThread = false;
       });
@@ -176,78 +173,98 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
         final order = _ascending ? context.l10n.oldestFirst : context.l10n.newestFirst;
         void changeOrder() => setState(() => _ascending = !_ascending);
         final videoThread = parent != null && item.kind == Kind.video;
+        final controls = Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 6, 0),
+          child: Row(
+            children: [
+              if (parent != null && !videoThread)
+                IconButton(
+                  tooltip: context.l10n.allComments,
+                  autofocus: context.read<Preferences>().tv,
+                  onPressed: context.touchAction(_close),
+                  icon: const Icon(Icons.arrow_back_rounded),
+                ),
+              Expanded(
+                child: Text(
+                  parent == null
+                      ? context.l10n.allComments
+                      : videoThread
+                      ? '${context.l10n.allReplies} · ${widget.replyCount ?? parent.comments}'
+                      : context.l10n.allReplies,
+                  style: Theme.of(context).textTheme.titleSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (MediaQuery.textScalerOf(context).scale(14) > 19)
+                IconButton(
+                  tooltip: order,
+                  onPressed: context.touchAction(changeOrder, TouchStrength.selection),
+                  icon: Icon(_ascending ? Icons.arrow_upward : Icons.arrow_downward),
+                )
+              else
+                Flexible(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: context.touchAction(changeOrder, TouchStrength.selection),
+                      icon: const Icon(Icons.sort_rounded, size: 17),
+                      label: Text(order, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
         final root = parent == null
             ? null
-            : _ThreadEntrance(
-                offset: 22,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CommentTile(parent, subject: item, thread: true, root: true),
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CommentTile(parent, subject: item, thread: true, root: true),
+                  if (videoThread)
+                    Divider(height: 6, thickness: 6, color: colors.surfaceContainerLow)
+                  else
                     const Divider(height: 1),
-                  ],
-                ),
+                ],
               );
         final list = FeedList(
           subject: item,
           thread: parent != null,
           onExpand: parent == null ? (entry) => _showReplies(context, entry) : null,
-          header: videoThread ? null : root,
+          header: root == null || videoThread ? root : _ThreadEntrance(offset: 22, child: root),
+          pinnedHeader: videoThread ? Material(color: colors.surface, child: controls) : null,
         );
         return Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 6, 0),
-              child: Row(
-                children: [
-                  if (parent != null)
-                    IconButton(
-                      tooltip: context.l10n.allComments,
-                      autofocus: context.read<Preferences>().tv,
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.arrow_back_rounded),
-                    ),
-                  Expanded(
-                    child: Text(
-                      parent == null ? context.l10n.allComments : context.l10n.allReplies,
-                      style: Theme.of(context).textTheme.titleSmall,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (MediaQuery.textScalerOf(context).scale(14) > 19)
-                    IconButton(
-                      tooltip: order,
-                      onPressed: context.touchAction(changeOrder, TouchStrength.selection),
-                      icon: Icon(_ascending ? Icons.arrow_upward : Icons.arrow_downward),
-                    )
-                  else
-                    Flexible(
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: context.touchAction(changeOrder, TouchStrength.selection),
-                          icon: const Icon(Icons.sort_rounded, size: 17),
-                          label: Text(order, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        ),
+            if (videoThread)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        context.l10n.commentDetails,
+                        style: Theme.of(context).textTheme.titleMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                ],
-              ),
-            ),
-            if (videoThread)
-              Flexible(
-                flex: 2,
-                child: Material(
-                  color: colors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(20),
-                  clipBehavior: Clip.antiAlias,
-                  child: SingleChildScrollView(primary: false, child: root),
+                    IconButton(
+                      tooltip: context.l10n.closePanel,
+                      autofocus: context.read<Preferences>().tv,
+                      onPressed: context.touchAction(_close),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
                 ),
-              ),
+              )
+            else
+              controls,
             Expanded(
-              flex: 5,
-              child: parent == null ? list : _ThreadEntrance(offset: 38, child: list),
+              child: parent == null || videoThread
+                  ? list
+                  : _ThreadEntrance(offset: 38, child: list),
             ),
             if (widget.showComposer)
               Material(
@@ -465,27 +482,17 @@ class CommentTile extends StatelessWidget {
                         style: caption,
                       ),
                     ),
-                    if (canReply && !item.owned)
-                      ReportButton(
-                        subject.kind == Kind.video
-                            ? ReportKind.videoComment
-                            : ReportKind.postComment,
-                        item.id,
-                      ),
                     if (canReply)
                       TextButton(
                         onPressed: context.touchAction(reply),
                         child: Text(context.l10n.reply),
                       ),
-                    if (!hidden && item.description.isNotEmpty)
-                      IconButton(
-                        tooltip: context.l10n.copyComment,
-                        onPressed: () async {
-                          await Clipboard.setData(ClipboardData(text: item.description));
-                          if (context.mounted) toast(context, context.l10n.commentCopied);
-                        },
-                        icon: Icon(Icons.copy_rounded, size: 16, color: c.onSurfaceVariant),
-                      ),
+                    _CommentMenu(
+                      item,
+                      video: subject.kind == Kind.video,
+                      canReport: canReply && !item.owned,
+                      canCopy: !hidden && item.description.isNotEmpty,
+                    ),
                   ],
                 ),
               ],

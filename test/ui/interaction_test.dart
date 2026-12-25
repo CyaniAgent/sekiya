@@ -242,19 +242,27 @@ void main() {
     expect(find.text('吉吉国民'), findsNothing);
     expect(find.text('DUE'), findsOneWidget);
     await tap(t, find.textContaining('查看 1 条回复'));
-    expect(find.byType(BottomSheet), findsOneWidget);
+    final pane = find.byKey(const ValueKey('video-reply-pane'));
+    expect(pane, findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('全部回复 · 1'), findsOneWidget);
+    expect(p.playing, isTrue);
+    await tap(t, find.byTooltip('暂停'));
+    expect(p.playing, isFalse);
+    await tap(t, find.byTooltip('播放'));
+    expect(p.playing, isTrue);
+    await tap(t, find.byTooltip('全屏'));
+    expect(pane, findsNothing);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(pane, findsOneWidget);
     expect(find.text('楼内回复', findRichText: true), findsWidgets);
     final original = t.view.physicalSize;
     for (final size in [original, const Size(844, 390), const Size(420, 830)]) {
       t.view.physicalSize = size;
       await t.pumpAndSettle();
       expect(find.text('楼内回复', findRichText: true), findsWidgets);
-      if (size.height > size.width) {
-        expect(
-          t.getTopLeft(find.byType(BottomSheet)).dy,
-          greaterThanOrEqualTo(t.getBottomLeft(find.byType(PlayerSurface)).dy),
-        );
-      }
+      expect(t.getRect(pane).overlaps(t.getRect(find.byType(PlayerSurface))), isFalse);
     }
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
@@ -262,6 +270,119 @@ void main() {
     expect(p.controller, same(controller));
     expect(engine.created, 1);
     p.stop();
+  });
+
+  testWidgets('视频楼中楼长主评和回复共用滚动，排序吸顶，关闭复原列表', (t) async {
+    final queries = <Map<String, String>>[];
+    await login(t, (r) async {
+      if (r.url.path != '/api/comment/videos/1') return null;
+      final params = r.url.queryParameters;
+      queries.add(params);
+      final root = params['parent_vcid'] == '0';
+      return response({
+        'comment_list': [
+          for (int i = 1; i <= 12; i++)
+            {
+              'vcid': root ? i : 100 + i,
+              'uid': 13,
+              'username': '用户$i',
+              'content': root ? '原文$i' * (i == 5 ? 32 : 1) : '子回复$i',
+              'child_comment_num': root && i == 5 ? 12 : 0,
+            },
+        ],
+      });
+    }, size: const Size(375, 780));
+    final shell = t.element(find.byType(Shell));
+    const subject = Entry(kind: Kind.video, id: '1', title: '视频');
+    openPage<void>(
+      shell,
+      const Scaffold(
+        body: VideoReplyPane(subject: subject, active: true, child: CommentPanel(subject)),
+      ),
+    );
+    await t.pumpAndSettle();
+    final list = find.descendant(
+      of: find.byType(CommentPanel),
+      matching: find.byType(CustomScrollView),
+    );
+    final controller = t.widget<CustomScrollView>(list).controller!;
+    final target = find.textContaining('查看 12 条回复');
+    await t.scrollUntilVisible(
+      target,
+      220,
+      scrollable: find.descendant(of: list, matching: find.byType(Scrollable)).first,
+    );
+    await t.pumpAndSettle();
+    final offset = controller.offset;
+    expect(offset, greaterThan(0));
+    await t.tap(target);
+    await t.pumpAndSettle();
+    final pane = find.byKey(const ValueKey('video-reply-pane'));
+    final childList = find.descendant(of: pane, matching: find.byType(CustomScrollView));
+    expect(childList, findsOneWidget);
+    expect(queries.last['parent_vcid'], '5');
+    await t.drag(childList, const Offset(0, -590));
+    await t.pumpAndSettle();
+    final pinned = find.text('全部回复 · 12');
+    expect(t.getTopLeft(pinned).dy - t.getTopLeft(childList).dy, inInclusiveRange(0, 48));
+    await t.tap(find.text('最新优先').hitTestable());
+    await t.pumpAndSettle();
+    expect(queries.last['cid_asc'], '1');
+    expect(queries.last['parent_vcid'], '5');
+    await tap(t, find.byTooltip('关闭面板'));
+    expect(controller.offset, closeTo(offset, 1));
+    expect(find.text('最新优先'), findsOneWidget);
+    expect(target.hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('评论更多菜单按权限提供复制、举报，回复留在一级', (t) async {
+    await login(t, (r) async {
+      if (r.url.path != '/api/comment/blogs/2') return null;
+      return response({
+        'comment_list': [
+          {'bcid': 12, 'uid': 42, 'username': '他人', 'content': '普通评论'},
+          {'bcid': 13, 'uid': 7, 'username': '自己', 'content': '我的评论', 'if_my_comment': 1},
+          {'bcid': 14, 'uid': 42, 'username': '敏感', 'content': '不要复制', 'is_gore': 1},
+        ],
+      });
+    });
+    final shell = t.element(find.byType(Shell));
+    final l = shell.l10n;
+    openPage<void>(
+      shell,
+      const Scaffold(
+        body: CommentPanel(Entry(kind: Kind.post, id: '2', title: '')),
+      ),
+    );
+    await t.pumpAndSettle();
+    final menu = find.descendant(
+      of: find.byType(CommentTile),
+      matching: find.byTooltip(l.moreActions),
+    );
+    expect(find.text(l.reply), findsNWidgets(3));
+    expect(find.byTooltip(l.copyComment), findsNothing);
+    expect(find.byTooltip(l.reportContent), findsNothing);
+    await tap(t, menu.at(0));
+    expect(find.text(l.copyComment), findsOneWidget);
+    await tap(t, find.text(l.reportContent));
+    expect(find.textContaining('#12'), findsOneWidget);
+    expect(find.textContaining(l.reportPostComment), findsOneWidget);
+    await tap(t, find.text(l.cancel));
+    await tap(t, menu.at(1));
+    expect(find.text(l.reportContent), findsNothing);
+    String? copied;
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await tap(t, find.text(l.copyComment));
+    expect(copied, '我的评论');
+    expect(find.text(l.commentCopied), findsOneWidget);
+    await tap(t, menu.at(2));
+    expect(find.text(l.copyComment), findsNothing);
+    expect(find.text(l.reportContent), findsOneWidget);
   });
 
   testWidgets('动态楼中楼从固定底栏回复正确的父评论，返回保持动态详情', (t) async {

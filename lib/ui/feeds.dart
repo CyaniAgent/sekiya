@@ -376,6 +376,7 @@ class FeedView extends StatelessWidget {
 class FeedList extends StatefulWidget {
   const FeedList({
     this.header,
+    this.pinnedHeader,
     this.nested = false,
     this.onRefresh,
     this.subject,
@@ -391,6 +392,7 @@ class FeedList extends StatefulWidget {
   final bool thread;
   final ValueChanged<Entry>? onExpand;
   final Widget? header;
+  final Widget? pinnedHeader;
   final bool nested;
   final Future<void> Function()? onRefresh;
   @override
@@ -806,6 +808,7 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
             if (widget.nested) nestedHeader(),
             if (loading) SliverFillRemaining(child: skeleton()),
             if (widget.header != null) SliverToBoxAdapter(child: widget.header),
+            if (widget.pinnedHeader case final header?) PinnedHeaderSliver(child: header),
             if (feed == Feed.channels && items.isNotEmpty)
               SliverToBoxAdapter(
                 child: Padding(

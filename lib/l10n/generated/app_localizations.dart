@@ -1707,6 +1707,12 @@ abstract class AppLocalizations {
   /// **'全部回复'**
   String get allReplies;
 
+  /// No description provided for @commentDetails.
+  ///
+  /// In zh, this message translates to:
+  /// **'评论详情'**
+  String get commentDetails;
+
   /// No description provided for @oldestFirst.
   ///
   /// In zh, this message translates to:

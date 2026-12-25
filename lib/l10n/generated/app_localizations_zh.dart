@@ -820,6 +820,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get allReplies => '全部回复';
 
   @override
+  String get commentDetails => '评论详情';
+
+  @override
   String get oldestFirst => '最早优先';
 
   @override
