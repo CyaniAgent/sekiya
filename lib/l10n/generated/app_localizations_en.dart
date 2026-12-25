@@ -107,6 +107,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audioOnly => 'Audio only';
 
   @override
+  String get listenToVideo => 'Listen to video';
+
+  @override
+  String get listenUsingVideo => 'Still using the video stream';
+
+  @override
   String get backupSource => 'Backup';
 
   @override

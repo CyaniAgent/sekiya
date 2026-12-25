@@ -131,7 +131,16 @@ class _MenuContentState extends State<_MenuContent> {
     final all = menu == PlayerMenu.options;
     final p = context.read<Playback>();
     context.select<Playback, Record>(
-      (p) => (p.details, p.line, p.rate, p.ready, p.loading, p.error, p.controller?.value.size),
+      (p) => (
+        p.details,
+        p.line,
+        p.audioOnly,
+        p.rate,
+        p.ready,
+        p.loading,
+        p.error,
+        p.controller?.value.size,
+      ),
     );
     final prefs = context.watch<Preferences>();
     final theme = Theme.of(context);

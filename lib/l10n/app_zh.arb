@@ -32,6 +32,8 @@
   "defaultSource": "默认线路",
   "overseasSource": "海外线路",
   "audioOnly": "仅音频",
+  "listenToVideo": "听视频",
+  "listenUsingVideo": "仍使用原视频流",
   "backupSource": "备用线路",
   "noImageUrl": "图床未返回有效的 HTTPS 图片地址",
   "none": "无",

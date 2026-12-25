@@ -360,8 +360,7 @@ extension _PlayerBars on _PlayerSurfaceState {
         : 50.0;
     final speedWidth = tv ? 76.0 : 56.0;
     final sourceWidth = tv ? 110.0 : 70.0;
-    final listen = p.listenTarget;
-    final switchAudio = listen != null && reserve(button);
+    final switchAudio = p.canToggleListening && reserve(button);
     final speed = !p.live && reserve(speedWidth);
     final line = extensive && (sources?.length ?? 0) > 1 && reserve(sourceWidth);
     final fit = extensive && !p.audioOnly && reserve(fitWidth);
@@ -440,8 +439,20 @@ extension _PlayerBars on _PlayerSurfaceState {
           if (switchAudio)
             PlayerControlButton(
               key: const ValueKey('player-toggle-audio'),
-              label: p.audioOnly ? context.l10n.backToVideo : context.l10n.audioOnly,
-              onPressed: p.loading ? null : () => p.changeLine(listen),
+              label: p.audioOnly
+                  ? context.l10n.backToVideo
+                  : p.listenTarget != null
+                  ? context.l10n.audioOnly
+                  : context.l10n.listenToVideo,
+              onPressed: p.loading
+                  ? null
+                  : () {
+                      final hint = !p.audioOnly && p.listenTarget == null && !p.local;
+                      unawaited(p.toggleListening());
+                      _show(
+                        hint ? (Icons.headphones_rounded, context.l10n.listenUsingVideo) : null,
+                      );
+                    },
               child: Icon(p.audioOnly ? Icons.ondemand_video_rounded : Icons.headphones_rounded),
             ),
           if (fit)

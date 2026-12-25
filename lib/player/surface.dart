@@ -460,6 +460,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
         p.item,
         p.details,
         p.line,
+        p.audioOnly,
         p.ready,
         p.loading,
         p.waitingForMedia,

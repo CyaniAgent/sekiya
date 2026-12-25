@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:sekiya/data/offline.dart';
 import 'package:sekiya/data/preferences.dart';
 import 'package:sekiya/domain/content.dart';
 import 'package:sekiya/player/mini.dart';
@@ -12,10 +13,21 @@ import 'package:sekiya/player/playback.dart';
 import 'package:sekiya/player/system_playback.dart';
 import 'package:sekiya/player/watch.dart';
 import 'package:sekiya/ui/shell.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:video_player/video_player.dart';
 
 import '../support.dart';
 
 const _channel = MethodChannel('dev.skono.sekiya/system_playback');
+
+class _CachedVideo extends Downloads {
+  _CachedVideo(SharedPreferences store) : super(store, 'guest');
+  @override
+  bool has(Entry item) => item.id == '1';
+  @override
+  Future<VideoPlayerController> controller(Entry item, {VideoPlayerOptions? options}) async =>
+      VideoPlayerController.asset('cached.mp4', videoPlayerOptions: options);
+}
 
 class _Host {
   _Host(this.tester) {
@@ -173,6 +185,174 @@ void main() {
     expect(p.playing, isTrue);
     expect(find.byKey(const ValueKey('player-picture')), findsOneWidget);
     expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('没有独立音轨时原地听视频，提示仍使用视频流，切回画面不重建播放器', (t) async {
+    final host = _Host(t);
+    final backend = await mountApp(t, size: const Size(320, 720));
+    final shell = t.element(find.byType(Shell));
+    final p = shell.read<Playback>();
+    p.prefs.toggle(Option.autoPip, true);
+    await t.tap(find.text('片段 1'));
+    await t.pumpAndSettle();
+    final original = p.controller;
+    final source = p.line;
+    final button = find.byKey(const ValueKey('player-toggle-audio'));
+    expect(button.hitTestable(), findsOneWidget);
+    expect(host.state['auto'], isTrue);
+    await p.seek(const Duration(seconds: 27));
+    await p.setRate(1.5);
+    await p.volume(.4);
+    await t.tap(button);
+    await t.pump();
+    expect(find.text('仍使用原视频流'), findsOneWidget);
+    expect(find.byKey(const ValueKey('audio-artwork')), findsOneWidget);
+    expect(find.byKey(const ValueKey('player-picture')), findsNothing);
+    expect(find.byKey(const ValueKey('enter-pip')), findsNothing);
+    expect(host.state['auto'], isFalse);
+    expect(await shell.read<SystemPlayback>().enterPip(p), isFalse);
+    expect(p.line, source);
+    expect(p.details!.sources, isNot(contains(Playable.audioSource)));
+    expect(p.playing, isTrue);
+    expect(p.position.inSeconds, 27);
+    expect(p.rate, 1.5);
+    expect(p.controller!.value.volume, .4);
+    await t.pump(const Duration(seconds: 8));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('player-timeline')).hitTestable(), findsOneWidget);
+    expect(find.byTooltip('回到画面'), findsOneWidget);
+    host.hide();
+    await t.pump();
+    expect(p.playing, isFalse);
+    host.show();
+    p.prefs.toggle(Option.backgroundAudio, true);
+    await host.command('play');
+    host.hide();
+    await t.pump();
+    expect(p.playing, isTrue);
+    await host.command('seek', ms: 58000);
+    await host.command('pause');
+    host.show();
+    await t.pumpAndSettle();
+    await t.tap(button);
+    await t.pumpAndSettle();
+    expect(p.controller, same(original));
+    expect(backend.created, 1);
+    expect(p.position.inSeconds, 58);
+    expect(p.rate, 1.5);
+    expect(p.playing, isFalse);
+    expect(find.byKey(const ValueKey('player-picture')), findsOneWidget);
+    expect(find.byKey(const ValueKey('enter-pip')), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('原地听视频只跟随当前播放页，返回父视频可恢复画面，新视频默认显示画面', (t) async {
+    final host = _Host(t);
+    await mountApp(t);
+    await t.tap(find.text('片段 1'));
+    await t.pumpAndSettle();
+    final page = t.element(find.byType(WatchPage));
+    final system = page.read<SystemPlayback>();
+    final parent = system.player;
+    final button = find.byKey(const ValueKey('player-toggle-audio'));
+    await parent.seek(const Duration(seconds: 17));
+    await t.tap(button);
+    await t.pumpAndSettle();
+    expect(parent.audioOnly, isTrue);
+    unawaited(watch(page, const Entry(kind: Kind.video, id: '2', title: '片段 2')));
+    await t.pumpAndSettle();
+    expect(system.player.audioOnly, isFalse);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(system.player, same(parent));
+    expect(parent.audioOnly, isTrue);
+    expect(parent.position.inSeconds, 17);
+    expect(host.state['ratio'], 0.0);
+    await t.tap(button);
+    await t.pumpAndSettle();
+    expect(parent.firstFrameReady, isTrue);
+    expect(host.state['ratio'], greaterThan(0));
+    await t.tap(button);
+    await t.pumpAndSettle();
+    await parent.start(const Entry(kind: Kind.video, id: '3', title: '片段 3'));
+    await t.pumpAndSettle();
+    expect(parent.audioOnly, isFalse);
+    expect(find.byKey(const ValueKey('player-picture')), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('离线缓存原地切换，不请求在线地址，也不显示联网提示', (t) async {
+    final paths = <String>[];
+    final backend = await mountApp(
+      t,
+      client: fakeApi(
+        handler: (r) async {
+          paths.add(r.url.path);
+          return response({
+            'video_list': [video(1)],
+          });
+        },
+      ),
+    );
+    final p = t.element(find.byType(Shell)).read<Playback>();
+    final files = _CachedVideo(await SharedPreferences.getInstance());
+    addTearDown(files.dispose);
+    p.downloads = files;
+    await t.tap(find.text('片段 1'));
+    await t.pumpAndSettle();
+    expect(p.local, isTrue);
+    final button = find.byKey(const ValueKey('player-toggle-audio'));
+    await t.tap(button);
+    await t.pump();
+    expect(find.text('仍使用原视频流'), findsNothing);
+    expect(p.audioOnly, isTrue);
+    await t.tap(button);
+    await t.pumpAndSettle();
+    expect(p.audioOnly, isFalse);
+    expect(backend.created, 1);
+    expect(paths, isNot(contains('/api/video/1')));
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('听视频期间视频线路自动恢复，切回画面后控件恢复自动隐藏', (t) async {
+    final backend = await mountApp(
+      t,
+      client: fakeApi(
+        handler: (r) async {
+          return response(switch (r.url.path) {
+            '/api/video/1' => {...video(1), 'video_url_overseas': 'https://example.org/backup.mp4'},
+            '/api/danmaku/1' => [],
+            _ => {
+              'video_list': [video(1)],
+            },
+          });
+        },
+      ),
+    );
+    final p = t.element(find.byType(Shell)).read<Playback>();
+    await t.tap(find.text('片段 1'));
+    await t.pumpAndSettle();
+    await p.seek(const Duration(seconds: 11));
+    final button = find.byKey(const ValueKey('player-toggle-audio'));
+    await t.tap(button);
+    await t.pump();
+    backend.events.values.single.addError(PlatformException(code: 'interrupted', message: '断流'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 2));
+    await t.pumpAndSettle();
+    expect(p.line, '海外线路');
+    expect(p.audioOnly, isTrue);
+    expect(p.playing, isTrue);
+    expect(p.position.inSeconds, 11);
+    await t.tap(button);
+    await t.pumpAndSettle();
+    expect(p.audioOnly, isFalse);
+    expect(backend.created, 2);
+    expect(find.byKey(const ValueKey('player-picture')), findsOneWidget);
+    await t.pump(const Duration(seconds: 8));
+    await t.pumpAndSettle();
+    expect(button.hitTestable(), findsNothing);
     await t.pumpWidget(const SizedBox.shrink());
   });
 

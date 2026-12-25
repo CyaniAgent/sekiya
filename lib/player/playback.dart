@@ -138,12 +138,31 @@ class Playback extends ChangeNotifier {
 
   String line = '';
   String? _lastVideoLine;
-  bool get audioOnly => item != null && !live && line == Playable.audioSource;
+  // Listening can be a presentation change only. Keep the real video decoder
+  // and source across renewals and nested pages so the picture can come back.
+  bool _listenInPlace = false;
+  bool get _audioSource => item != null && !live && line == Playable.audioSource;
+  bool get audioOnly => _audioSource || _listenInPlace;
+  bool get canToggleListening =>
+      item?.kind == Kind.video && ready && (!_audioSource || listenTarget != null);
   String? get listenTarget {
     final sources = details?.sources;
-    if (live || sources == null || !sources.containsKey(Playable.audioSource)) return null;
-    if (!audioOnly) return Playable.audioSource;
+    if (_listenInPlace || live || sources == null || !sources.containsKey(Playable.audioSource)) {
+      return null;
+    }
+    if (!_audioSource) return Playable.audioSource;
     return sources.containsKey(_lastVideoLine) ? _lastVideoLine : alternateLine;
+  }
+
+  Future<void> toggleListening() async {
+    if (_closed || _suspended || loading || !canToggleListening) return;
+    if (listenTarget case final target?) {
+      await changeLine(target);
+      return;
+    }
+    _listenInPlace = !_listenInPlace;
+    if (_wasPlaying) unawaited(_wake(!audioOnly));
+    _changed();
   }
 
   bool loading = false, mini = false, _liked = false, favorited = false;
@@ -224,7 +243,7 @@ class Playback extends ChangeNotifier {
     error = null;
     _changed();
     try {
-      if (!live && !local && !audioOnly && bullets.isEmpty) unawaited(_loadBullets(n, entry.id));
+      if (!live && !local && !_audioSource && bullets.isEmpty) unawaited(_loadBullets(n, entry.id));
       await _activate(n, line, resume: _checkpoint, volume: _volume, speed: _speed);
       if (_current(n) && error != null && !local) {
         await start(entry, refresh: true);
@@ -257,6 +276,7 @@ class Playback extends ChangeNotifier {
     _wantPlay = shouldPlay && _allowPlayback;
     _checkpoint = resumeAt;
     if (!retry) {
+      _listenInPlace = false;
       _lastVideoLine = null;
       _volume = _audibleVolume = 1;
       _speed = prefs.value(Choice.speed) / 100;
@@ -414,7 +434,8 @@ class Playback extends ChangeNotifier {
     double? speed,
   }) async {
     line = name;
-    if (!audioOnly && !live && !local) _lastVideoLine = name;
+    if (_audioSource) _listenInPlace = false;
+    if (!_audioSource && !live && !local) _lastVideoLine = name;
     _checkpoint = resume;
     try {
       var uri = details!.sources[name];
@@ -435,13 +456,13 @@ class Playback extends ChangeNotifier {
           ? MpvEngine(
               uri ?? await downloads.fileUri(item!),
               live: live,
-              audioOnly: audioOnly,
+              audioOnly: _audioSource,
               bufferMiB: prefs.value(live ? Choice.mpvLiveBuffer : Choice.mpvVodBuffer),
               timeoutSeconds: prefs.value(Choice.mpvNetworkTimeout),
               prefetch:
                   !live &&
                   uri != null &&
-                  !audioOnly &&
+                  !_audioSource &&
                   !uri.path.toLowerCase().endsWith('.m3u8') &&
                   prefs.on(Option.videoBuffer),
             )
@@ -470,7 +491,7 @@ class Playback extends ChangeNotifier {
         },
       );
       if (!_current(n)) return;
-      if (!audioOnly) unawaited(_firstFrame(next));
+      if (!_audioSource) unawaited(_firstFrame(next));
       if (volume != null && volume != 1) {
         await next.setVolume(volume);
         if (!_current(n)) return;
@@ -615,7 +636,7 @@ class Playback extends ChangeNotifier {
     final attempt = ++_attempts;
     final n = ++_generation;
     final previous = line;
-    final backup = audioOnly ? null : alternateLine;
+    final backup = _audioSource ? null : alternateLine;
     _release(save: false);
     loading = true;
     error = notice = null;
@@ -834,6 +855,7 @@ class Playback extends ChangeNotifier {
     _generation++;
     _release(save: save);
     _wantPlay = false;
+    _listenInPlace = false;
     item = null;
     details = null;
     _suspended = mini = loading = false;

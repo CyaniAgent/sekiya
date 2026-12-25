@@ -32,6 +32,8 @@
   "defaultSource": "Default",
   "overseasSource": "Overseas",
   "audioOnly": "Audio only",
+  "listenToVideo": "Listen to video",
+  "listenUsingVideo": "Still using the video stream",
   "backupSource": "Backup",
   "noImageUrl": "The host didn't return a valid HTTPS image link.",
   "none": "None",

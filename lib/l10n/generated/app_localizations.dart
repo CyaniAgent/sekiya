@@ -279,6 +279,18 @@ abstract class AppLocalizations {
   /// **'仅音频'**
   String get audioOnly;
 
+  /// No description provided for @listenToVideo.
+  ///
+  /// In zh, this message translates to:
+  /// **'听视频'**
+  String get listenToVideo;
+
+  /// No description provided for @listenUsingVideo.
+  ///
+  /// In zh, this message translates to:
+  /// **'仍使用原视频流'**
+  String get listenUsingVideo;
+
   /// No description provided for @backupSource.
   ///
   /// In zh, this message translates to:

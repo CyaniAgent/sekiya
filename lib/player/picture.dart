@@ -99,7 +99,7 @@ class AudioArtwork extends StatelessWidget {
         ),
       ),
       child: Semantics(
-        label: context.l10n.audioOnly,
+        label: context.l10n.listenToVideo,
         child: cover.isEmpty
             ? const Center(child: Icon(Icons.headphones_rounded, size: 54, color: Colors.white70))
             : Photo(cover, fit: BoxFit.contain, icon: Icons.headphones_rounded),

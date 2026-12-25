@@ -106,6 +106,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioOnly => '仅音频';
 
   @override
+  String get listenToVideo => '听视频';
+
+  @override
+  String get listenUsingVideo => '仍使用原视频流';
+
+  @override
   String get backupSource => '备用线路';
 
   @override
