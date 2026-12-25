@@ -16,6 +16,7 @@ import 'package:sekiya/ui/downloads.dart';
 import 'package:sekiya/ui/local_page.dart';
 import 'package:sekiya/ui/comments.dart';
 import 'package:sekiya/ui/core.dart';
+import 'package:sekiya/ui/search.dart';
 import 'package:sekiya/ui/shell.dart';
 
 import '../support.dart';
@@ -74,6 +75,58 @@ void main() {
     expect(intro, findsNothing);
     expect(turns(), 0);
   });
+
+  for (final hasIntro in [true, false]) {
+    testWidgets('视频标签随${hasIntro ? "简介" : "无正文的标题"}展开，紧凑换行且可搜索', (t) async {
+      final long = '很长的视频标签' * 12;
+      await mountApp(
+        t,
+        size: const Size(320, 810),
+        client: fakeApi(
+          handler: (r) async => response(switch (r.url.path) {
+            '/api/video/1' => {
+              ...video(1),
+              'intro': hasIntro ? '测试简介' : '',
+              'tags': [' 测试标签 ', '测试标签', ' ', long],
+            },
+            '/api/danmaku/1' => [],
+            _ => {
+              'video_list': [video(1)],
+            },
+          }),
+        ),
+      );
+      await tap(t, find.text('片段 1'));
+      final heading = find.byKey(const ValueKey('video-description-heading'));
+      final tag = find.widgetWithText(ActionChip, '测试标签');
+      expect(tag, findsNothing);
+      await tap(t, heading);
+      expect(tag, findsOneWidget);
+      expect(find.ancestor(of: tag, matching: find.byType(SizeTransition)), findsOneWidget);
+      expect(t.getSize(tag).height, lessThanOrEqualTo(36));
+      expect(t.getTopLeft(find.text(long)).dy, greaterThan(t.getTopLeft(tag).dy));
+      if (hasIntro) {
+        expect(
+          t.getBottomLeft(find.text('测试简介', findRichText: true)).dy,
+          lessThanOrEqualTo(t.getTopLeft(tag).dy),
+        );
+      }
+      expect(
+        t.getBottomLeft(find.text(long)).dy,
+        lessThan(t.getTopLeft(find.byType(IconAction).first).dy),
+      );
+      await tap(t, tag);
+      final search = t.widget<SearchPage>(find.byType(SearchPage));
+      expect(search.initial, '测试标签');
+      expect(search.preferredCategory, Feed.videosFound);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(tag, findsOneWidget);
+      await tap(t, heading);
+      expect(tag, findsNothing);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   testWidgets('长按缓存只打开管理页面，不启动下载', (t) async {
     final backend = await mountApp(t);

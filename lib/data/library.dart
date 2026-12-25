@@ -386,7 +386,10 @@ class Library {
       liked: result.boolean('if_like') ?? false,
       favorited: result.boolean('if_favorite') ?? false,
       progress: result.integer('last_watch_second') ?? 0,
-      tags: result.list('tags')?.whereType<String>().toList() ?? const [],
+      tags: {
+        for (final tag in result.list('tags')?.whereType<String>() ?? const <String>[])
+          if (tag.trim().isNotEmpty) tag.trim(),
+      }.toList(),
     );
   }
 

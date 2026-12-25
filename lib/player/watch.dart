@@ -414,7 +414,7 @@ class _InfoState extends State<_Info> with SingleTickerProviderStateMixin {
   @override
   void didUpdateWidget(covariant _Info oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.item.key != widget.item.key || widget.item.description.isEmpty) {
+    if (oldWidget.item.key != widget.item.key) {
       _expanded = false;
       _description.value = 0;
     }
@@ -440,7 +440,8 @@ class _InfoState extends State<_Info> with SingleTickerProviderStateMixin {
 
     final files = context.watch<Downloads>();
     final link = p.details?.downloadSource(p.line);
-    final hasDescription = item.description.isNotEmpty;
+    final tags = p.details?.tags ?? const <String>[];
+    final hasDescription = item.description.isNotEmpty || tags.isNotEmpty;
     final heading = Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
@@ -535,7 +536,14 @@ class _InfoState extends State<_Info> with SingleTickerProviderStateMixin {
                 if (hasDescription)
                   ListenableBuilder(
                     listenable: _description,
-                    child: BodyText(item.description, selectable: false),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (item.description.isNotEmpty)
+                          BodyText(item.description, selectable: false),
+                        if (tags.isNotEmpty) _VideoTags(tags),
+                      ],
+                    ),
                     builder: (context, child) => _description.isDismissed && !_expanded
                         ? const SizedBox.shrink()
                         : SizeTransition(
@@ -619,26 +627,50 @@ class _InfoState extends State<_Info> with SingleTickerProviderStateMixin {
             ),
           ),
           if (!p.local && item.uid.isNotEmpty) VideoCollectionLink(item, key: ValueKey(item.key)),
-          if (p.details?.tags.isNotEmpty == true)
-            Padding(
-              padding: const EdgeInsets.only(top: 14),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  for (final tag in p.details!.tags)
-                    ActionChip(
-                      visualDensity: VisualDensity.compact,
-                      side: BorderSide.none,
-                      backgroundColor: theme.colorScheme.surfaceContainer,
-                      shape: const StadiumBorder(),
-                      label: Text(tag, style: theme.textTheme.bodySmall),
-                      onPressed: () => openPage<void>(context, SearchPage(initial: tag)),
-                    ),
-                ],
-              ),
-            ),
         ],
+      ),
+    );
+  }
+}
+
+class _VideoTags extends StatelessWidget {
+  const _VideoTags(this.tags);
+  final List<String> tags;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SelectionContainer.disabled(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Wrap(
+          spacing: 5,
+          runSpacing: 3,
+          children: [
+            for (final tag in tags)
+              ActionChip(
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                side: BorderSide.none,
+                backgroundColor: theme.colorScheme.surfaceContainer,
+                shape: const StadiumBorder(),
+                label: Text(
+                  tag,
+                  style: theme.textTheme.bodySmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onPressed: context.touchAction(
+                  () => openPage<void>(
+                    context,
+                    SearchPage(initial: tag, preferredCategory: Feed.videosFound),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
