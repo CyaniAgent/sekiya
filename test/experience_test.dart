@@ -110,6 +110,8 @@ void main() {
     tester.view.physicalSize = const Size(375, 700);
     await tester.pumpAndSettle();
     expect(find.text('自动播放'), findsNothing);
+    await tester.ensureVisible(find.text('搜索'));
+    await tester.pumpAndSettle();
     await tap(find.text('搜索'));
     expect(find.text('记录搜索历史'), findsOneWidget);
     await tester.binding.handlePopRoute();
