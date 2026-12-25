@@ -339,16 +339,19 @@ class _SiteBlocksPageState extends State<SiteBlocksPage> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final current = context.watch<Accounts>().current(_version);
+    final tv = context.read<Preferences>().tv;
     return Scaffold(
       appBar: AppBar(
         title: Text(l.siteBlocks),
-        actions: [
-          IconButton(
-            tooltip: l.refresh,
-            onPressed: _busy || !current ? null : () => _load(reset: true),
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
+        actions: tv
+            ? [
+                IconButton(
+                  tooltip: l.refresh,
+                  onPressed: _busy || !current ? null : () => _load(reset: true),
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              ]
+            : null,
       ),
       body: SafeArea(
         child: Center(
@@ -356,35 +359,41 @@ class _SiteBlocksPageState extends State<SiteBlocksPage> {
             constraints: const BoxConstraints(maxWidth: 680),
             child: !current
                 ? StatusPanel(l.loginExpired)
-                : ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      Padding(padding: const EdgeInsets.all(12), child: Text(l.siteBlocksHelp)),
-                      for (final person in _people.values)
-                        ListTile(
-                          leading: Avatar(person.avatar),
-                          title: Text(
-                            person.name.isEmpty ? l.accountNumber(person.uid) : person.name,
+                : RefreshIndicator(
+                    onRefresh: () => _load(reset: true),
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        Padding(padding: const EdgeInsets.all(12), child: Text(l.siteBlocksHelp)),
+                        for (final person in _people.values)
+                          ListTile(
+                            leading: Avatar(person.avatar),
+                            title: Text(
+                              person.name.isEmpty ? l.accountNumber(person.uid) : person.name,
+                            ),
+                            subtitle: person.name.isEmpty
+                                ? null
+                                : Text(l.accountNumber(person.uid)),
+                            trailing: TextButton(
+                              onPressed: _busy ? null : () => _unblock(person),
+                              child: Text(l.unblock),
+                            ),
                           ),
-                          subtitle: person.name.isEmpty ? null : Text(l.accountNumber(person.uid)),
-                          trailing: TextButton(
-                            onPressed: _busy ? null : () => _unblock(person),
-                            child: Text(l.unblock),
-                          ),
-                        ),
-                      if (_busy)
-                        const LinearProgressIndicator()
-                      else if (_error case final message?)
-                        StatusPanel(
-                          l.issue(message),
-                          action: l.retry,
-                          onTap: () => _load(reset: _failedRefresh),
-                        )
-                      else if (_more)
-                        TextButton(onPressed: _load, child: Text(l.loadMore))
-                      else if (_people.isEmpty)
-                        StatusPanel(l.siteNoBlocks, icon: Icons.person_outline_rounded),
-                    ],
+                        if (_busy)
+                          const LinearProgressIndicator()
+                        else if (_error case final message?)
+                          StatusPanel(
+                            l.issue(message),
+                            action: l.retry,
+                            onTap: () => _load(reset: _failedRefresh),
+                          )
+                        else if (_more)
+                          TextButton(onPressed: _load, child: Text(l.loadMore))
+                        else if (_people.isEmpty)
+                          StatusPanel(l.siteNoBlocks, icon: Icons.person_outline_rounded),
+                      ],
+                    ),
                   ),
           ),
         ),

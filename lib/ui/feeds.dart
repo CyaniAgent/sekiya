@@ -587,16 +587,21 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
         : model.items.where((item) => !filter.blocks(item)).toList(growable: false);
     Widget nestedHeader() =>
         SliverOverlapInjector(handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context));
-    Widget status(Widget child) => !widget.nested
-        ? child
-        : CustomScrollView(
-            primary: true,
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              nestedHeader(),
-              SliverFillRemaining(child: child),
-            ],
-          );
+    Widget status(Widget child, {bool refreshable = false}) {
+      if (!widget.nested && !refreshable) return child;
+      final content = CustomScrollView(
+        primary: widget.nested,
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          if (widget.nested) nestedHeader(),
+          SliverFillRemaining(child: child),
+        ],
+      );
+      return widget.nested
+          ? content
+          : RefreshIndicator(onRefresh: widget.onRefresh ?? model.refresh, child: content);
+    }
+
     final filtered = visible.length != model.items.length;
     final inbox = feed == Feed.inbox;
     final shelf = inbox ? context.read<Shelf>() : null;
@@ -643,7 +648,7 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
       );
     }
     final tv = prefs.tv;
-    if (visible.isEmpty && widget.header == null && !model.busy && !inbox) {
+    if (visible.isEmpty && widget.header == null && !model.busy) {
       final search = Feed.search.contains(feed);
       final timeline = feed == Feed.following ? DefaultTabController.maybeOf(context) : null;
       final tabs = prefs.tabs(TabArea.timeline);
@@ -714,10 +719,11 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
               : context.l10n.refresh,
           onTap: canExplore
               ? () => timeline.animateTo(tabs.indexOf(Feed.posts))
-              : search && model.error == null
-              ? null
-              : model.refresh,
+              : model.error != null || tv && !search
+              ? widget.onRefresh ?? model.refresh
+              : null,
         ),
+        refreshable: !tv && !search,
       );
     }
     final art = feed == Feed.images || feed == Feed.imagesFound || feed == Feed.authorArt;
@@ -814,14 +820,6 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
                       Text(context.l10n.channelIntro, style: Theme.of(context).textTheme.bodySmall),
                     ],
                   ),
-                ),
-              ),
-            if (inbox && items.isEmpty && !model.busy && model.error == null)
-              SliverToBoxAdapter(
-                child: StatusPanel(
-                  context.l10n.noMessages,
-                  detail: context.l10n.messagesHelp,
-                  icon: Icons.forum_outlined,
                 ),
               ),
             if (grid)
@@ -941,7 +939,7 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
           onRefresh: widget.onRefresh ?? model.refresh,
           child: content,
         );
-        if (inbox) {
+        if (inbox && tv) {
           return Column(
             children: [
               Align(

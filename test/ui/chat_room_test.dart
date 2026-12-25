@@ -223,6 +223,15 @@ void main() {
     expect(position.pixels, 0);
     expect(find.text('内容35'), findsOneWidget);
     expect(find.text('内容36'), findsNothing);
+    final reconnect = find.byTooltip(shell.l10n.chatReconnect);
+    expect(reconnect, findsNothing);
+    await server.sockets.last.close();
+    await t.pump();
+    expect(reconnect, findsOneWidget);
+    await t.tap(reconnect);
+    await t.pumpAndSettle();
+    expect(server.sockets.length, 2);
+    expect(reconnect, findsNothing);
   });
 
   testWidgets('公共聊天室可插表情，返回先收面板，不切到首页、不主动发送', (t) async {

@@ -356,7 +356,7 @@ class _ChatRoomPageState extends State<ChatRoomPage>
             style: theme.textTheme.labelLarge,
           ),
         ),
-        if (state != RoomState.connecting)
+        if (state == RoomState.offline || state == RoomState.retrying || state == RoomState.denied)
           IconButton(
             tooltip: l.chatReconnect,
             onPressed: _room.sending || _room.changing ? null : _room.retry,

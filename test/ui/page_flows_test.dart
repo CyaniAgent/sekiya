@@ -15,6 +15,7 @@ import 'package:sekiya/ui/cards.dart';
 import 'package:sekiya/ui/comments.dart';
 import 'package:sekiya/ui/core.dart';
 import 'package:sekiya/ui/downloads.dart';
+import 'package:sekiya/ui/feeds.dart';
 import 'package:sekiya/ui/profile.dart';
 import 'package:sekiya/ui/shell.dart';
 import 'package:sekiya/ui/studio.dart';
@@ -312,6 +313,35 @@ void main() {
     await tap(t, find.text('观看历史'));
     expect(find.text('松林'), findsOneWidget);
   });
+
+  for (final size in [const Size(390, 844), const Size(1024, 760)]) {
+    testWidgets('私信没有多余刷新行，空列表和有会话时都可下拉且不触发已读 · ${size.width}', (t) async {
+      var count = 0;
+      final messages = <String>[];
+      await login(t, (r) async {
+        if (r.url.path.startsWith('/api/im/conversations/')) messages.add(r.url.path);
+        if (r.url.path != '/api/im/conversations') return null;
+        count++;
+        return response({
+          'user_list': [
+            if (count > 1) {'uid': 42, 'username': '联系人$count', 'new_message_num': 1},
+          ],
+        });
+      }, size: size);
+      await tap(t, find.byTooltip('消息').first);
+      final inbox = find.byWidgetPredicate((w) => w is FeedView && w.feed == Feed.inbox);
+      expect(find.byTooltip('刷新私信'), findsNothing);
+      expect(count, 1);
+      for (final index in [2, 3]) {
+        await t.drag(inbox, const Offset(0, 390));
+        await t.pumpAndSettle();
+        expect(find.text('联系人$index'), findsOneWidget);
+        expect(count, index);
+        expect(find.byTooltip('刷新私信'), findsNothing);
+      }
+      expect(messages, isEmpty);
+    });
+  }
 
   testWidgets('会话不分已读和未读标签，摘要隐私不会发送回执，切换账号后清空', (t) async {
     final calls = <String>[];

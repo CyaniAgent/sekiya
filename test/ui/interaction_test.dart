@@ -59,7 +59,9 @@ void main() {
     expect(find.text(l.forbidden), findsOneWidget);
     await tap(t, find.text(l.retry));
     expect(find.text('已屏蔽24'), findsOneWidget);
-    await tap(t, find.byTooltip(l.refresh));
+    expect(find.byTooltip(l.refresh), findsNothing);
+    await t.drag(find.text('已屏蔽23'), const Offset(0, 420));
+    await t.pumpAndSettle();
     expect(find.text('已屏蔽23'), findsOneWidget);
     await tap(t, find.text(l.retry));
     expect(offsets, ['0', '1', '1', '0', '0']);
