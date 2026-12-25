@@ -327,7 +327,8 @@ void main() {
       await t.pumpAndSettle();
       await t.drag(list, const Offset(0, -290));
       await t.pumpAndSettle();
-      expect(find.byTooltip('展开视频'), findsOneWidget);
+      expect(find.text('接着冲'), findsOneWidget);
+      expect(find.byTooltip('展开视频'), findsNothing);
       if (!separate) {
         expect(position().maxScrollExtent, greaterThan(0));
         expect(position().pixels, greaterThan(0));
@@ -399,11 +400,15 @@ void main() {
     await drag.moveBy(const Offset(0, -170));
     await drag.up();
     await t.pumpAndSettle();
-    expect(find.byTooltip('展开视频'), findsOneWidget);
+    expect(find.text('接着冲'), findsOneWidget);
+    expect(find.byTooltip('展开视频'), findsNothing);
     expect(t.getTopLeft(list).dy, lessThan(initialY - 100));
     expect(p.playing, isFalse);
     final offset = scroll.offset;
-    await tap(t, find.byTooltip('展开视频'));
+    await tap(t, find.text('接着冲'));
+    expect(p.playing, isTrue);
+    await tap(t, find.byTooltip('暂停'));
+    expect(find.byTooltip('收起视频'), findsNothing);
     expect(scroll.offset, closeTo(offset, .1));
     expect(t.getTopLeft(list).dy, initialY);
     await tap(t, find.byTooltip('全屏'));
@@ -414,9 +419,9 @@ void main() {
     await t.pumpAndSettle();
     await t.drag(list, const Offset(0, -210));
     await t.pumpAndSettle();
-    expect(find.byTooltip('展开视频'), findsNothing);
-    await tap(t, find.byTooltip('收起视频'));
-    await tap(t, find.text('接着冲'));
+    expect(t.getTopLeft(list).dy, initialY);
+    expect(find.text('接着冲'), findsNothing);
+    await tap(t, find.byTooltip('播放'));
     expect(p.playing, isTrue);
     expect(p.position.inSeconds, 20);
     expect(backend.created, 1);

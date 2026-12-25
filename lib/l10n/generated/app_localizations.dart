@@ -891,12 +891,6 @@ abstract class AppLocalizations {
   /// **'开启弹幕'**
   String get enableBullets;
 
-  /// No description provided for @collapseVideo.
-  ///
-  /// In zh, this message translates to:
-  /// **'收起视频'**
-  String get collapseVideo;
-
   /// No description provided for @bulletSettings.
   ///
   /// In zh, this message translates to:
@@ -1358,12 +1352,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'稍后再看'**
   String get watchLater;
-
-  /// No description provided for @expandVideo.
-  ///
-  /// In zh, this message translates to:
-  /// **'展开视频'**
-  String get expandVideo;
 
   /// No description provided for @about.
   ///

@@ -163,7 +163,7 @@ class _WatchPageState extends State<WatchPage> {
     final intoMini = miniTarget != null && prefs.flies(context, Option.heroMini);
     final separate = _tv || context.select<Preferences, bool>((s) => s.on(Option.relatedTab));
     final local = context.select<Playback, bool>((p) => p.local);
-    Widget player([VoidCallback? collapse]) => SharedVisual(
+    Widget player() => SharedVisual(
       key: _surfaceKey,
       tag: intoMini
           ? (widget.routeId, miniTarget)
@@ -185,7 +185,7 @@ class _WatchPageState extends State<WatchPage> {
               color: Colors.black,
               child: Photo(item?.cover ?? '', fit: BoxFit.contain),
             )
-          : PlayerSurface(full: _full, onFull: _toggleFull, onBack: _back, onCollapse: collapse),
+          : PlayerSurface(full: _full, onFull: _toggleFull, onBack: _back),
     );
     return PopScope(
       canPop: !_full || _tv,
@@ -270,8 +270,7 @@ class _WatchPageState extends State<WatchPage> {
                             return WatchColumn(
                               key: ValueKey(item.key),
                               height: playerHeight,
-                              player: (collapse) =>
-                                  _full ? const SizedBox.shrink() : player(collapse),
+                              player: _full ? const SizedBox.shrink() : player(),
                               details: details,
                               onBack: _back,
                             );

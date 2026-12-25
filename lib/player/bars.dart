@@ -121,13 +121,6 @@ extension _PlayerBars on _PlayerSurfaceState {
                   child: Icon(danmaku ? Icons.subtitles_rounded : Icons.subtitles_off_outlined),
                 ),
               ],
-              if (widget.onCollapse case final collapse?)
-                PlayerControlButton(
-                  label: context.l10n.collapseVideo,
-                  iconSize: 23,
-                  onPressed: collapse,
-                  child: const Icon(Icons.keyboard_arrow_up_rounded),
-                ),
               if (pip &&
                   p.ready &&
                   !p.audioOnly &&

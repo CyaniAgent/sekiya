@@ -416,9 +416,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get enableBullets => 'Enable danmaku';
 
   @override
-  String get collapseVideo => 'Collapse video';
-
-  @override
   String get bulletSettings => 'Danmaku settings';
 
   @override
@@ -648,9 +645,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get watchLater => 'Watch later';
-
-  @override
-  String get expandVideo => 'Expand video';
 
   @override
   String get about => 'About Sekiya';

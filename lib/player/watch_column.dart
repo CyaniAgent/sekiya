@@ -18,7 +18,7 @@ class WatchColumn extends StatefulWidget {
   });
 
   final double height;
-  final Widget Function(VoidCallback? collapse) player;
+  final Widget player;
   final Widget details;
   final VoidCallback onBack;
 
@@ -44,13 +44,6 @@ class _WatchColumnState extends State<WatchColumn> {
     final oldRange = oldWidget.height - kToolbarHeight;
     final newRange = widget.height - kToolbarHeight;
     _foldedBy = oldRange > 0 && newRange > 0 ? (_foldedBy / oldRange) * newRange : 0;
-  }
-
-  void _fold(bool value) {
-    setState(() {
-      _animate = true;
-      _foldedBy = value ? widget.height - kToolbarHeight : 0;
-    });
   }
 
   bool _dragEnabled = false;
@@ -89,7 +82,6 @@ class _WatchColumnState extends State<WatchColumn> {
     if (range > 0 && _foldedBy > range) _foldedBy = range;
     final behavior = ScrollConfiguration.of(context);
     final fraction = range <= 0 ? 0.0 : (_foldedBy / range).clamp(0.0, 1.0);
-    final player = widget.player(canFold ? () => _fold(true) : null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -97,7 +89,7 @@ class _WatchColumnState extends State<WatchColumn> {
           tween: Tween(end: fraction),
           duration: _animate ? prefs.timing(context, 210) : Duration.zero,
           curve: Curves.easeOutCubic,
-          child: player,
+          child: widget.player,
           builder: (context, t, child) => SizedBox(
             height: widget.height + (kToolbarHeight - widget.height) * t,
             child: Stack(
@@ -125,7 +117,7 @@ class _WatchColumnState extends State<WatchColumn> {
                           color: Theme.of(context).colorScheme.surface,
                           child: Align(
                             alignment: Alignment.topCenter,
-                            child: _FoldedBar(onBack: widget.onBack, onExpand: () => _fold(false)),
+                            child: _FoldedBar(onBack: widget.onBack),
                           ),
                         ),
                       ),
@@ -182,8 +174,8 @@ class _FoldPhysics extends ScrollPhysics {
 }
 
 class _FoldedBar extends StatelessWidget {
-  const _FoldedBar({required this.onBack, required this.onExpand});
-  final VoidCallback onBack, onExpand;
+  const _FoldedBar({required this.onBack});
+  final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -193,11 +185,11 @@ class _FoldedBar extends StatelessWidget {
       height: kToolbarHeight,
       child: Row(
         children: [
-          BackButton(onPressed: onBack),
+          BackButton(onPressed: context.touchAction(onBack)),
           Expanded(
             child: Center(
               child: TextButton.icon(
-                onPressed: p.toggle,
+                onPressed: context.touchAction(p.toggle, TouchStrength.medium),
                 icon: Icon(ended ? Icons.replay_rounded : Icons.play_arrow_rounded),
                 label: Text(
                   ended ? context.l10n.playAgain : context.l10n.resume,
@@ -207,11 +199,7 @@ class _FoldedBar extends StatelessWidget {
               ),
             ),
           ),
-          IconButton(
-            tooltip: context.l10n.expandVideo,
-            onPressed: onExpand,
-            icon: const Icon(Icons.keyboard_arrow_down_rounded),
-          ),
+          const SizedBox(width: kMinInteractiveDimension),
         ],
       ),
     );

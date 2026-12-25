@@ -29,16 +29,9 @@ part 'bars.dart';
 part 'gestures.dart';
 
 class PlayerSurface extends StatefulWidget {
-  const PlayerSurface({
-    required this.full,
-    required this.onFull,
-    required this.onBack,
-    this.onCollapse,
-    super.key,
-  });
+  const PlayerSurface({required this.full, required this.onFull, required this.onBack, super.key});
   final bool full;
   final VoidCallback onFull, onBack;
-  final VoidCallback? onCollapse;
 
   @override
   State<PlayerSurface> createState() => _PlayerSurfaceState();

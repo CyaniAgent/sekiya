@@ -412,9 +412,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get enableBullets => '开启弹幕';
 
   @override
-  String get collapseVideo => '收起视频';
-
-  @override
   String get bulletSettings => '弹幕设置';
 
   @override
@@ -644,9 +641,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get watchLater => '稍后再看';
-
-  @override
-  String get expandVideo => '展开视频';
 
   @override
   String get about => '关于 Sekiya';
