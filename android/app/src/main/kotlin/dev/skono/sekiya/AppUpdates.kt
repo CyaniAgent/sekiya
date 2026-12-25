@@ -108,13 +108,18 @@ internal class AppUpdates(private val activity: MainActivity, messenger: BinaryM
             result.error("invalid", "Invalid package metadata", null)
             return
         }
-        val apk = File(activity.cacheDir.canonicalFile, "updates/$digest.apk")
-        try {
-            check(apk == apk.canonicalFile && apk.isFile)
-            check(apk.length() == size && sha256(apk) == digest)
-            validate(apk, version)
+        val apk = try {
+            val file = File(activity.cacheDir.canonicalFile, "updates/$digest.apk")
+            check(file == file.canonicalFile && file.isFile)
+            try {
+                check(file.length() == size && sha256(file) == digest)
+                validate(file, version)
+            } catch (error: Exception) {
+                file.delete()
+                throw error
+            }
+            file
         } catch (error: Exception) {
-            if (apk == apk.canonicalFile && apk.isFile) apk.delete()
             result.error("invalid", "Update verification failed", null)
             return
         }

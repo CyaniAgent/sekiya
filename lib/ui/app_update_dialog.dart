@@ -71,6 +71,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
   late AppRelease? _release = widget.release;
   _Stage _stage = _Stage.available;
   int _received = 0;
+  bool _closed = false;
 
   @override
   void initState() {
@@ -80,12 +81,19 @@ class _UpdateDialogState extends State<_UpdateDialog> {
 
   @override
   void dispose() {
-    if (_stage == _Stage.downloading) widget.service.cancel();
+    _close();
     super.dispose();
   }
 
+  void _close() {
+    // A popped dialog remains mounted during its exit animation.
+    if (_closed) return;
+    _closed = true;
+    if (_stage == _Stage.downloading) widget.service.cancel();
+  }
+
   void _show(_Stage stage) {
-    if (mounted) setState(() => _stage = stage);
+    if (!_closed) setState(() => _stage = stage);
   }
 
   Future<void> _check() async {
@@ -99,16 +107,17 @@ class _UpdateDialogState extends State<_UpdateDialog> {
   }
 
   Future<void> _download() async {
+    if (_closed || _stage == _Stage.downloading) return;
     final release = _release!;
     _received = 0;
     _show(_Stage.downloading);
     try {
       await widget.service.download(release, (received) {
-        if (mounted && received * 100 ~/ release.size != _received * 100 ~/ release.size) {
+        if (!_closed && received * 100 ~/ release.size != _received * 100 ~/ release.size) {
           setState(() => _received = received);
         }
       });
-      if (!mounted) return;
+      if (_closed) return;
       _show(_Stage.verifying);
       await widget.service.verify(release);
       _show(_Stage.ready);
@@ -118,6 +127,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
   }
 
   Future<void> _install() async {
+    if (_closed || _stage == _Stage.installing) return;
     _show(_Stage.installing);
     try {
       final opened = await widget.service.install(_release!);
@@ -173,6 +183,9 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     };
     return PopScope(
       canPop: _stage != _Stage.installing,
+      onPopInvokedWithResult: (popped, _) {
+        if (popped) _close();
+      },
       child: AlertDialog(
         scrollable: true,
         title: Text(release == null ? l.checkUpdates : '${l.updateAvailable} · ${release.version}'),

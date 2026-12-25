@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:sekiya/data/app_updates.dart';
@@ -17,11 +21,12 @@ import '../support.dart';
 const _channel = MethodChannel('dev.skono.sekiya/updates');
 
 class _Updates extends AppUpdates {
-  _Updates(this.host);
+  _Updates(this.host)
+    : super(
+        client: () => MockClient(host.fetch),
+        cache: () async => throw const FileSystemException('Test cache unavailable'),
+      );
   final _Host host;
-
-  @override
-  Future<AppRelease?> check() => host.fetch();
 
   @override
   Future<void> download(AppRelease release, ValueChanged<int> progress) async {
@@ -36,34 +41,35 @@ class _Updates extends AppUpdates {
 }
 
 class _Host {
-  int requests = 0, downloads = 0;
+  final requests = <Uri>[];
+  int downloads = 0;
   bool valid = true, allowed = false, cancelled = false, offline = false, current = false;
   Completer<void>? waitForCheck, waitForDownload;
   final calls = <String>[];
   final digest = 'b' * 64;
 
-  Future<AppRelease?> fetch() async {
-    requests++;
+  Future<http.Response> fetch(http.Request request) async {
+    requests.add(request.url);
     if (waitForCheck != null) await waitForCheck!.future;
-    if (offline) throw const FormatException();
-    return AppRelease.fromJson(
-      {
-        'tag_name': current ? 'v0.1.8' : 'v1.0.0',
-        'draft': false,
-        'prerelease': false,
-        'body': '更新说明',
-        'assets': [
-          {
-            'name': 'Sekiya-mobile-1.0.0-universal.apk',
-            'size': 4,
-            'digest': 'sha256:$digest',
-            'state': 'uploaded',
-          },
-        ],
-      },
-      current: '0.1.8',
-      tv: false,
-      abi: 'universal',
+    if (offline) return http.Response('', 503);
+    return http.Response.bytes(
+      utf8.encode(
+        jsonEncode({
+          'tag_name': current ? 'v0.1.8' : 'v1.0.0',
+          'draft': false,
+          'prerelease': false,
+          'body': '更新说明',
+          'assets': [
+            {
+              'name': 'Sekiya-mobile-1.0.0-universal.apk',
+              'size': 4,
+              'digest': 'sha256:$digest',
+              'state': 'uploaded',
+            },
+          ],
+        }),
+      ),
+      200,
     );
   }
 
@@ -73,7 +79,7 @@ class _Host {
     messenger.setMockMethodCallHandler(_channel, (call) async {
       calls.add(call.method);
       if (call.method == 'info') {
-        return {'version': '0.1.8', 'tv': false, 'abi': 'universal'};
+        return {'version': '0.1.8', 'tv': tv, 'abi': 'universal'};
       }
       if (call.method == 'permission') {
         allowed = true;
@@ -140,7 +146,7 @@ void main() {
     await _tap(t, '安装更新');
     expect(host.calls.last, 'install');
     expect(host.downloads, 1);
-    expect(host.requests, 2);
+    expect(host.requests.map((uri) => uri.host), ['api.github.com', 'api.github.com']);
   });
 
   testWidgets('电视版手动检查失败可重试，最新版本不提供下载', (t) async {
@@ -175,11 +181,11 @@ void main() {
     final prefs = ctx.read<Preferences>();
     prefs.toggle(Option.privateMode, true);
     await checkForUpdates(ctx, automatic: true);
-    expect(host.requests, 0);
+    expect(host.requests, isEmpty);
     prefs.toggle(Option.privateMode, false);
     final attempt = checkForUpdates(ctx, automatic: true);
     await t.pump();
-    expect(host.requests, 1);
+    expect(host.requests, hasLength(1));
     prefs.toggle(Option.privateMode, true);
     host.waitForCheck!.complete();
     await t.pump();
@@ -188,26 +194,34 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     prefs.toggle(Option.privateMode, false);
     await checkForUpdates(ctx, automatic: true);
-    expect(host.requests, 1);
+    expect(host.requests, hasLength(1));
   });
 
-  testWidgets('自动只提示，取消下载后即使传输迟到也不进入校验或安装', (t) async {
-    final host = _Host()..waitForDownload = Completer<void>();
-    final ctx = await host.mount(t);
-    final checking = checkForUpdates(ctx, automatic: true);
-    await t.pumpAndSettle();
-    expect(find.text('更新说明'), findsOneWidget);
-    expect(host.downloads, 0);
-    await t.tap(find.text('下载更新'));
-    await t.pump();
-    expect(find.textContaining('50%'), findsOneWidget);
-    await _tap(t, '取消');
-    await checking;
-    expect(host.cancelled, isTrue);
-    host.waitForDownload!.complete();
-    await t.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(host.calls, isNot(contains('verify')));
-    expect(host.calls, isNot(contains('install')));
-  });
+  for (final back in [false, true]) {
+    testWidgets('自动只提示，${back ? "系统返回" : "点击取消"}后即使传输迟到也不进入校验或安装', (t) async {
+      final host = _Host()..waitForDownload = Completer<void>();
+      final ctx = await host.mount(t);
+      final checking = checkForUpdates(ctx, automatic: true);
+      await t.pumpAndSettle();
+      expect(find.text('更新说明'), findsOneWidget);
+      expect(host.downloads, 0);
+      await t.tap(find.text('下载更新'));
+      await t.pump();
+      expect(find.textContaining('50%'), findsOneWidget);
+      if (back) {
+        await t.binding.handlePopRoute();
+      } else {
+        await t.tap(find.text('取消'));
+      }
+      // The download finishes while the route is still animating out.
+      host.waitForDownload!.complete();
+      await t.pump();
+      expect(host.cancelled, isTrue);
+      await t.pumpAndSettle();
+      await checking;
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(host.calls, isNot(contains('verify')));
+      expect(host.calls, isNot(contains('install')));
+    });
+  }
 }

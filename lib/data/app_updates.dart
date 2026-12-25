@@ -99,12 +99,14 @@ class AppUpdates {
       final uri = Uri.https('api.github.com', '/repos/$_project/releases/latest');
       final response = await _get(client, uri);
       final bytes = <int>[];
-      await for (final chunk in response.stream.timeout(_timeout)) {
-        if (bytes.length + chunk.length > 1024 * 1024) {
-          throw const FormatException('Response too large');
-        }
-        bytes.addAll(chunk);
-      }
+      await response.stream
+          .forEach((chunk) {
+            if (bytes.length + chunk.length > 1024 * 1024) {
+              throw const FormatException('Response too large');
+            }
+            bytes.addAll(chunk);
+          })
+          .timeout(_timeout);
       final Object? data = jsonDecode(utf8.decode(bytes));
       if (data is! Map<String, Object?>) throw const FormatException('Invalid release');
       final release = AppRelease.fromJson(data, current: app.version, tv: app.tv, abi: app.abi);
@@ -123,7 +125,7 @@ class AppUpdates {
       ..headers['user-agent'] = 'Sekiya-Android';
     final response = await client.send(request).timeout(_timeout);
     if (response.statusCode == 200) return response;
-    await response.stream.listen(null).cancel();
+    await response.stream.listen(null).cancel().timeout(_timeout);
     final location = response.headers['location'];
     if (redirects > 0 &&
         const {301, 302, 303, 307, 308}.contains(response.statusCode) &&
