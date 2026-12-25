@@ -161,6 +161,20 @@ class _MemberPageState extends State<MemberPage> {
   }
 
   Widget _works(bool wide, Widget Function(Widget? tabs, Widget body) layout) {
+    // The phone has a shared refresh indicator around the NestedScrollView.
+    // Each pane on a tablet must handle its own drag, even without any rows.
+    Widget refreshable(Widget child) =>
+        wide ? RefreshIndicator(onRefresh: _refresh, child: child) : child;
+    Widget status(Widget child) => !wide
+        ? child
+        : refreshable(
+            CustomScrollView(
+              primary: false,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [SliverFillRemaining(child: child)],
+            ),
+          );
+
     final visible = context.read<Preferences>().tabs(TabArea.author);
     final tabs = <Object>[
       for (final feed in visible)
@@ -171,14 +185,16 @@ class _MemberPageState extends State<MemberPage> {
                     model.busy && _member.counts.containsKey(feed)))
           feed,
     ];
-    Widget hiddenWorks() => StatusPanel(
-      context.l10n.hiddenWorks,
-      icon: Icons.video_library_outlined,
-      action: context.l10n.editTabs,
-      onTap: () async {
-        await openPage<void>(context, const TabEditor(TabArea.author));
-        if (mounted) await _refresh();
-      },
+    Widget hiddenWorks() => status(
+      StatusPanel(
+        context.l10n.hiddenWorks,
+        icon: Icons.video_library_outlined,
+        action: context.l10n.editTabs,
+        onTap: () async {
+          await openPage<void>(context, const TabEditor(TabArea.author));
+          if (mounted) await _refresh();
+        },
+      ),
     );
     if (_videoCollections.isNotEmpty || _postCollections.isNotEmpty) {
       if (tabs.isEmpty && visible.length < Feed.author.length) {
@@ -194,7 +210,7 @@ class _MemberPageState extends State<MemberPage> {
             ? const FeedSkeleton(Feed.authorPosts)
             : visible.length < Feed.author.length
             ? hiddenWorks()
-            : StatusPanel(context.l10n.noPublicWorks, icon: Icons.video_library_outlined),
+            : status(StatusPanel(context.l10n.noPublicWorks, icon: Icons.video_library_outlined)),
       );
     }
     Widget page(Object tab) => switch (tab) {
@@ -218,12 +234,14 @@ class _MemberPageState extends State<MemberPage> {
                   ],
                 ),
               ),
-      _MemberSection type => CollectionNames(
-        _member.uid,
-        names: type == _MemberSection.videoCollections ? _videoCollections : _postCollections,
-        video: type == _MemberSection.videoCollections,
-        nested: !wide,
-        key: ValueKey((type, _member.uid)),
+      _MemberSection type => refreshable(
+        CollectionNames(
+          _member.uid,
+          names: type == _MemberSection.videoCollections ? _videoCollections : _postCollections,
+          video: type == _MemberSection.videoCollections,
+          nested: !wide,
+          key: ValueKey((type, _member.uid)),
+        ),
       ),
       _ => throw StateError('Unknown member tab: $tab'),
     };

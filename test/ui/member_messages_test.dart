@@ -190,6 +190,51 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
+    testWidgets('宽屏右栏空状态和合集内均可下拉，失败隐藏后下一次刷新重新检查', (t) async {
+      var visits = 0;
+      final requests = <String>[];
+      await mountApp(
+        t,
+        size: const Size(1152, 720),
+        client: fakeApi(
+          handler: (r) async {
+            if (r.url.path == '/api/user/42') {
+              visits++;
+              return response({
+                'uid': 42,
+                'video_num': 0,
+                'blog_num': 0,
+                'seiga_num': 0,
+                'media_num': 0,
+              });
+            }
+            if (r.url.path.endsWith('/collections')) {
+              final type = r.url.pathSegments[2];
+              requests.add(type);
+              if (visits == 3) throw const FormatException('unavailable');
+              return response({
+                'collection_list': visits > 1 && type == 'videos' ? ['系列作品'] : <String>[],
+              });
+            }
+            return response({'video_list': <Object>[]});
+          },
+        ),
+      );
+      await open(t);
+      final empty = find.text(t.element(find.byType(MemberPage)).l10n.noPublicWorks);
+      for (final round in [2, 3, 4]) {
+        final target = round == 3 ? find.text('系列作品') : empty;
+        expect(target.hitTestable(), findsOneWidget);
+        await t.drag(target, const Offset(0, 360));
+        await t.pumpAndSettle();
+        expect(visits, round);
+        expect(find.text('视频合集'), round == 3 ? findsNothing : findsOneWidget);
+        expect(find.text('动态合集'), findsNothing);
+        expect(requests.where((type) => type == 'videos'), hasLength(round));
+        expect(requests.where((type) => type == 'blogs'), hasLength(round));
+      }
+    });
+
     testWidgets('横竖版空间图按方向优先，首选失效可查看备用图', (tester) async {
       const horizontal = 'https://example.org/h.jpg', vertical = 'https://example.org/v.jpg';
       const member = Member(
