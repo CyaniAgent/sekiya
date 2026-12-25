@@ -207,7 +207,7 @@ class _MemberPageState extends State<MemberPage> {
       return layout(
         null,
         _loading
-            ? const FeedSkeleton(Feed.authorPosts)
+            ? FeedSkeleton(visible.firstOrNull ?? Feed.uploads)
             : visible.length < Feed.author.length
             ? hiddenWorks()
             : status(StatusPanel(context.l10n.noPublicWorks, icon: Icons.video_library_outlined)),

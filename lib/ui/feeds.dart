@@ -728,68 +728,30 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
         refreshable: !tv && !search,
       );
     }
-    final art = feed == Feed.images || feed == Feed.imagesFound || feed == Feed.authorArt;
-    final directory = [
-      Feed.media,
-      Feed.mediaFound,
-      Feed.authorMedia,
-      Feed.channels,
-      Feed.channelsFound,
-    ].contains(feed);
-    final discovery = art || directory;
-    final timeline =
-        Feed.timeline.contains(feed) ||
-        feed == Feed.authorPosts ||
-        feed == Feed.favoritePosts ||
-        feed == Feed.postsFound ||
-        feed == Feed.myPosts;
+    final discovery = feed.artGrid || feed.directoryGrid;
+    final timeline = feed.timelineLayout;
     final grid =
-        discovery ||
-        !timeline &&
-            (items.isNotEmpty
-                ? items.every((e) => e.playable)
-                : !Feed.messages.contains(feed) &&
-                      !const {
-                        Feed.comments,
-                        Feed.postComments,
-                        Feed.usersFound,
-                        Feed.followingUsers,
-                        Feed.fans,
-                        Feed.chat,
-                        Feed.channelItems,
-                      }.contains(feed));
-    final preferRow =
-        !tv &&
-        (feed == Feed.videosFound
-            ? prefs.on(Option.searchList)
-            : feed == Feed.related ||
-                  prefs.on(Option.homeList) &&
-                      (Feed.home.contains(feed) ||
-                          feed == Feed.channelItems ||
-                          feed == Feed.favorites));
-
+        discovery || !timeline && (items.isEmpty ? feed.videoGrid : items.every((e) => e.playable));
     final ratio = prefs.cardRatio;
     final textScale = MediaQuery.textScalerOf(context);
     final layout = LayoutBuilder(
       builder: (context, box) {
-        final (:inset, :spacing, :horizontal, :columns, :width, :extent) = feedGrid(
+        final geometry = feedGrid(
           prefs,
           textScale,
           box.maxWidth,
-          preferRow: preferRow,
-          directory: directory,
-          art: art,
+          preferRow: feed.preferVideoRow(prefs),
+          directory: feed.directoryGrid,
+          art: feed.artGrid,
         );
-        final loading = model.busy && visible.isEmpty && widget.header == null;
-        Widget skeleton() => FeedSkeleton(
-          feed,
-          columns: columns,
-          extent: grid ? extent : null,
-          horizontal: horizontal || directory,
-          gap: spacing,
-          inset: inset,
-        );
-        if (loading && !widget.nested) return skeleton();
+        final (:inset, :spacing, :horizontal, :columns, :width, :extent) = geometry;
+        final loading = model.busy && visible.isEmpty;
+        final showChannels = feed == Feed.channels && (items.isNotEmpty || loading);
+        Widget skeleton() =>
+            FeedSkeleton(feed, grid: grid ? geometry : null, thread: widget.thread);
+        if (loading && !widget.nested && widget.header == null && !showChannels && !(inbox && tv)) {
+          return skeleton();
+        }
         void open(int i, [Object? tag]) {
           final handler = widget.onOpen;
           if (handler != null) {
@@ -806,10 +768,9 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
           key: PageStorageKey((model.query, model.parent, model.ascending)),
           slivers: [
             if (widget.nested) nestedHeader(),
-            if (loading) SliverFillRemaining(child: skeleton()),
             if (widget.header != null) SliverToBoxAdapter(child: widget.header),
             if (widget.pinnedHeader case final header?) PinnedHeaderSliver(child: header),
-            if (feed == Feed.channels && items.isNotEmpty)
+            if (showChannels)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(inset + 4, 10, inset + 4, 6),
@@ -825,16 +786,13 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
                   ),
                 ),
               ),
-            if (grid)
+            if (loading)
+              SliverFillRemaining(child: skeleton())
+            else if (grid)
               SliverPadding(
-                padding: EdgeInsets.fromLTRB(inset, tv ? 14 : 8, inset, tv ? 14 : 6),
+                padding: geometry.padding(tv),
                 sliver: SliverGrid.builder(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columns,
-                    crossAxisSpacing: spacing,
-                    mainAxisSpacing: spacing,
-                    mainAxisExtent: extent,
-                  ),
+                  gridDelegate: geometry.delegate,
                   itemCount: items.length,
                   itemBuilder: (context, i) => discovery
                       ? DiscoveryTile(
@@ -863,7 +821,7 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
                 itemCount: items.length,
                 separatorBuilder: (_, _) => Center(
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: timeline ? 760 : 840),
+                    constraints: BoxConstraints(maxWidth: feed.listWidth),
                     child: Divider(
                       height: timeline ? 8 : 1,
                       thickness: timeline ? 8 : 1,
@@ -878,7 +836,7 @@ class _FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin 
                 itemBuilder: (context, i) => Center(
                   key: inbox ? ValueKey(items[i].key) : null,
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: timeline ? 760 : 840),
+                    constraints: BoxConstraints(maxWidth: feed.listWidth),
                     child: Feed.messages.contains(feed)
                         ? MessageRow(
                             items[i],

@@ -9,7 +9,6 @@ import '../data/mapping.dart';
 import '../data/preferences.dart';
 import '../data/submission.dart';
 import '../data/video_upload.dart';
-import '../domain/content.dart';
 import 'browse.dart';
 import 'core.dart';
 import 'document_page.dart';
@@ -467,7 +466,7 @@ class _CreatorEditorState extends State<_Editor> with InputPanels<_Editor> {
             children: [
               Expanded(
                 child: _loading
-                    ? const FeedSkeleton(Feed.posts, rows: 3)
+                    ? FeedSkeleton.editor(video: widget.video)
                     : _loadError != null
                     ? StatusPanel(context.l10n.issue(_loadError!), onTap: _load)
                     : Center(

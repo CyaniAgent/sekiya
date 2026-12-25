@@ -551,7 +551,9 @@ class _MediaPageState extends State<MediaPage> {
       builder: (context, snapshot) {
         if (snapshot.hasError) return StatusPanel(context.l10n.issue(errorText(snapshot.error!)));
         final data = snapshot.data;
-        if (data == null) return const FeedSkeleton(Feed.posts);
+        if (data == null) {
+          return SafeArea(child: FeedSkeleton.media(cover: widget.item.cover.isNotEmpty));
+        }
         final (item, url, format) = data;
         return SafeArea(
           child: Center(

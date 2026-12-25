@@ -248,7 +248,7 @@ class _WorksState extends State<_Works> {
   Widget build(BuildContext context) {
     final model = context.watch<FeedModel>();
     if (model.items.isEmpty) {
-      if (model.busy) return FeedSkeleton(Feed.posts, rows: 4);
+      if (model.busy) return FeedSkeleton.works(model.query.feed);
       return StatusPanel(
         context.l10n.optionalIssue(model.error) ?? context.l10n.noWorks,
         icon: Icons.inventory_2_outlined,

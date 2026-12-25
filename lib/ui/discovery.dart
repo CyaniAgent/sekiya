@@ -9,6 +9,9 @@ import 'core.dart';
 import 'motion.dart';
 import 'post_actions.dart';
 
+double directoryCoverSize(double width, {required bool tv}) =>
+    (width * .25).clamp(38.0, tv ? 92.0 : 76.0);
+
 /// Art stays large enough to browse; channels and files use compact, labelled covers.
 class DiscoveryTile extends StatefulWidget {
   const DiscoveryTile(
@@ -230,7 +233,7 @@ class _DiscoveryTileState extends State<DiscoveryTile> {
               )
             : LayoutBuilder(
                 builder: (context, box) {
-                  final size = (box.maxWidth * .25).clamp(38.0, tv ? 92.0 : 76.0);
+                  final size = directoryCoverSize(box.maxWidth, tv: tv);
                   return Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     child: Row(

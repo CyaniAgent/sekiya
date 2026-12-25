@@ -26,8 +26,10 @@ double videoTextHeight(Preferences prefs, TextScaler scale) {
       (prefs.tv ? 14 : 15);
 }
 
+double videoRowWidth(double width) => math.min(160.0, width * .43);
+
 bool supportsVideoRow(Preferences prefs, TextScaler scale, double width) {
-  final cover = math.min(160.0, width * .43);
+  final cover = videoRowWidth(width);
   return width - cover - 40 >= scale.scale(prefs.titleSize) * 5;
 }
 
@@ -39,8 +41,114 @@ double videoTileHeight(
 }) {
   final text = videoTextHeight(prefs, scale);
   return horizontal
-      ? math.max(math.min(160.0, width * .43) / prefs.cardRatio, text)
+      ? math.max(videoRowWidth(width) / prefs.cardRatio, text)
       : width / prefs.cardRatio + text;
+}
+
+/// Shared by content and its loading state so text settings cannot shift the cover.
+class VideoCardLayout extends StatelessWidget {
+  const VideoCardLayout({
+    required this.horizontal,
+    required this.cover,
+    required this.title,
+    this.author,
+    this.counts,
+    super.key,
+  });
+
+  final bool horizontal;
+  final Widget cover, title;
+  final Widget? author, counts;
+
+  @override
+  Widget build(BuildContext context) {
+    final prefs = context.watch<Preferences>();
+    final tv = prefs.tv;
+    final colors = Theme.of(context).colorScheme;
+    final reserveTitle = !tv && (horizontal || author == null && counts == null);
+    return horizontal
+        ? LayoutBuilder(
+            builder: (context, constraints) {
+              final width = videoRowWidth(constraints.maxWidth);
+              return Row(
+                children: [
+                  SizedBox(
+                    width: width,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(prefs.cardRadius),
+                      child: cover,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Padding(
+                            padding: EdgeInsets.only(right: reserveTitle ? 30 : 0),
+                            child: title,
+                          ),
+                        ),
+                        if (author case final author?) ...[
+                          const SizedBox(height: 5),
+                          Padding(padding: const EdgeInsets.only(right: 30), child: author),
+                        ],
+                        if (counts case final counts?)
+                          Padding(padding: const EdgeInsets.only(right: 30), child: counts),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              cover,
+              Expanded(
+                child: Padding(
+                  padding: tv
+                      ? const EdgeInsets.fromLTRB(8, 9, 8, 2)
+                      : const EdgeInsets.fromLTRB(7, 5, 6, 5),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(right: reserveTitle ? 27 : 0),
+                          child: title,
+                        ),
+                      ),
+                      if (counts case final counts?)
+                        Padding(
+                          padding: EdgeInsets.only(right: author != null ? 0 : 27),
+                          child: counts,
+                        ),
+                      if (author case final author?)
+                        Row(
+                          children: [
+                            if (tv) ...[
+                              Icon(
+                                Icons.person_outline_rounded,
+                                size: 16,
+                                color: colors.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 4),
+                            ],
+                            Expanded(child: author),
+                            if (!tv) const SizedBox(width: 27),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+  }
 }
 
 class VideoTile extends StatefulWidget {
@@ -129,7 +237,6 @@ class _VideoTileState extends State<VideoTile> {
     final showStats = prefs.showVideoCounts;
     final overlay = tv || prefs.on(Option.overlayStats);
     final showAuthor = prefs.on(Option.showAuthor);
-    final reserveTitle = !tv && (widget.horizontal || !showAuthor && (overlay || !showStats));
     final tag = item.sensitive && prefs.on(Option.blockSensitive)
         ? null
         : origin(context, item.key);
@@ -174,99 +281,15 @@ class _VideoTileState extends State<VideoTile> {
       onTap: context.touchAction(() => widget.open(tag)),
       onLongPress: () => _menu(context, item),
       onSecondaryTap: () => _menu(context, item),
-      child: widget.horizontal
-          ? LayoutBuilder(
-              builder: (context, constraints) {
-                final width = (constraints.maxWidth * .43).clamp(0.0, 160.0);
-                return Row(
-                  children: [
-                    SizedBox(
-                      width: width,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(prefs.cardRadius),
-                        child: cover,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Flexible(
-                            child: Padding(
-                              padding: EdgeInsets.only(right: reserveTitle ? 30 : 0),
-                              child: title,
-                            ),
-                          ),
-                          if (showAuthor) ...[
-                            const SizedBox(height: 5),
-                            Padding(padding: const EdgeInsets.only(right: 30), child: author),
-                          ],
-                          if (!overlay && showStats)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 30),
-                              child: VideoCounts(
-                                item: item,
-                                color: colors.onSurfaceVariant,
-                                date: true,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              },
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                cover,
-                Expanded(
-                  child: Padding(
-                    padding: tv
-                        ? const EdgeInsets.fromLTRB(8, 9, 8, 2)
-                        : const EdgeInsets.fromLTRB(7, 5, 6, 5),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(right: reserveTitle ? 27 : 0),
-                            child: title,
-                          ),
-                        ),
-                        if (!overlay && showStats)
-                          Padding(
-                            padding: EdgeInsets.only(right: showAuthor ? 0 : 27),
-                            child: VideoCounts(
-                              item: item,
-                              color: colors.onSurfaceVariant,
-                              date: true,
-                            ),
-                          ),
-                        if (showAuthor)
-                          Row(
-                            children: [
-                              if (tv) ...[
-                                Icon(
-                                  Icons.person_outline_rounded,
-                                  size: 16,
-                                  color: colors.onSurfaceVariant,
-                                ),
-                                const SizedBox(width: 4),
-                              ],
-                              Expanded(child: author),
-                              if (!tv) const SizedBox(width: 27),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+      child: VideoCardLayout(
+        horizontal: widget.horizontal,
+        cover: cover,
+        title: title,
+        author: showAuthor ? author : null,
+        counts: !overlay && showStats
+            ? VideoCounts(item: item, color: colors.onSurfaceVariant, date: true)
+            : null,
+      ),
     );
     if (tv) {
       return Focus(
@@ -505,6 +528,9 @@ class _MoreButtonState extends State<_MoreButton> {
   }
 }
 
+double entryCoverWidth(double width, {required bool tv}) =>
+    (width * .31).clamp(48.0, tv ? 170.0 : 124.0);
+
 class EntryRow extends StatelessWidget {
   const EntryRow(
     this.item, {
@@ -598,7 +624,7 @@ class EntryRow extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(14, tv ? 14 : 10, trailing != null ? 2 : 14, tv ? 14 : 10),
         child: LayoutBuilder(
           builder: (context, box) {
-            final width = (box.maxWidth * .31).clamp(48.0, tv ? 170.0 : 124.0);
+            final width = entryCoverWidth(box.maxWidth, tv: tv);
             final compact = box.maxWidth < 270 || MediaQuery.textScalerOf(context).scale(14) > 19;
             return Row(
               children: [

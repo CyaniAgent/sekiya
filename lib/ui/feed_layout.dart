@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/preferences.dart';
+import '../domain/content.dart';
 import 'cards.dart';
 import 'motion.dart';
 
@@ -68,8 +69,69 @@ class FeedTabBar extends StatelessWidget {
   }
 }
 
-({double inset, double spacing, double width, double extent, int columns, bool horizontal})
-feedGrid(
+extension FeedLayout on Feed {
+  bool get artGrid => this == Feed.images || this == Feed.imagesFound || this == Feed.authorArt;
+  bool get directoryGrid => const {
+    Feed.media,
+    Feed.mediaFound,
+    Feed.authorMedia,
+    Feed.channels,
+    Feed.channelsFound,
+  }.contains(this);
+
+  bool get timelineLayout =>
+      Feed.timeline.contains(this) ||
+      const {Feed.authorPosts, Feed.favoritePosts, Feed.postsFound, Feed.myPosts}.contains(this);
+
+  // A channel may also contain posts. Its actual rows take precedence once known.
+  bool get videoGrid => const {
+    Feed.live,
+    Feed.recommended,
+    Feed.popular,
+    Feed.latest,
+    Feed.sections,
+    Feed.channelItems,
+    Feed.videosFound,
+    Feed.uploads,
+    Feed.related,
+    Feed.favorites,
+    Feed.cloudHistory,
+  }.contains(this);
+
+  bool preferVideoRow(Preferences prefs) =>
+      !prefs.tv &&
+      (this == Feed.videosFound
+          ? prefs.on(Option.searchList)
+          : this == Feed.related ||
+                prefs.on(Option.homeList) &&
+                    (Feed.home.contains(this) ||
+                        this == Feed.channelItems ||
+                        this == Feed.favorites));
+
+  double get listWidth => timelineLayout ? 760 : 840;
+}
+
+typedef FeedGrid = ({
+  double inset,
+  double spacing,
+  double width,
+  double extent,
+  int columns,
+  bool horizontal,
+});
+
+extension FeedGridView on FeedGrid {
+  EdgeInsets padding(bool tv) => EdgeInsets.fromLTRB(inset, tv ? 14 : 8, inset, tv ? 14 : 6);
+  SliverGridDelegateWithFixedCrossAxisCount get delegate =>
+      SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
+        crossAxisSpacing: spacing,
+        mainAxisSpacing: spacing,
+        mainAxisExtent: extent,
+      );
+}
+
+FeedGrid feedGrid(
   Preferences prefs,
   TextScaler textScale,
   double maxWidth, {
