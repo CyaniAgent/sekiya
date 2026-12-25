@@ -124,8 +124,8 @@ class ProfilePage extends StatelessWidget {
           IconButton(
             tooltip: context.l10n.privateMode,
             isSelected: prefs.on(Option.privateMode),
-            selectedIcon: const Icon(Icons.visibility_off_rounded),
-            icon: const Icon(Icons.visibility_outlined),
+            selectedIcon: const Icon(Icons.shield_rounded),
+            icon: const Icon(Icons.shield_outlined),
             onPressed: context.touchAction(
               () => prefs.toggle(Option.privateMode, !prefs.on(Option.privateMode)),
             ),

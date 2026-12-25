@@ -300,12 +300,15 @@ void main() {
       await tap(t, find.byTooltip('无痕浏览'));
     }
 
+    expect(find.byIcon(Icons.shield_outlined), findsOneWidget);
     await togglePrivate();
+    expect(find.byIcon(Icons.shield_rounded), findsOneWidget);
     expect(find.text('最近看过'), findsNothing);
     expect(savedPreview, findsNothing);
     expect(find.text('海边'), findsNothing);
     expect(find.text('松林'), findsNothing);
     await togglePrivate();
+    expect(find.byIcon(Icons.shield_outlined), findsOneWidget);
     shell(t).read<Preferences>().toggle(Option.showHistoryPreview, false);
     await t.pumpAndSettle();
     expect(find.text('最近看过'), findsNothing);
