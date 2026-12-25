@@ -594,7 +594,7 @@
   "bulletSummary": "样式、显示区域、屏蔽关键词",
   "searchSummary": "默认范围、历史记录和热门标签",
   "cards": "卡片与动态",
-  "cardsSummary": "卡片信息、动态预览、评论顺序和快捷语",
+  "cardsSummary": "卡片信息、动态预览和评论顺序",
   "viewer": "看图与小窗",
   "viewerSummary": "缩放、下滑关闭、小窗位置和大小",
   "privacy": "隐私与个人中心",
@@ -1751,10 +1751,6 @@
       }
     }
   },
-  "phraseHero": "厉害！",
-  "phraseLove": "很喜欢！",
-  "phraseNice": "不错",
-  "phraseNutrition": "学到了",
   "creatorIntroHint": "简单介绍视频内容，支持 Markdown",
   "postEditorHint": "支持 Markdown",
   "openDestination": "启动时打开的页面",
@@ -1795,21 +1791,6 @@
   "focusSearch": "打开搜索时自动聚焦输入框",
   "displaySearchHistory": "显示搜索历史",
   "displaySearchHistoryHelp": "隐藏后保留历史记录，无痕浏览时始终隐藏",
-  "quickBullets": "弹幕快捷语",
-  "quickPhraseHelp": "点按填入光标位置，确认后再发送",
-  "editPhrases": "编辑常用语",
-  "customPhraseHint": "每行一句，最多 8 句，每句最多 24 个字。仅保存在本机当前账号下，留空恢复默认。",
-  "invalidPhrases": "最多 8 句，每句不超过 24 个字",
-  "builtinPhrases": "使用当前语言的默认短语",
-  "customPhrases": "已自定义 {count} 句",
-  "@customPhrases": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "phraseTooLong": "剩余字数不足，无法插入整句",
   "tvHistory": "侧栏显示观看历史",
   "tvSaved": "侧栏显示稍后再看",
   "showViews": "显示播放量和直播人数",
@@ -1995,7 +1976,7 @@
   "clientNotice": "Sekiya 数据使用说明",
   "clientIndependent": "Sekiya 是第三方客户端。浏览时会向 OTTOhub、图片和音视频服务请求内容，服务方可接收 IP 地址和请求的内容标识。搜索词会发给搜索服务。",
   "clientAccounts": "登录信息会发给所选站点。选择记住登录时，登录凭据保存在系统安全存储中。客户端不保存密码。主站和 otoo.live 的登录分别管理，退出其中一个不会退出另一个。",
-  "clientLocal": "设置保存在设备上。观看进度、搜索历史、稍后再看、过滤规则、常用语和下载按账号区分。退出后这些本机数据仍会保留。登录后播放进度也可同步到主站。",
+  "clientLocal": "设置保存在设备上。观看进度、搜索历史、稍后再看、过滤规则和下载按账号区分。退出后这些本机数据仍会保留。登录后播放进度也可同步到主站。",
   "clientCommunity": "发布的动态、评论、弹幕和聊天室发言可能公开。进入聊天室会用主站登录凭据换取聊天会话。私信和举报发送给平台。未发送的聊天草稿只放在内存中。选择上传的文件会发给平台或其存储服务。",
   "clientOther": "直播由 otoo.live 和对应播放线路提供。分享会把所选内容交给系统分享功能，复制会写入剪贴板。无痕模式会暂停记录搜索和播放进度，仍会向服务方请求内容。",
   "localData": "管理本机数据",

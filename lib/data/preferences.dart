@@ -39,7 +39,6 @@ enum Option {
   recordSearch(true),
   searchFocus(true),
   showSearchHistory(true),
-  quickBullets(false),
   showThemeShortcut(true),
   showSearchAvatar(true),
   showSearchMessages(true),
@@ -185,6 +184,7 @@ class Preferences extends ChangeNotifier {
       if (jsonDecode(raw) case final Map<String, Object?> values) {
         _values.addAll(values);
         _values.remove('playerControlStyle');
+        _values.remove('quickBullets');
         _migrateNavigation(_values);
         if (_values['autoplay'] == false) _values.putIfAbsent('autoplayLive', () => false);
         if (values[Option.blockSensitive.name] case final bool hide) {
@@ -536,10 +536,6 @@ class Shelf extends ChangeNotifier {
     try {
       final json = jsonDecode(raw);
       if (json is! Map<String, Object?>) return;
-      if (json['phrases'] case final List<Object?> rows) {
-        final values = rows.whereType<String>().toList();
-        if (validPhrases(values)) _phrases = values;
-      }
       rules = VideoRules(json['videoRules']);
       for (final (key, list) in [('history', _history), ('saved', _saved)]) {
         final entries = json[key];
@@ -614,19 +610,6 @@ class Shelf extends ChangeNotifier {
     final changed = pinned ? _pinnedConversations.add(id) : _pinnedConversations.remove(id);
     if (!changed) return;
     pinRevision++;
-    _persist();
-  }
-
-  // Only save explicitly edited phrases, never derive these from message drafts.
-  List<String> _phrases = const [];
-  List<String> get phrases => List.unmodifiable(_phrases);
-  static bool validPhrases(List<String> values) =>
-      values.length <= 8 &&
-      values.every((s) => s.trim().isNotEmpty && s.characters.length <= 24 && !s.contains('\n'));
-
-  void setPhrases(List<String> values) {
-    if (_closed || !validPhrases(values)) return;
-    _phrases = values.map((s) => s.trim()).toSet().toList();
     _persist();
   }
 
@@ -843,7 +826,6 @@ class Shelf extends ChangeNotifier {
           if (_pinnedConversations.isNotEmpty) 'pinnedConversations': _pinnedConversations.toList(),
           if (_savedImages.isNotEmpty) 'savedImages': _savedImages.toList(),
           if (_stickers.isNotEmpty) 'stickers': _stickers.toList(),
-          if (_phrases.isNotEmpty) 'phrases': _phrases,
           'videoRules': rules.json,
         }),
       )) {

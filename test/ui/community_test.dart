@@ -260,11 +260,15 @@ void main() {
     }
   });
 
-  testWidgets('评论框不显示预设或自定义短语，弹幕设置独立', (tester) async {
+  testWidgets('忽略旧快捷短语，保留评论选区、其他偏好和账号数据', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     final writes = <String>[];
     await mountApp(
       tester,
+      values: {
+        'preferences': '{"quickBullets":true,"haptics":false}',
+        'shelf.7': '{"phrases":["自己的常用语"],"pinnedConversations":["42"]}',
+      },
       client: fakeApi(
         handler: (r) async {
           if (r.method == 'POST') writes.add(r.url.path);
@@ -291,16 +295,22 @@ void main() {
       selection: TextSelection(baseOffset: 1, extentOffset: 2),
     );
     await tester.pumpAndSettle();
-    prefs.toggle(Option.quickBullets, true);
-    shelf.setPhrases(['自己的常用语']);
+    expect(prefs.on(Option.haptics), isFalse);
+    prefs.toggle(Option.haptics, true);
+    expect(shelf.conversationPinned('42'), isTrue);
+    shelf.setConversationPinned('99', true);
     await tester.pumpAndSettle();
     expect(input.text, '前旧后');
     expect(find.text('自己的常用语'), findsNothing);
     expect(find.text('好汉'), findsNothing);
     expect(find.text('缺的营养补上了'), findsNothing);
     final store = await SharedPreferences.getInstance();
-    expect(Shelf(store, '7').phrases, ['自己的常用语']);
-    expect(Shelf(store, '8').phrases, isEmpty);
+    expect(input.selection, const TextSelection(baseOffset: 1, extentOffset: 2));
+    expect(store.getString('preferences'), isNot(contains('quickBullets')));
+    expect(store.getString('shelf.7'), isNot(contains('phrases')));
+    final restored = Shelf(store, '7');
+    expect(restored.conversationPinned('42'), isTrue);
+    expect(restored.conversationPinned('99'), isTrue);
     expect(writes, ['/api/auth/login']);
   });
 }

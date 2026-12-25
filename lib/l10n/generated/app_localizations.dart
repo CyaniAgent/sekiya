@@ -3624,7 +3624,7 @@ abstract class AppLocalizations {
   /// No description provided for @cardsSummary.
   ///
   /// In zh, this message translates to:
-  /// **'卡片信息、动态预览、评论顺序和快捷语'**
+  /// **'卡片信息、动态预览和评论顺序'**
   String get cardsSummary;
 
   /// No description provided for @viewer.
@@ -6459,30 +6459,6 @@ abstract class AppLocalizations {
   /// **'UID {id}'**
   String accountNumber(String id);
 
-  /// No description provided for @phraseHero.
-  ///
-  /// In zh, this message translates to:
-  /// **'厉害！'**
-  String get phraseHero;
-
-  /// No description provided for @phraseLove.
-  ///
-  /// In zh, this message translates to:
-  /// **'很喜欢！'**
-  String get phraseLove;
-
-  /// No description provided for @phraseNice.
-  ///
-  /// In zh, this message translates to:
-  /// **'不错'**
-  String get phraseNice;
-
-  /// No description provided for @phraseNutrition.
-  ///
-  /// In zh, this message translates to:
-  /// **'学到了'**
-  String get phraseNutrition;
-
   /// No description provided for @creatorIntroHint.
   ///
   /// In zh, this message translates to:
@@ -6638,54 +6614,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'隐藏后保留历史记录，无痕浏览时始终隐藏'**
   String get displaySearchHistoryHelp;
-
-  /// No description provided for @quickBullets.
-  ///
-  /// In zh, this message translates to:
-  /// **'弹幕快捷语'**
-  String get quickBullets;
-
-  /// No description provided for @quickPhraseHelp.
-  ///
-  /// In zh, this message translates to:
-  /// **'点按填入光标位置，确认后再发送'**
-  String get quickPhraseHelp;
-
-  /// No description provided for @editPhrases.
-  ///
-  /// In zh, this message translates to:
-  /// **'编辑常用语'**
-  String get editPhrases;
-
-  /// No description provided for @customPhraseHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'每行一句，最多 8 句，每句最多 24 个字。仅保存在本机当前账号下，留空恢复默认。'**
-  String get customPhraseHint;
-
-  /// No description provided for @invalidPhrases.
-  ///
-  /// In zh, this message translates to:
-  /// **'最多 8 句，每句不超过 24 个字'**
-  String get invalidPhrases;
-
-  /// No description provided for @builtinPhrases.
-  ///
-  /// In zh, this message translates to:
-  /// **'使用当前语言的默认短语'**
-  String get builtinPhrases;
-
-  /// No description provided for @customPhrases.
-  ///
-  /// In zh, this message translates to:
-  /// **'已自定义 {count} 句'**
-  String customPhrases(int count);
-
-  /// No description provided for @phraseTooLong.
-  ///
-  /// In zh, this message translates to:
-  /// **'剩余字数不足，无法插入整句'**
-  String get phraseTooLong;
 
   /// No description provided for @tvHistory.
   ///
@@ -7536,7 +7464,7 @@ abstract class AppLocalizations {
   /// No description provided for @clientLocal.
   ///
   /// In zh, this message translates to:
-  /// **'设置保存在设备上。观看进度、搜索历史、稍后再看、过滤规则、常用语和下载按账号区分。退出后这些本机数据仍会保留。登录后播放进度也可同步到主站。'**
+  /// **'设置保存在设备上。观看进度、搜索历史、稍后再看、过滤规则和下载按账号区分。退出后这些本机数据仍会保留。登录后播放进度也可同步到主站。'**
   String get clientLocal;
 
   /// No description provided for @clientCommunity.

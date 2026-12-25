@@ -428,6 +428,10 @@ void main() {
     final writes = <Map<String, dynamic>>[];
     final videoBackend = await mountApp(
       t,
+      values: {
+        'preferences': '{"quickBullets":true}',
+        'shelf.8': '{"phrases":["旧版快捷短语"]}',
+      },
       client: fakeApi(
         handler: (req) async {
           if (req.url.path == '/api/video/1') {
@@ -485,11 +489,13 @@ void main() {
       await t.pumpAndSettle();
       expect(videoBackend.playing, isFalse);
       expect(draft(), isEmpty);
+      expect(find.text('旧版快捷短语'), findsNothing);
       await t.enterText(editor, '账号八的草稿');
       await switchTo('7');
       expect(draft(), isEmpty);
       expect(player.position.inSeconds, 17);
       expect(playbackTokens.last, 'main-7');
+      expect(find.text('缺的营养补上了'), findsNothing);
       await t.enterText(editor, '账号七的草稿');
       await switchTo('8');
       expect(draft(), '账号八的草稿');

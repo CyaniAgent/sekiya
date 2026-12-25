@@ -13,7 +13,6 @@ import 'core.dart';
 import 'document_page.dart';
 import 'login.dart';
 import 'motion.dart';
-import 'quick_phrases.dart';
 import 'input_panels.dart';
 
 Future<bool> writeComment(BuildContext context, Entry item, {Entry? reply}) async {
@@ -151,23 +150,6 @@ class _ComposerState extends State<_Composer> with InputPanels<_Composer> {
     super.dispose();
   }
 
-  void _insert(String phrase, int limit) {
-    final value = _field.value;
-    final selection = value.selection;
-    final start = selection.isValid ? selection.start : value.text.length;
-    final end = selection.isValid ? selection.end : start;
-    final text = value.text.replaceRange(start, end, phrase);
-    if (text.characters.length > limit) {
-      setState(() => _error = context.l10n.phraseTooLong);
-      return;
-    }
-    _field.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: start + phrase.length),
-    );
-    if (!context.read<Preferences>().tv) focusInput();
-  }
-
   Future<void> _submit() async {
     final body = _field.text.trim();
     if (body.isEmpty || _sending || _inserting || context.read<Accounts>().busy(Site.main)) return;
@@ -275,13 +257,6 @@ class _ComposerState extends State<_Composer> with InputPanels<_Composer> {
             reply.author.isEmpty ? context.l10n.accountNumber(reply.uid) : reply.author,
           );
     final limit = _bullet ? 100 : 500;
-    final prefs = context.watch<Preferences>();
-    final currentShelf = _bullet ? context.watch<Shelf>() : null;
-    final phrases = !_bullet
-        ? const <String>[]
-        : !prefs.on(Option.privateMode) && currentShelf == _shelf && _shelf.phrases.isNotEmpty
-        ? _shelf.phrases
-        : defaultPhrases(context);
     final switching = context.select<Accounts, bool>((a) => a.busy(Site.main));
     final locked = _sending || _inserting || switching;
     return PopScope(
@@ -361,13 +336,6 @@ class _ComposerState extends State<_Composer> with InputPanels<_Composer> {
                           ),
                         ),
                       ),
-                      if (_bullet && prefs.on(Option.quickBullets))
-                        QuickPhraseRow(
-                          phrases: phrases,
-                          onInsert: _sending || _inserting
-                              ? null
-                              : (value) => _insert(value, limit),
-                        ),
                       if (_bullet) _bulletStyle(),
                       if (_error != null)
                         Padding(

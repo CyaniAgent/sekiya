@@ -72,7 +72,6 @@ enum LookGroup {
       Option.homeList,
       Option.searchList,
       Option.oldestComments,
-      Option.quickBullets,
       Option.overlayStats,
       Option.showAuthor,
       Option.showProgress,

@@ -1801,7 +1801,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cards => 'Cards & posts';
 
   @override
-  String get cardsSummary => 'Card details, post previews, comment order and quick replies';
+  String get cardsSummary => 'Card details, post previews and comment order';
 
   @override
   String get viewer => 'Images & mini player';
@@ -3492,18 +3492,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get phraseHero => 'Impressive!';
-
-  @override
-  String get phraseLove => 'Love this!';
-
-  @override
-  String get phraseNice => 'Nice!';
-
-  @override
-  String get phraseNutrition => 'Learned something new';
-
-  @override
   String get creatorIntroHint => 'Describe your video. Markdown supported.';
 
   @override
@@ -3588,33 +3576,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get displaySearchHistoryHelp =>
       'Hiding keeps the saved history. Private mode always hides it.';
-
-  @override
-  String get quickBullets => 'Quick phrases for danmaku';
-
-  @override
-  String get quickPhraseHelp => 'Tap to insert at the cursor. Review before sending.';
-
-  @override
-  String get editPhrases => 'Edit quick phrases';
-
-  @override
-  String get customPhraseHint =>
-      'One phrase per line, up to 8 phrases of 24 characters. Saved locally for this account. Leave empty for defaults.';
-
-  @override
-  String get invalidPhrases => 'Use up to 8 phrases, each 24 characters or fewer';
-
-  @override
-  String get builtinPhrases => 'Use the current language’s default phrases';
-
-  @override
-  String customPhrases(int count) {
-    return '$count custom phrases';
-  }
-
-  @override
-  String get phraseTooLong => 'Not enough room to insert the whole phrase';
 
   @override
   String get tvHistory => 'Show History in sidebar';
@@ -4065,7 +4026,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clientLocal =>
-      'Settings stay on this device. Watch progress, search history, Watch later, filters, quick phrases and downloads are stored per account and remain after sign-out. Signed-in playback progress can sync to OTTOhub.';
+      'Settings stay on this device. Watch progress, search history, Watch later, filters and downloads are stored per account and remain after sign-out. Signed-in playback progress can sync to OTTOhub.';
 
   @override
   String get clientCommunity =>

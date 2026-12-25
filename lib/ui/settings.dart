@@ -19,7 +19,6 @@ import 'community.dart';
 import 'profile_editor.dart';
 import 'main_navigation.dart';
 import 'shortcut_editor.dart';
-import 'quick_phrases.dart';
 import 'split.dart';
 import 'motion.dart';
 import 'login.dart';

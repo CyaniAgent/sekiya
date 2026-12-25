@@ -184,19 +184,9 @@ class MemeChinese extends AppLocalizationsZh {
   @override
   String get bulletsUnavailable => _standard.contains('bulletsUnavailable') ? super.bulletsUnavailable : "滚幕暂时不可用";
   @override
-  String get quickBullets => _standard.contains('quickBullets') ? super.quickBullets : "滚幕快捷语";
-  @override
   String get commentPrompt => _standard.contains('commentPrompt') ? super.commentPrompt : "我觉得人与人之间的交流要多点善意吧";
   @override
   String get replyPrompt => _standard.contains('replyPrompt') ? super.replyPrompt : "善意回复，理性整活…";
-  @override
-  String get phraseHero => _standard.contains('phraseHero') ? super.phraseHero : "好汉";
-  @override
-  String get phraseLove => _standard.contains('phraseLove') ? super.phraseLove : "我喜欢你";
-  @override
-  String get phraseNice => _standard.contains('phraseNice') ? super.phraseNice : "不赖";
-  @override
-  String get phraseNutrition => _standard.contains('phraseNutrition') ? super.phraseNutrition : "缺的营养补上了";
   @override
   String get firstMessage => _standard.contains('firstMessage') ? super.firstMessage : "来句「哇袄」，打个招呼吧";
   @override
@@ -339,13 +329,8 @@ List<Wording> _buildGlossary() {
     Wording('mergeBullets', WordingGroup.bullets, WordingSource.sekiya, standard.mergeBullets, meme.mergeBullets),
     Wording('coloredBullets', WordingGroup.bullets, WordingSource.sekiya, standard.coloredBullets, meme.coloredBullets),
     Wording('bulletsUnavailable', WordingGroup.bullets, WordingSource.sekiya, standard.bulletsUnavailable, meme.bulletsUnavailable),
-    Wording('quickBullets', WordingGroup.bullets, WordingSource.sekiya, standard.quickBullets, meme.quickBullets),
     Wording('commentPrompt', WordingGroup.conversation, WordingSource.android, standard.commentPrompt, meme.commentPrompt),
     Wording('replyPrompt', WordingGroup.conversation, WordingSource.sekiya, standard.replyPrompt, meme.replyPrompt),
-    Wording('phraseHero', WordingGroup.conversation, WordingSource.android, standard.phraseHero, meme.phraseHero),
-    Wording('phraseLove', WordingGroup.conversation, WordingSource.android, standard.phraseLove, meme.phraseLove),
-    Wording('phraseNice', WordingGroup.conversation, WordingSource.android, standard.phraseNice, meme.phraseNice),
-    Wording('phraseNutrition', WordingGroup.conversation, WordingSource.android, standard.phraseNutrition, meme.phraseNutrition),
     Wording('firstMessage', WordingGroup.conversation, WordingSource.sekiya, standard.firstMessage, meme.firstMessage),
     Wording('noComments', WordingGroup.conversation, WordingSource.sekiya, standard.noComments, meme.noComments),
     Wording('noMessages', WordingGroup.conversation, WordingSource.sekiya, standard.noMessages, meme.noMessages),

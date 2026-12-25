@@ -577,18 +577,6 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
       ]),
       group(context.l10n.comments, [
         toggle(Option.oldestComments, context.l10n.oldestComments, context.l10n.commentOrderHelp),
-        toggle(Option.quickBullets, context.l10n.quickBullets, context.l10n.quickPhraseHelp),
-        if (!prefs.on(Option.privateMode))
-          ListTile(
-            title: Text(context.l10n.editPhrases),
-            subtitle: Text(
-              context.watch<Shelf>().phrases.isEmpty
-                  ? context.l10n.builtinPhrases
-                  : context.l10n.customPhrases(context.watch<Shelf>().phrases.length),
-            ),
-            trailing: const Icon(Icons.edit_outlined),
-            onTap: () => editPhrases(context),
-          ),
       ]),
       group(context.l10n.postPreview, [
         choice(

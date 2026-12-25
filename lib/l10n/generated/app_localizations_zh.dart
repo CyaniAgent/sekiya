@@ -1779,7 +1779,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cards => '卡片与动态';
 
   @override
-  String get cardsSummary => '卡片信息、动态预览、评论顺序和快捷语';
+  String get cardsSummary => '卡片信息、动态预览和评论顺序';
 
   @override
   String get viewer => '看图与小窗';
@@ -3390,18 +3390,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get phraseHero => '厉害！';
-
-  @override
-  String get phraseLove => '很喜欢！';
-
-  @override
-  String get phraseNice => '不错';
-
-  @override
-  String get phraseNutrition => '学到了';
-
-  @override
   String get creatorIntroHint => '简单介绍视频内容，支持 Markdown';
 
   @override
@@ -3482,32 +3470,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get displaySearchHistoryHelp => '隐藏后保留历史记录，无痕浏览时始终隐藏';
-
-  @override
-  String get quickBullets => '弹幕快捷语';
-
-  @override
-  String get quickPhraseHelp => '点按填入光标位置，确认后再发送';
-
-  @override
-  String get editPhrases => '编辑常用语';
-
-  @override
-  String get customPhraseHint => '每行一句，最多 8 句，每句最多 24 个字。仅保存在本机当前账号下，留空恢复默认。';
-
-  @override
-  String get invalidPhrases => '最多 8 句，每句不超过 24 个字';
-
-  @override
-  String get builtinPhrases => '使用当前语言的默认短语';
-
-  @override
-  String customPhrases(int count) {
-    return '已自定义 $count 句';
-  }
-
-  @override
-  String get phraseTooLong => '剩余字数不足，无法插入整句';
 
   @override
   String get tvHistory => '侧栏显示观看历史';
@@ -3951,8 +3913,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '登录信息会发给所选站点。选择记住登录时，登录凭据保存在系统安全存储中。客户端不保存密码。主站和 otoo.live 的登录分别管理，退出其中一个不会退出另一个。';
 
   @override
-  String get clientLocal =>
-      '设置保存在设备上。观看进度、搜索历史、稍后再看、过滤规则、常用语和下载按账号区分。退出后这些本机数据仍会保留。登录后播放进度也可同步到主站。';
+  String get clientLocal => '设置保存在设备上。观看进度、搜索历史、稍后再看、过滤规则和下载按账号区分。退出后这些本机数据仍会保留。登录后播放进度也可同步到主站。';
 
   @override
   String get clientCommunity =>

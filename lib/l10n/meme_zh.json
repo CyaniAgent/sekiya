@@ -95,16 +95,11 @@
     "bulletFont": ["滚幕字体", "sekiya"],
     "mergeBullets": ["合并短时间内的重复滚幕", "sekiya"],
     "coloredBullets": ["保留彩色滚幕", "sekiya"],
-    "bulletsUnavailable": ["滚幕暂时不可用", "sekiya"],
-    "quickBullets": ["滚幕快捷语", "sekiya"]
+    "bulletsUnavailable": ["滚幕暂时不可用", "sekiya"]
   },
   "conversation": {
     "commentPrompt": ["我觉得人与人之间的交流要多点善意吧", "android"],
     "replyPrompt": ["善意回复，理性整活…", "sekiya"],
-    "phraseHero": ["好汉", "android"],
-    "phraseLove": ["我喜欢你", "android"],
-    "phraseNice": ["不赖", "android"],
-    "phraseNutrition": ["缺的营养补上了", "android"],
     "firstMessage": ["来句「哇袄」，打个招呼吧", "sekiya"],
     "noComments": ["前排空着，来坐坐捏", "sekiya"],
     "noMessages": ["信箱静悄悄的捏", "sekiya"],
