@@ -64,7 +64,7 @@ void main() {
     final preferences = shell.read<Preferences>();
     openPage<void>(shell, const SettingsPage());
     await tester.pumpAndSettle();
-    await tapSetting(tester, '看图与小窗');
+    await tapSetting(tester, '图片与缓存');
 
     expect(find.text('磁盘缓存'), findsOneWidget);
     expect(preferences.on(Option.diskImageCache), isTrue);

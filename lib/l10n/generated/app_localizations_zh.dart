@@ -1743,6 +1743,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appearance => '外观';
 
   @override
+  String get settingsInterface => '界面与导航';
+
+  @override
+  String get settingsPersonal => '账号与消息';
+
+  @override
+  String get settingsMedia => '播放与内容';
+
+  @override
+  String get settingsSystem => '系统';
+
+  @override
+  String get messageSettings => '消息与聊天';
+
+  @override
+  String get messageSettingsSummary => '消息角标、私信预览和聊天室';
+
+  @override
   String get appearanceSummary => '主题模式、配色、字体、界面语言';
 
   @override
@@ -1755,7 +1773,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get motion => '动效与交互';
 
   @override
-  String get motionSummary => 'Hero 过渡、动画速度、触觉反馈';
+  String get motionSummary => '页面过渡、动画速度和轻触反馈';
 
   @override
   String get accounts => '账号管理';
@@ -1764,7 +1782,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountSummary => '主站账号、直播账号、自动登录';
 
   @override
-  String get playerSummary => '全屏、暂停收起、倍速与手势';
+  String get playerSummary => '小窗、全屏、倍速与手势';
 
   @override
   String get danmaku => '弹幕';
@@ -1782,10 +1800,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cardsSummary => '卡片信息、动态预览和评论顺序';
 
   @override
-  String get viewer => '看图与小窗';
+  String get viewer => '图片与缓存';
 
   @override
-  String get viewerSummary => '缩放、下滑关闭、小窗位置和大小';
+  String get viewerSummary => '看图手势、磁盘缓存和内存上限';
 
   @override
   String get privacy => '隐私与个人中心';
@@ -1818,7 +1836,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tvPlayerSummary => '直接全屏、倍速与快进';
 
   @override
-  String get tvViewerSummary => '看图工具栏和缩放';
+  String get tvViewerSummary => '看图工具栏和图片缓存';
 
   @override
   String get tvMotionSummary => '页面过渡和动画速度';

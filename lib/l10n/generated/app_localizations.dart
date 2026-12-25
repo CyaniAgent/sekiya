@@ -3549,6 +3549,42 @@ abstract class AppLocalizations {
   /// **'外观'**
   String get appearance;
 
+  /// No description provided for @settingsInterface.
+  ///
+  /// In zh, this message translates to:
+  /// **'界面与导航'**
+  String get settingsInterface;
+
+  /// No description provided for @settingsPersonal.
+  ///
+  /// In zh, this message translates to:
+  /// **'账号与消息'**
+  String get settingsPersonal;
+
+  /// No description provided for @settingsMedia.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放与内容'**
+  String get settingsMedia;
+
+  /// No description provided for @settingsSystem.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统'**
+  String get settingsSystem;
+
+  /// No description provided for @messageSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'消息与聊天'**
+  String get messageSettings;
+
+  /// No description provided for @messageSettingsSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'消息角标、私信预览和聊天室'**
+  String get messageSettingsSummary;
+
   /// No description provided for @appearanceSummary.
   ///
   /// In zh, this message translates to:
@@ -3576,7 +3612,7 @@ abstract class AppLocalizations {
   /// No description provided for @motionSummary.
   ///
   /// In zh, this message translates to:
-  /// **'Hero 过渡、动画速度、触觉反馈'**
+  /// **'页面过渡、动画速度和轻触反馈'**
   String get motionSummary;
 
   /// No description provided for @accounts.
@@ -3594,7 +3630,7 @@ abstract class AppLocalizations {
   /// No description provided for @playerSummary.
   ///
   /// In zh, this message translates to:
-  /// **'全屏、暂停收起、倍速与手势'**
+  /// **'小窗、全屏、倍速与手势'**
   String get playerSummary;
 
   /// No description provided for @danmaku.
@@ -3630,13 +3666,13 @@ abstract class AppLocalizations {
   /// No description provided for @viewer.
   ///
   /// In zh, this message translates to:
-  /// **'看图与小窗'**
+  /// **'图片与缓存'**
   String get viewer;
 
   /// No description provided for @viewerSummary.
   ///
   /// In zh, this message translates to:
-  /// **'缩放、下滑关闭、小窗位置和大小'**
+  /// **'看图手势、磁盘缓存和内存上限'**
   String get viewerSummary;
 
   /// No description provided for @privacy.
@@ -3702,7 +3738,7 @@ abstract class AppLocalizations {
   /// No description provided for @tvViewerSummary.
   ///
   /// In zh, this message translates to:
-  /// **'看图工具栏和缩放'**
+  /// **'看图工具栏和图片缓存'**
   String get tvViewerSummary;
 
   /// No description provided for @tvMotionSummary.

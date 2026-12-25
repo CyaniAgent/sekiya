@@ -76,9 +76,6 @@ enum LookGroup {
       Option.showAuthor,
       Option.showProgress,
       Option.boldTitles,
-      Option.chatTime,
-      Option.chatCompact,
-      Option.chatPinned,
     ],
     [
       Choice.cardRadius,
@@ -89,6 +86,7 @@ enum LookGroup {
       Choice.postImages,
     ],
   ),
+  messages([Option.chatTime, Option.chatCompact, Option.chatPinned], []),
   movement(
     [
       Option.heroVideo,
@@ -103,13 +101,24 @@ enum LookGroup {
     ],
     [Choice.motionStyle, Choice.motionSpeed, Choice.pageMotion, Choice.predictiveBackStyle],
   ),
-  viewer(
-    [Option.galleryTools, Option.swipeClose, Option.snapMini, Option.miniOnTap],
-    [Choice.zoomFactor, Choice.miniWidth, Choice.miniCorner],
-  ),
+  viewer([Option.galleryTools, Option.swipeClose], [Choice.zoomFactor]),
   player(
-    [Option.doubleTapSeek, Option.gestures, Option.doubleTap, Option.longPress, Option.foldPaused],
-    [Choice.holdSpeed, Choice.hideDelay, Choice.fullscreenDirection],
+    [
+      Option.doubleTapSeek,
+      Option.gestures,
+      Option.doubleTap,
+      Option.longPress,
+      Option.foldPaused,
+      Option.snapMini,
+      Option.miniOnTap,
+    ],
+    [
+      Choice.holdSpeed,
+      Choice.hideDelay,
+      Choice.fullscreenDirection,
+      Choice.miniWidth,
+      Choice.miniCorner,
+    ],
     ['fullscreenShortcuts'],
   ),
   bullets(

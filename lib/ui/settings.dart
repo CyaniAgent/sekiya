@@ -49,18 +49,28 @@ enum _Section {
   navigation(Icons.dashboard_customize_outlined),
   movement(Icons.animation_rounded),
   account(Icons.manage_accounts_outlined),
+  messages(Icons.forum_outlined),
+  privacy(Icons.shield_outlined),
   player(Icons.play_circle_outline_rounded),
   bullets(Icons.subtitles_outlined),
   search(Icons.manage_search_rounded),
   cards(Icons.view_quilt_outlined),
   viewer(Icons.photo_library_outlined),
-  privacy(Icons.shield_outlined),
   advanced(Icons.tune_rounded);
 
   const _Section(this.icon);
   final IconData icon;
 
+  String? heading(BuildContext context) => switch (this) {
+    _Section.appearance => context.l10n.settingsInterface,
+    _Section.account => context.l10n.settingsPersonal,
+    _Section.player => context.l10n.settingsMedia,
+    _Section.advanced => context.l10n.settingsSystem,
+    _ => null,
+  };
+
   String title(BuildContext context) => switch (this) {
+    _Section.messages => context.l10n.messageSettings,
     _Section.appearance => context.l10n.appearance,
     _Section.navigation => context.l10n.navigation,
     _Section.movement => context.l10n.motion,
@@ -79,6 +89,7 @@ enum _Section {
     _Section.navigation => context.l10n.navigationSummary,
     _Section.movement => context.l10n.motionSummary,
     _Section.account => context.l10n.accountSummary,
+    _Section.messages => context.l10n.messageSettingsSummary,
     _Section.player => context.l10n.playerSummary,
     _Section.bullets => context.l10n.bulletSummary,
     _Section.search => context.l10n.searchSummary,
@@ -112,6 +123,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   void _select(_Section section, bool split) {
+    context.touch(TouchStrength.light);
     setState(() => _active = section);
     if (!split) {
       _openSection(context, section);
@@ -129,15 +141,31 @@ class _SettingsPageState extends State<SettingsPage> {
     final prefs = context.watch<Preferences>();
     final theme = Theme.of(context);
     final c = theme.colorScheme;
+    final compact =
+        prefs.tv || MediaQuery.sizeOf(context).width < MediaQuery.textScalerOf(context).scale(360);
+    final search = context.touchAction(() => openPage<void>(context, const _FindSetting()));
     return Scaffold(
       appBar: AppBar(
         title: Text(context.l10n.settings),
         actions: [
-          IconButton(
-            tooltip: context.l10n.searchSettings,
-            icon: const Icon(Icons.search_rounded),
-            onPressed: () => openPage<void>(context, const _FindSetting()),
-          ),
+          if (compact)
+            IconButton(
+              tooltip: context.l10n.searchSettings,
+              icon: const Icon(Icons.search_rounded),
+              onPressed: search,
+            )
+          else
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 12),
+              child: Tooltip(
+                message: context.l10n.searchSettings,
+                child: FilledButton.tonalIcon(
+                  onPressed: search,
+                  icon: const Icon(Icons.search_rounded),
+                  label: Text(context.l10n.searchSettings),
+                ),
+              ),
+            ),
         ],
       ),
       body: SafeArea(
@@ -149,62 +177,99 @@ class _SettingsPageState extends State<SettingsPage> {
                 final split =
                     box.maxWidth >= 740 &&
                     box.maxWidth >= MediaQuery.textScalerOf(context).scale(550);
-                final menu = ListView(
+                final menu = SingleChildScrollView(
                   primary: false,
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 28),
-                  children: [
-                    if (prefs.failed) ListTile(title: Text(context.l10n.preferencesFailure)),
-                    for (final section in _Section.values)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: ListTile(
-                          focusNode: prefs.tv ? _categories[section] : null,
-                          autofocus: prefs.tv && section == _active,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                          selected: split && section == _active,
-                          selectedTileColor: c.secondaryContainer,
-                          selectedColor: c.onSecondaryContainer,
-                          tileColor: split ? null : c.surfaceContainerLow,
-                          leading: Icon(
-                            section.icon,
-                            color: split && section == _active ? null : c.primary,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (prefs.failed) ListTile(title: Text(context.l10n.preferencesFailure)),
+                      for (final (i, section) in _Section.values.indexed) ...[
+                        if (section.heading(context) case final String title)
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(16, i == 0 ? 4 : 16, 16, 8),
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                title,
+                                style: theme.textTheme.titleSmall?.copyWith(color: c.primary),
+                              ),
+                            ),
                           ),
-                          title: Text(section.title(context), style: theme.textTheme.titleMedium),
-                          subtitle: split
-                              ? null
-                              : Text(
-                                  prefs.tv
-                                      ? switch (section) {
-                                          _Section.navigation => context.l10n.tvNavigationSummary,
-                                          _Section.player => context.l10n.tvPlayerSummary,
-                                          _Section.viewer => context.l10n.tvViewerSummary,
-                                          _Section.movement => context.l10n.tvMotionSummary,
-                                          _ => section.caption(context),
-                                        }
-                                      : section.caption(context),
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: c.onSurfaceVariant,
-                                  ),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: ListTile(
+                            focusNode: prefs.tv ? _categories[section] : null,
+                            autofocus: prefs.tv && section == _active,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(
+                                  split || section.heading(context) != null ? 20 : 5,
                                 ),
-                          trailing: split ? null : const Icon(Icons.chevron_right_rounded),
-                          onTap: () => _select(section, split),
+                                bottom: Radius.circular(
+                                  split ||
+                                          (i + 1 < _Section.values.length &&
+                                              _Section.values[i + 1].heading(context) != null)
+                                      ? 20
+                                      : 5,
+                                ),
+                              ),
+                            ),
+                            selected: split && section == _active,
+                            selectedTileColor: c.secondaryContainer,
+                            selectedColor: c.onSecondaryContainer,
+                            tileColor: split ? null : c.surfaceContainerLow,
+                            leading: Icon(
+                              section.icon,
+                              color: split && section == _active ? null : c.primary,
+                            ),
+                            title: Text(section.title(context), style: theme.textTheme.titleMedium),
+                            subtitle: split
+                                ? null
+                                : Text(
+                                    prefs.tv
+                                        ? switch (section) {
+                                            _Section.navigation => context.l10n.tvNavigationSummary,
+                                            _Section.player => context.l10n.tvPlayerSummary,
+                                            _Section.viewer => context.l10n.tvViewerSummary,
+                                            _Section.movement => context.l10n.tvMotionSummary,
+                                            _ => section.caption(context),
+                                          }
+                                        : section.caption(context),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: c.onSurfaceVariant,
+                                    ),
+                                  ),
+                            trailing: split ? null : const Icon(Icons.chevron_right_rounded),
+                            onTap: () => _select(section, split),
+                          ),
+                        ),
+                      ],
+                      ListTile(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(split ? 20 : 5),
+                            bottom: const Radius.circular(20),
+                          ),
+                        ),
+                        tileColor: split ? null : c.surfaceContainerLow,
+                        leading: Icon(Icons.info_outline_rounded, color: c.primary),
+                        title: Text(context.l10n.about, style: theme.textTheme.titleMedium),
+                        subtitle: split
+                            ? null
+                            : Text(
+                                context.l10n.aboutDetails,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: c.onSurfaceVariant,
+                                ),
+                              ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: context.touchAction(
+                          () => openPage<void>(context, const AboutSekiya()),
                         ),
                       ),
-                    ListTile(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                      tileColor: split ? null : c.surfaceContainerLow,
-                      leading: Icon(Icons.info_outline_rounded, color: c.primary),
-                      title: Text(context.l10n.about, style: theme.textTheme.titleMedium),
-                      subtitle: split
-                          ? null
-                          : Text(
-                              context.l10n.aboutDetails,
-                              style: theme.textTheme.bodySmall?.copyWith(color: c.onSurfaceVariant),
-                            ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => openPage<void>(context, const AboutSekiya()),
-                    ),
-                  ],
+                    ],
+                  ),
                 );
                 if (!split) return menu;
                 return SplitView(

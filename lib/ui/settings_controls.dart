@@ -89,7 +89,10 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
   }
 
   Widget? group(String title, List<Widget> children) {
-    final label = query.isEmpty ? title : '${section.title(context)} · $title';
+    if (children.isEmpty) return null;
+    final label = query.isEmpty || title == section.title(context)
+        ? title
+        : '${section.title(context)} · $title';
     String canonical(String source) => source
         .toLowerCase()
         .replaceAll('冷藏', '收藏')
@@ -152,6 +155,12 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
           CustomColorTile() => context.l10n.colorKeywords,
           ClearSearchHistory() => context.l10n.clearSearchHistory,
           LiveAccountTile() => context.l10n.liveKeywords,
+          SavedAccountSettings() => [
+            context.l10n.switchAccount,
+            context.l10n.addAccount,
+            context.l10n.removeAccount,
+            context.l10n.accountSwitchHelp,
+          ].join(' '),
           _MainAccount() => [context.l10n.accountKeywords, context.l10n.editProfile].join(' '),
           _ => '',
         };
@@ -167,7 +176,7 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
             child: Text(
-              title,
+              label,
               style: Theme.of(context).textTheme.titleSmall?.copyWith(color: c.primary),
             ),
           ),
@@ -227,7 +236,8 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
             subtitle: Text(context.l10n.motionDetails),
           ),
         if (!prefs.tv) ...[
-          toggle(Option.animateBars, context.l10n.animateBars),
+          if (prefs.value(Choice.motionStyle) != 2)
+            toggle(Option.animateBars, context.l10n.animateBars),
           toggle(Option.haptics, context.l10n.haptics, context.l10n.hapticsHelp),
           if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
             toggle(
@@ -251,7 +261,8 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
           toggle(Option.heroMember, context.l10n.profilePhotos),
           if (!prefs.tv) ...[
             toggle(Option.heroSearch, context.l10n.homeSearch),
-            toggle(Option.heroMini, context.l10n.miniTransitions, context.l10n.miniBackHelp),
+            if (prefs.back != ReturnMode.close)
+              toggle(Option.heroMini, context.l10n.miniTransitions, context.l10n.miniBackHelp),
           ],
         ]),
     ],
@@ -282,28 +293,6 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
           ),
         ],
       ]),
-      if (!prefs.tv)
-        group(context.l10n.miniPlayer, [
-          choice(
-            Choice.miniWidth,
-            context.l10n.miniWidth,
-            [
-              context.l10n.widthSmall,
-              context.l10n.widthNormal,
-              context.l10n.widthLarge,
-              context.l10n.widthHuge,
-            ],
-            keys: [40, 54, 65, 80],
-          ),
-          choice(Choice.miniCorner, context.l10n.miniCorner, [
-            context.l10n.bottomRight,
-            context.l10n.bottomLeft,
-            context.l10n.topRight,
-            context.l10n.topLeft,
-          ]),
-          toggle(Option.snapMini, context.l10n.snapMini),
-          toggle(Option.miniOnTap, context.l10n.miniOnTap, context.l10n.miniTapHelp),
-        ]),
     ],
     if (section == _Section.appearance) ...[
       group(context.l10n.languageGroup, [
@@ -395,13 +384,14 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
         ]),
         group(context.l10n.scrollGestures, [
           toggle(Option.hideBottomBar, context.l10n.hideBottomBar, context.l10n.hideBottomHelp),
-          toggle(Option.hideSearchBar, context.l10n.hideSearch),
+          if (prefs.order.contains(0)) toggle(Option.hideSearchBar, context.l10n.hideSearch),
           choice(Choice.retapAction, context.l10n.retapAction, [
             context.l10n.retapOff,
             context.l10n.retapTop,
             context.l10n.retapRefresh,
           ]),
-          if (prefs.on(Option.hideSearchBar) || prefs.on(Option.hideBottomBar))
+          if ((prefs.order.contains(0) && prefs.on(Option.hideSearchBar)) ||
+              prefs.on(Option.hideBottomBar))
             choice(
               Choice.barThreshold,
               context.l10n.barDistance,
@@ -518,6 +508,20 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
             onTap: () => openPage<void>(context, TabEditor(area)),
           ),
       ]),
+    ],
+    if (section == _Section.messages) ...[
+      group(context.l10n.inbox, [
+        choice(Choice.messageBadge, context.l10n.messageBadge, [
+          context.l10n.alwaysHide,
+          context.l10n.badgeDot,
+          context.l10n.badgeNumber,
+        ]),
+        toggle(
+          Option.messagePreview,
+          context.l10n.showMessagePreview,
+          context.l10n.messagePreviewHelp,
+        ),
+      ]),
       group(context.l10n.chatOptions, [
         toggle(Option.chatTime, context.l10n.chatTime),
         toggle(Option.chatPinned, context.l10n.chatPinned),
@@ -620,13 +624,37 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
           toggle(Option.tvFullscreen, context.l10n.tvFullscreen)
         else ...[
           toggle(Option.foldPaused, context.l10n.collapsePaused, context.l10n.collapsePausedHelp),
+        ],
+      ]),
+      if (!prefs.tv)
+        group(context.l10n.miniPlayer, [
           choice(Choice.back, context.l10n.backFromVideo, [
             context.l10n.miniWhenPlaying,
             context.l10n.alwaysStop,
             context.l10n.alwaysMini,
           ]),
-        ],
-      ]),
+          if (prefs.back != ReturnMode.close) ...[
+            choice(
+              Choice.miniWidth,
+              context.l10n.miniWidth,
+              [
+                context.l10n.widthSmall,
+                context.l10n.widthNormal,
+                context.l10n.widthLarge,
+                context.l10n.widthHuge,
+              ],
+              keys: [40, 54, 65, 80],
+            ),
+            choice(Choice.miniCorner, context.l10n.miniCorner, [
+              context.l10n.bottomRight,
+              context.l10n.bottomLeft,
+              context.l10n.topRight,
+              context.l10n.topLeft,
+            ]),
+            toggle(Option.snapMini, context.l10n.snapMini),
+            toggle(Option.miniOnTap, context.l10n.miniOnTap, context.l10n.miniTapHelp),
+          ],
+        ]),
       group(context.l10n.fullscreenControls, [
         if (query.isEmpty) const PlayerControlsPreview(),
         toggle(Option.playerHomeButton, context.l10n.backHome),
@@ -882,16 +910,6 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
         toggle(Option.privateMode, context.l10n.privateMode, context.l10n.privateModeHelp),
         toggle(Option.blockSensitive, context.l10n.sensitiveFilter),
         toggle(Option.hideSensitivePosts, context.l10n.hideSensitivePosts),
-        choice(Choice.messageBadge, context.l10n.messageBadge, [
-          context.l10n.alwaysHide,
-          context.l10n.badgeDot,
-          context.l10n.badgeNumber,
-        ]),
-        toggle(
-          Option.messagePreview,
-          context.l10n.showMessagePreview,
-          context.l10n.messagePreviewHelp,
-        ),
       ]),
       group(context.l10n.profileTitle, [
         ListTile(

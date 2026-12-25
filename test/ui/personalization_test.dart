@@ -215,6 +215,72 @@ void main() {
     expect(find.text('分区'), findsOneWidget);
   });
 
+  testWidgets('设置按用途分组，消息预览与聊天室在一起，旧快捷短语不可搜索', (t) async {
+    await mountApp(
+      t,
+      values: {'preferences': '{"quickBullets":true,"chatCompact":true,"messagePreview":false}'},
+    );
+    final shell = t.element(find.byType(Shell));
+    final prefs = shell.read<Preferences>();
+    openPage<void>(shell, const SettingsPage());
+    await t.pumpAndSettle();
+    for (final heading in ['界面与导航', '账号与消息', '播放与内容', '系统']) {
+      expect(find.text(heading), findsOneWidget);
+    }
+    await tap(t, '消息与聊天');
+    expect(find.text('消息入口角标'), findsOneWidget);
+    expect(find.text('聊天室设置'), findsOneWidget);
+    await tap(t, '紧凑排列消息');
+    expect(prefs.on(Option.chatCompact), isFalse);
+    expect(prefs.on(Option.messagePreview), isFalse);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('搜索设置'));
+    await t.pumpAndSettle();
+    final input = find.byType(TextField).last;
+    await t.enterText(input, '紧凑排列');
+    await t.pumpAndSettle();
+    expect(find.text('消息与聊天 · 聊天室设置'), findsOneWidget);
+    expect(find.text('紧凑排列消息'), findsOneWidget);
+    await t.enterText(input, '添加账号');
+    await t.pumpAndSettle();
+    expect(find.text('账号管理 · OTTOhub'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, '添加账号'), findsOneWidget);
+    await t.enterText(input, '快捷语');
+    await t.pumpAndSettle();
+    expect(find.text('编辑常用语'), findsNothing);
+    expect(find.textContaining('滚幕快捷语'), findsNothing);
+    expect(find.byType(SwitchListTile), findsNothing);
+  });
+
+  testWidgets('搜索小窗始终能启用，停用隐藏相关项，重置看图不影响小窗', (t) async {
+    await mountApp(t);
+    final shell = t.element(find.byType(Shell));
+    final prefs = shell.read<Preferences>();
+    openPage<void>(shell, const SettingsPage());
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('搜索设置'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, '小窗');
+    await t.pumpAndSettle();
+    expect(find.text('播放 · 播放小窗'), findsOneWidget);
+    expect(find.text('小窗宽度'), findsNothing);
+    expect(find.text('播放器与小窗'), findsNothing);
+    await tap(t, '从播放页返回');
+    await tap(t, '始终转为小窗');
+    expect(prefs.back, ReturnMode.minimize);
+    expect(find.text('播放器与小窗'), findsOneWidget);
+    expect(find.text('小窗宽度'), findsOneWidget);
+    prefs.select(Choice.miniWidth, 80);
+    prefs.applyLook({}, group: LookGroup.viewer);
+    expect(prefs.value(Choice.miniWidth), 80);
+    await tap(t, '从播放页返回');
+    await tap(t, '始终停止播放');
+    expect(find.text('小窗宽度'), findsNothing);
+    expect(find.text('播放器与小窗'), findsNothing);
+    expect(find.text('从播放页返回'), findsOneWidget);
+  });
+
   testWidgets('搜索设置可直接修改开关，切回分组保持一致', (tester) async {
     await mountApp(tester);
     final shell = tester.element(find.byType(Shell));
@@ -238,6 +304,7 @@ void main() {
     await tap(tester, '动效风格');
     await tap(tester, '减少动态效果');
     expect(find.text('已减少动态效果'), findsOneWidget);
+    expect(find.text('导航栏收起动画'), findsNothing);
     expect(find.text('视频封面'), findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();

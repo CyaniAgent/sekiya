@@ -1765,6 +1765,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearance => 'Appearance';
 
   @override
+  String get settingsInterface => 'Interface & navigation';
+
+  @override
+  String get settingsPersonal => 'Accounts & messages';
+
+  @override
+  String get settingsMedia => 'Playback & content';
+
+  @override
+  String get settingsSystem => 'System';
+
+  @override
+  String get messageSettings => 'Messages & chat';
+
+  @override
+  String get messageSettingsSummary => 'Badges, conversation previews and public chat';
+
+  @override
   String get appearanceSummary => 'Theme, colors, fonts and language';
 
   @override
@@ -1777,7 +1795,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get motion => 'Motion & interaction';
 
   @override
-  String get motionSummary => 'Shared transitions, speed and haptics';
+  String get motionSummary => 'Transitions, animation speed and haptics';
 
   @override
   String get accounts => 'Accounts';
@@ -1786,7 +1804,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountSummary => 'Main account, live account and automatic sign-in';
 
   @override
-  String get playerSummary => 'Fullscreen, collapse on pause, speed and gestures';
+  String get playerSummary => 'Mini player, fullscreen, speed and gestures';
 
   @override
   String get danmaku => 'Danmaku';
@@ -1804,10 +1822,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cardsSummary => 'Card details, post previews and comment order';
 
   @override
-  String get viewer => 'Images & mini player';
+  String get viewer => 'Images & cache';
 
   @override
-  String get viewerSummary => 'Zoom, swipe to close, mini player size and position';
+  String get viewerSummary => 'Gallery gestures, disk cache and memory limit';
 
   @override
   String get privacy => 'Privacy & profile';
@@ -1841,7 +1859,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tvPlayerSummary => 'Fullscreen, speed and seeking';
 
   @override
-  String get tvViewerSummary => 'Gallery toolbar and zoom';
+  String get tvViewerSummary => 'Gallery toolbar and image cache';
 
   @override
   String get tvMotionSummary => 'Transitions and animation speed';
