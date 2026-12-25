@@ -1,4 +1,9 @@
-# Sekiya
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/sekiya-dark.svg">
+    <img alt="Sekiya" src="docs/brand/sekiya.svg" width="262">
+  </picture>
+</h1>
 
 Sekiya 使用 **GPT 6.3 Astra** 开发。
 

@@ -51,21 +51,20 @@ class _AboutSekiyaState extends State<AboutSekiya> {
               padding: const EdgeInsets.fromLTRB(18, 32, 18, 36),
               children: [
                 Center(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
-                    child: Image.asset(
-                      'web/icons/Icon-192.png',
-                      width: 96,
-                      height: 96,
-                      excludeFromSemantics: true,
-                    ),
+                  child: Image.asset(
+                    'web/icons/Icon-192.png',
+                    width: 96,
+                    height: 96,
+                    excludeFromSemantics: true,
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text(
-                  'Sekiya',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+                Image.asset(
+                  'assets/sekiya-wordmark.png',
+                  height: 40,
+                  fit: BoxFit.contain,
+                  color: c.onSurface,
+                  semanticLabel: 'Sekiya',
                 ),
                 const SizedBox(height: 6),
                 Text(

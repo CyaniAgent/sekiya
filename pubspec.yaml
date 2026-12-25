@@ -53,4 +53,5 @@ flutter:
   default-flavor: mobile
   uses-material-design: true
   assets:
+    - assets/sekiya-wordmark.png
     - web/icons/Icon-192.png

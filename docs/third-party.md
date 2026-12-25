@@ -5,6 +5,7 @@ Sekiya 的项目许可见 [LICENSE](../LICENSE)。依赖包的版本和来源以
 | 组件 | 用途 | 许可与源码 |
 | --- | --- | --- |
 | Flutter、Dart | 界面与运行时 | [Flutter](https://github.com/flutter/flutter/blob/stable/LICENSE)、[Dart](https://github.com/dart-lang/sdk/blob/main/LICENSE) |
+| material_ui | 界面组件、标志中的十二瓣轮廓（MaterialShapes.cookie12Sided） | [许可正文](brand/material_ui-LICENSE.txt) |
 | ottohub_sdk_dart 1.2.0 | OTTOhub 与直播接口 | [源码与 MIT 许可](https://github.com/SakuraCake/ottohub_sdk_dart/tree/v1.2.0) |
 | media_kit、media_kit_video、media_kit_libs_video | 播放控制和画面 | [media-kit](https://github.com/media-kit/media-kit)（MIT） |
 | video_player、file_selector、path_provider、shared_preferences | 系统播放器、选取文件与本机设置 | [Flutter Packages](https://github.com/flutter/packages) |
