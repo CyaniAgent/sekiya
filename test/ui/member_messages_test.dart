@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:sekiya/data/accounts.dart';
 import 'package:sekiya/data/library.dart';
 import 'package:sekiya/domain/content.dart';
+import 'package:sekiya/l10n/strings.dart';
 import 'package:sekiya/ui/cards.dart';
 import 'package:sekiya/ui/core.dart';
 import 'package:sekiya/ui/member.dart';
@@ -77,11 +78,16 @@ void main() {
       expect(paths, contains('/api/user/92'));
     });
 
-    testWidgets('空间图保留原址，单一作品和合集同级，零作品栏目不占位', (tester) async {
+    testWidgets('空间图保留原址，空合集和零作品栏目不占位', (tester) async {
       final paths = <String>[];
       final client = fakeApi(
         handler: (request) async {
           paths.add(request.url.path);
+          if (request.url.path.endsWith('/collections')) {
+            return response({
+              'collection_list': ['', '   '],
+            });
+          }
           if (request.url.path == '/api/user/42') {
             return response({
               'uid': 42,
@@ -104,15 +110,84 @@ void main() {
       await mountApp(tester, client: client);
       paths.clear();
       await open(tester);
-      expect(paths, ['/api/user/42', '/api/video/user/42']);
+      expect(
+        paths,
+        unorderedEquals([
+          '/api/user/42',
+          '/api/video/user/42',
+          '/api/collection/videos/collections',
+          '/api/collection/blogs/collections',
+        ]),
+      );
       expect(find.text('只有视频'), findsOneWidget);
       expect(find.text('粉丝'), findsNothing);
       expect(
         find.byWidgetPredicate((w) => w is Photo && w.url.contains('cover_default.jpg?key=123')),
         findsOneWidget,
       );
-      expect(tester.widget<TabBar>(find.byType(TabBar)).tabs, hasLength(3));
+      expect(tester.widget<TabBar>(find.byType(TabBar)).tabs, hasLength(1));
+      expect(find.text('视频合集'), findsNothing);
+      expect(find.text('动态合集'), findsNothing);
       expect(find.byType(VideoTile), findsOneWidget);
+    });
+
+    testWidgets('合集独立隐藏，刷新后保留仍在的选中项、消失时回退，不重复拉取', (t) async {
+      var round = 0;
+      final requests = <String>[];
+      await mountApp(
+        t,
+        client: fakeApi(
+          handler: (r) async {
+            if (r.url.path == '/api/user/42') {
+              round++;
+              return response({
+                'uid': 42,
+                'video_num': 1,
+                'blog_num': 0,
+                'seiga_num': 0,
+                'media_num': 0,
+              });
+            }
+            if (r.url.path.endsWith('/collections')) {
+              final type = r.url.pathSegments[2];
+              requests.add(type);
+              if (type == 'videos' && round == 1) throw const FormatException('unavailable');
+              return response({
+                'collection_list': type == 'blogs'
+                    ? (round < 3 ? ['动态专题', '动态专题'] : <String>[])
+                    : ['视频专题'],
+              });
+            }
+            return response({
+              'video_list': [video(1)],
+            });
+          },
+        ),
+      );
+      await open(t);
+      expect(find.text('视频合集'), findsNothing);
+      expect(find.text('动态合集'), findsOneWidget);
+      await t.tap(find.text('动态合集'));
+      await t.pumpAndSettle();
+      expect(find.text('动态专题'), findsOneWidget);
+      expect(requests, unorderedEquals(['videos', 'blogs']));
+      Future<void> refresh() async {
+        await t.drag(find.byType(NestedScrollView), const Offset(0, 420));
+        await t.pumpAndSettle();
+      }
+
+      await refresh();
+      expect(find.text('视频合集'), findsOneWidget);
+      expect(find.text('动态专题').hitTestable(), findsOneWidget);
+      await refresh();
+      expect(find.text('动态合集'), findsNothing);
+      expect(find.byType(VideoTile), findsOneWidget);
+      await t.tap(find.text('视频合集'));
+      await t.pumpAndSettle();
+      expect(find.text('视频专题'), findsOneWidget);
+      expect(requests.where((v) => v == 'videos'), hasLength(3));
+      expect(requests.where((v) => v == 'blogs'), hasLength(3));
+      expect(t.takeException(), isNull);
     });
 
     testWidgets('横竖版空间图按方向优先，首选失效可查看备用图', (tester) async {
@@ -228,8 +303,11 @@ void main() {
       await tester.tap(find.textContaining('资料加载失败'));
       await tester.pumpAndSettle();
       expect(find.text('已恢复'), findsOneWidget);
-      expect(find.text('没有公开合集'), findsOneWidget);
-      expect(tester.widget<TabBar>(find.byType(TabBar)).tabs, hasLength(2));
+      expect(find.text(tester.element(find.byType(MemberPage)).l10n.noPublicWorks), findsOneWidget);
+      expect(find.byType(TabBar), findsNothing);
+      await tester.drag(find.byType(NestedScrollView), const Offset(0, 400));
+      await tester.pumpAndSettle();
+      expect(calls, 3);
     });
   });
 

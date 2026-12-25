@@ -2439,12 +2439,6 @@ abstract class AppLocalizations {
   /// **'动态合集'**
   String get postCollections;
 
-  /// No description provided for @noCollections.
-  ///
-  /// In zh, this message translates to:
-  /// **'没有公开合集'**
-  String get noCollections;
-
   /// No description provided for @savedImages.
   ///
   /// In zh, this message translates to:

@@ -1198,9 +1198,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get postCollections => 'Post collections';
 
   @override
-  String get noCollections => 'No public collections';
-
-  @override
   String get savedImages => 'Saved images';
 
   @override

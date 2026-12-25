@@ -13,80 +13,39 @@ import 'core.dart';
 import 'motion.dart';
 import 'timeline.dart';
 
-class CollectionNames extends StatefulWidget {
-  const CollectionNames(this.uid, {required this.video, required this.nested, super.key});
+class CollectionNames extends StatelessWidget {
+  const CollectionNames(
+    this.uid, {
+    required this.names,
+    required this.video,
+    required this.nested,
+    super.key,
+  });
   final String uid;
+  final List<String> names;
   final bool video, nested;
 
   @override
-  State<CollectionNames> createState() => _CollectionNamesState();
-}
-
-class _CollectionNamesState extends State<CollectionNames> with AutomaticKeepAliveClientMixin {
-  @override
-  bool get wantKeepAlive => true;
-  final _token = OttohubCancellationToken();
-  late Future<List<String>> _names = _load();
-
-  Future<List<String>> _load() =>
-      context.read<Library>().collectionNames(widget.uid, video: widget.video, token: _token);
-
-  @override
-  void dispose() {
-    _token.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    return FutureBuilder<List<String>>(
-      future: _names,
-      builder: (context, snapshot) {
-        final names = snapshot.data ?? const <String>[];
-        final Widget? status = switch (snapshot) {
-          AsyncSnapshot(connectionState: != ConnectionState.done) => const Center(
-            child: CircularProgressIndicator(),
+  Widget build(BuildContext context) => CustomScrollView(
+    primary: nested,
+    physics: const AlwaysScrollableScrollPhysics(),
+    key: PageStorageKey((uid, video)),
+    slivers: [
+      if (nested)
+        SliverOverlapInjector(handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context)),
+      SliverList.builder(
+        itemCount: names.length,
+        itemBuilder: (context, index) => ListTile(
+          leading: const Icon(Icons.video_library_outlined),
+          title: Text(names[index], maxLines: 2, overflow: TextOverflow.ellipsis),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: context.touchAction(
+            () => openPage<void>(context, CollectionPage(uid, names[index], video: video)),
           ),
-          AsyncSnapshot(error: final error?) => StatusPanel(
-            context.l10n.issue(errorText(error)),
-            action: context.l10n.retry,
-            onTap: () => setState(() => _names = _load()),
-          ),
-          _ when names.isEmpty => StatusPanel(context.l10n.noCollections),
-          _ => null,
-        };
-        return CustomScrollView(
-          primary: widget.nested,
-          physics: const AlwaysScrollableScrollPhysics(),
-          key: PageStorageKey((widget.uid, widget.video)),
-          slivers: [
-            if (widget.nested)
-              SliverOverlapInjector(
-                handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
-              ),
-            if (status != null)
-              SliverFillRemaining(child: status)
-            else
-              SliverList.builder(
-                itemCount: names.length,
-                itemBuilder: (context, index) => ListTile(
-                  leading: const Icon(Icons.video_library_outlined),
-                  title: Text(names[index], maxLines: 2, overflow: TextOverflow.ellipsis),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: context.touchAction(
-                    () => openPage<void>(
-                      context,
-                      CollectionPage(widget.uid, names[index], video: widget.video),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
+        ),
+      ),
+    ],
+  );
 }
 
 class CollectionPage extends StatefulWidget {

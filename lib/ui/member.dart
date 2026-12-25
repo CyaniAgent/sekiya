@@ -58,13 +58,32 @@ class _MemberPageState extends State<MemberPage> {
   String? _error;
   bool _loading = true;
   bool _hasProfile = false;
-  bool _checkedWorks = false;
+  List<String> _videoCollections = const [];
+  List<String> _postCollections = const [];
   bool _expanded = false;
   Object? _selected;
 
   @override
   void initState() {
     super.initState();
+    unawaited(_refresh());
+  }
+
+  @override
+  void didUpdateWidget(MemberPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.seed.uid == widget.seed.uid) return;
+    for (final model in _models.values) {
+      model.dispose();
+    }
+    _models.clear();
+    _member = widget.seed;
+    _hasProfile = false;
+    _expanded = false;
+    _loading = true;
+    _selected = null;
+    _error = null;
+    _videoCollections = _postCollections = const [];
     unawaited(_refresh());
   }
 
@@ -99,22 +118,46 @@ class _MemberPageState extends State<MemberPage> {
         .read<Preferences>()
         .tabs(TabArea.author)
         .where((feed) => _member.counts[feed] != 0);
-    await Future.wait(
-      available.map((feed) async {
-        final model = _models.putIfAbsent(
-          feed,
-          () => FeedModel(library, (feed: feed, argument: _member.uid)),
-        );
-        await model.refresh();
-        if (mounted && request == _request) setState(() {});
-      }),
-    );
-    if (mounted && request == _request) {
-      setState(() {
-        _loading = false;
-        _checkedWorks = _hasProfile;
-      });
+    try {
+      await Future.wait([
+        ...available.map((feed) async {
+          final model = _models.putIfAbsent(
+            feed,
+            () => FeedModel(library, (feed: feed, argument: _member.uid)),
+          );
+          await model.refresh();
+          if (mounted && request == _request) setState(() {});
+        }),
+        if (_hasProfile && (int.tryParse(_member.uid) ?? 0) > 0)
+          _refreshCollections(library, request),
+      ]);
+    } finally {
+      if (mounted && request == _request) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _refreshCollections(Library library, OttohubCancellationToken request) async {
+    final uid = _member.uid;
+    Future<List<String>> names({required bool video}) async {
+      try {
+        return await library.collectionNames(uid, video: video, token: request);
+      } on Exception catch (error) {
+        // Optional tabs retry on the next profile refresh, independently of each other.
+        if (!request.isCancelled) debugPrint('Collection list unavailable: ${error.runtimeType}');
+        return const [];
+      }
+    }
+
+    final (videos, posts) = await (names(video: true), names(video: false)).wait;
+    if (!mounted || request != _request) return;
+    setState(() {
+      _videoCollections = videos;
+      _postCollections = posts;
+      if (_selected == _MemberSection.videoCollections && videos.isEmpty ||
+          _selected == _MemberSection.postCollections && posts.isEmpty) {
+        _selected = null;
+      }
+    });
   }
 
   Widget _works(bool wide, Widget Function(Widget? tabs, Widget body) layout) {
@@ -137,11 +180,12 @@ class _MemberPageState extends State<MemberPage> {
         if (mounted) await _refresh();
       },
     );
-    if (_checkedWorks && (int.tryParse(_member.uid) ?? 0) > 0) {
+    if (_videoCollections.isNotEmpty || _postCollections.isNotEmpty) {
       if (tabs.isEmpty && visible.length < Feed.author.length) {
         tabs.add(_MemberSection.hiddenWorks);
       }
-      tabs.addAll([_MemberSection.videoCollections, _MemberSection.postCollections]);
+      if (_videoCollections.isNotEmpty) tabs.add(_MemberSection.videoCollections);
+      if (_postCollections.isNotEmpty) tabs.add(_MemberSection.postCollections);
     }
     if (tabs.isEmpty) {
       return layout(
@@ -176,6 +220,7 @@ class _MemberPageState extends State<MemberPage> {
               ),
       _MemberSection type => CollectionNames(
         _member.uid,
+        names: type == _MemberSection.videoCollections ? _videoCollections : _postCollections,
         video: type == _MemberSection.videoCollections,
         nested: !wide,
         key: ValueKey((type, _member.uid)),
@@ -194,7 +239,7 @@ class _MemberPageState extends State<MemberPage> {
     };
     final index = tabs.indexOf(_selected ?? tabs.first);
     return DefaultTabController(
-      key: ValueKey(Object.hashAll(tabs)),
+      key: ValueKey((_member.uid, Object.hashAll(tabs))),
       length: tabs.length,
       initialIndex: index < 0 ? 0 : index,
       child: layout(
@@ -297,6 +342,8 @@ class _MemberPageState extends State<MemberPage> {
         body: SafeArea(
           child: RefreshIndicator(
             onRefresh: _refresh,
+            // At the top, the inner scrollable receives the remaining overscroll.
+            notificationPredicate: (event) => event.metrics.axis == Axis.vertical,
             child: NestedScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               headerSliverBuilder: (context, _) => [

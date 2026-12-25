@@ -1188,9 +1188,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get postCollections => '动态合集';
 
   @override
-  String get noCollections => '没有公开合集';
-
-  @override
   String get savedImages => '图片收纳';
 
   @override
