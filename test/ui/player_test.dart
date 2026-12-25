@@ -19,6 +19,8 @@ import 'package:sekiya/ui/comments.dart';
 import 'package:sekiya/ui/core.dart';
 import 'package:sekiya/ui/search.dart';
 import 'package:sekiya/ui/shell.dart';
+import 'package:sekiya/ui/settings.dart';
+import 'package:sekiya/ui/settings_preview.dart';
 
 import '../support.dart';
 
@@ -38,7 +40,17 @@ void main() {
     expect(style.backgroundColor!.resolve({}), Colors.transparent);
     expect(style.backgroundColor!.resolve({WidgetState.pressed}), Colors.transparent);
     expect(style.foregroundColor!.resolve({}), Colors.white);
-    expect(style.shape!.resolve({WidgetState.pressed}), isA<StadiumBorder>());
+    expect(style.shapeVariant, ButtonShapeVariant.round);
+    final play = find.byType(PlayerPlayButton);
+    final material = find.descendant(of: play, matching: find.byType(Material)).first;
+    expect(t.widget<Material>(material).shape, isA<StadiumBorder>());
+    final press = await t.startGesture(t.getCenter(play));
+    await t.pump(const Duration(milliseconds: 180));
+    await t.pump();
+    expect(t.widget<Material>(material).shape, isA<RoundedRectangleBorder>());
+    await press.cancel();
+    await t.pumpAndSettle();
+    expect(t.widget<Material>(material).shape, isA<StadiumBorder>());
     await tap(t, find.byTooltip('播放选项'));
     final sheet = t.widget<Material>(find.byKey(const ValueKey('player-bottom-sheet')));
     expect(sheet.color!.a, 1);
@@ -83,6 +95,44 @@ void main() {
     await t.pumpAndSettle();
     await tap(t, find.byTooltip('返回'));
     expect(events, ['HapticFeedbackType.selectionClick']);
+  });
+
+  testWidgets('设置与播放共用分段轨道和拖柄，示例跳转不改变播放器进度', (t) async {
+    await mountApp(t);
+    await tap(t, find.text('片段 1'));
+    final surface = t.element(find.byType(PlayerSurface));
+    final p = surface.read<Playback>();
+    await p.seek(const Duration(seconds: 19));
+    await t.pumpAndSettle();
+    final track = find.byKey(const ValueKey('player-timeline'));
+    SliderThemeData theme() => SliderTheme.of(t.element(track));
+    expect(theme().trackShape, isA<GappedSliderTrackShape>());
+    expect(theme().thumbShape, isA<HandleThumbShape>());
+    final handle = theme().thumbSize!.resolve({})!;
+    expect(handle.height, greaterThan(handle.width));
+    expect(theme().activeTrackColor, playerAccent(Theme.of(surface).colorScheme));
+    unawaited(openPlaybackSettings(surface));
+    await t.pumpAndSettle();
+    final preview = find.byType(PlayerControlsPreview);
+    await t.ensureVisible(preview);
+    await t.pumpAndSettle();
+    expect(theme().trackShape, isA<GappedSliderTrackShape>());
+    final before = theme().trackHeight!;
+    final drag = await t.startGesture(t.getCenter(track));
+    await drag.moveBy(const Offset(40, 0));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 170));
+    expect(theme().trackHeight, greaterThan(before));
+    expect(theme().thumbSize!.resolve({})!.height, greaterThan(handle.height));
+    await drag.up();
+    await t.pumpAndSettle();
+    expect(
+      t.widget<PlayerTimecode>(find.byType(PlayerTimecode)).position.inSeconds,
+      greaterThan(90),
+    );
+    await tap(t, find.byType(PlayerPlayButton));
+    expect(p.playing, isFalse);
+    expect(p.position.inSeconds, 19);
   });
 
   testWidgets('简介默认收起，标题和播放量共用展开区域，箭头反映状态', (t) async {

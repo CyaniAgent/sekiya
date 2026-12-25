@@ -38,8 +38,6 @@ class FullscreenActions extends StatelessWidget {
       (p) => (p.liked, p.favorited, p.favoriting, p.line, p.details),
     );
     final link = p.details?.downloadSource(p.line);
-    final colors = Theme.of(context).colorScheme;
-    final active = colors.brightness == Brightness.dark ? colors.primary : colors.inversePrimary;
     final actions = context.watch<Preferences>().fullscreenShortcuts;
     final saved = context.select<Shelf, bool>((shelf) => shelf.contains(item));
     final liking = context.select<Shelf, bool>((shelf) => shelf.liking(item));
@@ -53,28 +51,22 @@ class FullscreenActions extends StatelessWidget {
               label: p.liked ? context.l10n.unlike : context.l10n.like,
               onPressed: liking ? null : () => engageVideo(context, favorite: false),
               iconSize: 20,
-              child: Icon(
-                p.liked ? Icons.thumb_up_rounded : Icons.thumb_up_outlined,
-                color: p.liked ? active : Colors.white,
-              ),
+              selected: p.liked,
+              child: Icon(p.liked ? Icons.thumb_up_rounded : Icons.thumb_up_outlined),
             ),
             FullscreenShortcut.favorite => PlayerControlButton(
               label: p.favorited ? context.l10n.removeFavorite : context.l10n.favorite,
               onPressed: p.favoriting ? null : () => engageVideo(context, favorite: true),
               iconSize: 22,
-              child: Icon(
-                p.favorited ? Icons.star_rounded : Icons.star_border_rounded,
-                color: p.favorited ? active : Colors.white,
-              ),
+              selected: p.favorited,
+              child: Icon(p.favorited ? Icons.star_rounded : Icons.star_border_rounded),
             ),
             FullscreenShortcut.watchLater => PlayerControlButton(
               label: saved ? context.l10n.removeSaved : context.l10n.saveForLater,
               onPressed: () => context.read<Shelf>().toggle(item),
               iconSize: 21,
-              child: Icon(
-                saved ? Icons.watch_later_rounded : Icons.watch_later_outlined,
-                color: saved ? active : Colors.white,
-              ),
+              selected: saved,
+              child: Icon(saved ? Icons.watch_later_rounded : Icons.watch_later_outlined),
             ),
             FullscreenShortcut.download when !kIsWeb && link != null => DownloadButton(
               item,

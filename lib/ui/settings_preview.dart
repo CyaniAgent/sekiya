@@ -53,6 +53,21 @@ class PlayerControlsPreview extends StatefulWidget {
 
 class _PlayerControlsPreviewState extends State<PlayerControlsPreview> {
   bool playing = false;
+  Duration position = const Duration(seconds: 54);
+  Duration? preview, hover;
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +95,7 @@ class _PlayerControlsPreviewState extends State<PlayerControlsPreview> {
                           children: [
                             _previewIcon(l.back, Icons.arrow_back_rounded),
                             if (prefs.on(Option.playerHomeButton))
-                              _previewIcon(l.backHome, Icons.home_outlined),
+                              _previewIcon(l.backHome, Icons.home_rounded),
                             const Spacer(),
                             if (prefs.on(Option.playerBulletSettings))
                               _previewIcon(l.bulletSettings, Icons.tune_rounded),
@@ -96,33 +111,53 @@ class _PlayerControlsPreviewState extends State<PlayerControlsPreview> {
                           )
                         else
                           const SizedBox(height: 36),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: const LinearProgressIndicator(
-                              minHeight: 4,
-                              value: .24,
-                              backgroundColor: Colors.white30,
-                            ),
-                          ),
+                        PlayerTimeline(
+                          duration: duration,
+                          position: preview ?? position,
+                          buffered: const Duration(seconds: 132),
+                          accent: playerAccent(theme.colorScheme),
+                          height: 32,
+                          preview: preview ?? hover,
+                          engaged: preview != null || hover != null || _focus.hasFocus,
+                          hovering: hover != null,
+                          focusNode: _focus,
+                          onHover: (at) {
+                            if (preview == null && hover != at) setState(() => hover = at);
+                          },
+                          onExit: () {
+                            if (hover != null) setState(() => hover = null);
+                          },
+                          onSeekStart: (at) => setState(() {
+                            hover = null;
+                            preview = at;
+                          }),
+                          onSeekUpdate: (at) => setState(() => preview = at),
+                          onSeekCancel: () => setState(() => preview = null),
+                          onSeekEnd: (at) {
+                            if (preview == null) return;
+                            context.touch();
+                            setState(() {
+                              position = at;
+                              preview = null;
+                            });
+                          },
                         ),
                         Row(
                           children: [
-                            PlayerControlButton(
+                            PlayerPlayButton(
+                              playing: playing,
                               label: playing ? l.pause : l.play,
                               onPressed: () => setState(() => playing = !playing),
-                              child: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
                             ),
                             const SizedBox(width: 6),
-                            const Expanded(
+                            Expanded(
                               child: PlayerTimecode(
-                                position: Duration(seconds: 54),
+                                position: preview ?? position,
                                 duration: duration,
                                 large: false,
                               ),
                             ),
-                            _previewIcon(l.fullscreen, Icons.fullscreen),
+                            _previewIcon(l.fullscreen, Icons.fullscreen_rounded),
                           ],
                         ),
                       ],

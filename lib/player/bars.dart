@@ -89,7 +89,7 @@ extension _PlayerBars on _PlayerSurfaceState {
                   strength: null,
                   onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
                   iconSize: 21,
-                  child: const Icon(Icons.home_outlined),
+                  child: const Icon(Icons.home_rounded),
                 ),
               Expanded(
                 child: title
@@ -119,9 +119,10 @@ extension _PlayerBars on _PlayerSurfaceState {
                 PlayerControlButton(
                   label: danmaku ? context.l10n.hideBullets : context.l10n.enableBullets,
                   strength: TouchStrength.selection,
+                  selected: danmaku,
                   onPressed: () => _preferences.toggle(Option.danmaku, !danmaku),
                   iconSize: 21,
-                  child: Icon(danmaku ? Icons.subtitles_rounded : Icons.subtitles_off_outlined),
+                  child: Icon(danmaku ? Icons.subtitles_rounded : Icons.subtitles_off_rounded),
                 ),
               ],
               if (pip &&
@@ -175,15 +176,12 @@ extension _PlayerBars on _PlayerSurfaceState {
       alignment: right ? Alignment.centerRight : Alignment.centerLeft,
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: large ? 22 : 12),
-        child: Material(
-          borderRadius: BorderRadius.circular(9),
-          color: _locked ? const Color(0xe5313238) : Colors.black38,
-          child: PlayerControlButton(
-            label: label,
-            onPressed: onPressed,
-            iconSize: 20,
-            child: Icon(icon),
-          ),
+        child: PlayerControlButton(
+          label: label,
+          selected: _locked,
+          onPressed: onPressed,
+          iconSize: 24,
+          child: Icon(icon, shadows: const [Shadow(color: Colors.black87, blurRadius: 7)]),
         ),
       ),
     ),
@@ -196,9 +194,13 @@ extension _PlayerBars on _PlayerSurfaceState {
         tooltip: ended ? context.l10n.playAgain : context.l10n.resume,
         icon: Icon(ended ? Icons.replay_rounded : Icons.play_arrow_rounded),
         style: IconButton.styleFrom(
-          shape: const CircleBorder(),
-          backgroundColor: Colors.black54,
-          foregroundColor: Colors.white,
+          sizeVariant: ButtonSizeVariant.medium,
+          shapeVariant: ButtonShapeVariant.square,
+          animationDuration: _preferences.timing(context, 180),
+          backgroundColor: Colors.black45,
+          foregroundColor: playerAccent(Theme.of(context).colorScheme),
+          minimumSize: Size.square(large ? 72 : 56),
+          padding: EdgeInsets.zero,
           side: const BorderSide(color: Colors.white24),
         ),
         iconSize: large ? 48 : 38,
@@ -382,27 +384,16 @@ extension _PlayerBars on _PlayerSurfaceState {
       height: button,
       child: Row(
         children: [
-          PlayerControlButton(
+          PlayerPlayButton(
+            playing: p.playing,
+            ended: ended,
             label: p.playing
                 ? context.l10n.pause
                 : ended
                 ? context.l10n.replay
                 : context.l10n.play,
             focusNode: _playFocus,
-            strength: TouchStrength.medium,
             onPressed: _toggle,
-            iconSize: 23,
-            child: ended
-                ? const Icon(Icons.replay_rounded)
-                : TweenAnimationBuilder<double>(
-                    tween: Tween(end: p.playing ? 1.0 : 0.0),
-                    duration: _preferences.timing(context, 200),
-                    builder: (_, t, _) => AnimatedIcon(
-                      icon: AnimatedIcons.play_pause,
-                      size: tv ? 32 : 22,
-                      progress: AlwaysStoppedAnimation(t),
-                    ),
-                  ),
           ),
           SizedBox(width: tv ? 10 : 5),
           Expanded(
@@ -436,6 +427,7 @@ extension _PlayerBars on _PlayerSurfaceState {
           if (switchAudio)
             PlayerControlButton(
               key: const ValueKey('player-toggle-audio'),
+              selected: p.audioOnly,
               label: p.audioOnly
                   ? context.l10n.backToVideo
                   : p.listenTarget != null
@@ -467,7 +459,7 @@ extension _PlayerBars on _PlayerSurfaceState {
             label: full ? context.l10n.exitFullscreen : context.l10n.fullscreen,
             onPressed: widget.onFull,
             iconSize: 25,
-            child: Icon(full ? Icons.fullscreen_exit : Icons.fullscreen),
+            child: Icon(full ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded),
           ),
         ],
       ),

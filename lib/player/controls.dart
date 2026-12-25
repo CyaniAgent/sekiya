@@ -1,7 +1,6 @@
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:material_ui/material_ui.dart';
-
 import 'package:provider/provider.dart';
 
 import '../data/preferences.dart';
@@ -19,6 +18,10 @@ const playerTimeStyle = TextStyle(
 bool isPlayerHoverPointer(PointerDeviceKind? kind) =>
     kind == PointerDeviceKind.mouse || kind == PointerDeviceKind.trackpad;
 
+// Both surface themes draw the transport controls over a dark video scrim.
+Color playerAccent(ColorScheme colors) =>
+    colors.brightness == Brightness.dark ? colors.primary : colors.inversePrimary;
+
 class PlayerControlButton extends StatelessWidget {
   const PlayerControlButton({
     required this.label,
@@ -26,6 +29,7 @@ class PlayerControlButton extends StatelessWidget {
     required this.onPressed,
     this.iconSize = 23,
     this.focusNode,
+    this.selected,
     this.strength = TouchStrength.light,
     super.key,
   });
@@ -35,30 +39,37 @@ class PlayerControlButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final double iconSize;
   final FocusNode? focusNode;
+  final bool? selected;
   // A route pop already provides its own feedback.
   final TouchStrength? strength;
 
   @override
   Widget build(BuildContext context) {
-    final tv = context.select<Preferences, bool>((prefs) => prefs.tv);
+    final prefs = context.watch<Preferences>();
+    final tv = prefs.tv;
+    final accent = playerAccent(Theme.of(context).colorScheme);
     final size = tv ? 56.0 : 44.0;
     return IconButton(
       tooltip: label,
+      isSelected: selected,
       onPressed: strength == null ? onPressed : context.touchAction(onPressed, strength!),
       focusNode: focusNode,
       iconSize: tv ? iconSize + 5 : iconSize,
       style:
           IconButton.styleFrom(
-            foregroundColor: Colors.white,
+            foregroundColor: selected == true ? accent : Colors.white,
             minimumSize: Size.square(size),
             padding: EdgeInsets.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             visualDensity: VisualDensity.standard,
-            shape: const StadiumBorder(),
+            sizeVariant: tv ? ButtonSizeVariant.medium : ButtonSizeVariant.small,
+            shapeVariant: ButtonShapeVariant.round,
+            animationDuration: prefs.timing(context, 150),
+            enableFeedback: false,
           ).copyWith(
             // Hover is understated; focus needs a distinct outline for the remote.
             overlayColor: WidgetStateProperty.resolveWith((states) {
-              if (states.contains(WidgetState.pressed)) return Colors.white24;
+              if (states.contains(WidgetState.pressed)) return accent.withValues(alpha: .24);
               if (states.contains(WidgetState.focused)) return tv ? Colors.white30 : Colors.white12;
               if (states.contains(WidgetState.hovered)) return Colors.white10;
               return Colors.transparent;
@@ -71,6 +82,47 @@ class PlayerControlButton extends StatelessWidget {
             backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
           ),
       icon: child,
+    );
+  }
+}
+
+/// The preview and both transport bars use the same morph and touch target.
+class PlayerPlayButton extends StatelessWidget {
+  const PlayerPlayButton({
+    required this.playing,
+    required this.label,
+    required this.onPressed,
+    this.ended = false,
+    this.focusNode,
+    super.key,
+  });
+
+  final bool playing, ended;
+  final String label;
+  final VoidCallback onPressed;
+  final FocusNode? focusNode;
+
+  @override
+  Widget build(BuildContext context) {
+    final prefs = context.watch<Preferences>();
+    return PlayerControlButton(
+      label: label,
+      focusNode: focusNode,
+      strength: TouchStrength.medium,
+      onPressed: onPressed,
+      iconSize: 26,
+      child: ended
+          ? const Icon(Icons.replay_rounded)
+          : TweenAnimationBuilder<double>(
+              tween: Tween(end: playing ? 1.0 : 0.0),
+              curve: Curves.easeInOutCubic,
+              duration: prefs.timing(context, 220),
+              builder: (_, t, _) => AnimatedIcon(
+                icon: AnimatedIcons.play_pause,
+                size: prefs.tv ? 32 : 26,
+                progress: AlwaysStoppedAnimation(t),
+              ),
+            ),
     );
   }
 }
@@ -188,13 +240,14 @@ class PlayerTimeline extends StatelessWidget {
                       child: TweenAnimationBuilder<double>(
                         duration: motion,
                         curve: Curves.easeOutCubic,
-                        tween: Tween<double>(end: engaged ? 5.0 : 3.0),
-                        builder: (context, trackHeight, _) {
-                          final emphasis = ((trackHeight - 3) / 2).clamp(0.0, 1.0);
+                        tween: Tween<double>(end: engaged ? 1 : 0),
+                        builder: (context, emphasis, _) {
+                          final handle = (16 + emphasis * 8).clamp(0.0, height - 2);
                           return SliderTheme(
                             data: SliderTheme.of(context).copyWith(
                               padding: EdgeInsets.zero,
-                              trackShape: const RoundedRectSliderTrackShape(),
+                              trackShape: const GappedSliderTrackShape(),
+                              trackGap: 5 + emphasis,
                               activeTrackColor: accent,
                               thumbColor: accent,
                               secondaryActiveTrackColor: Color.lerp(
@@ -204,11 +257,12 @@ class PlayerTimeline extends StatelessWidget {
                               )!.withValues(alpha: .56),
                               inactiveTrackColor: Colors.white24,
                               overlayColor: accent.withValues(alpha: .22),
-                              trackHeight: trackHeight,
+                              trackHeight: 4 + emphasis * 4,
                               showValueIndicator: ShowValueIndicator.never,
-                              thumbShape: RoundSliderThumbShape(
-                                enabledThumbRadius: 4 + emphasis * 2,
-                                elevation: emphasis,
+                              thumbShape: const HandleThumbShape(),
+                              thumbSize: WidgetStateProperty.resolveWith(
+                                (states) =>
+                                    Size(states.contains(WidgetState.pressed) ? 3 : 4, handle),
                               ),
                               overlayShape: RoundSliderOverlayShape(
                                 overlayRadius: 10 + emphasis * 4,
@@ -251,9 +305,12 @@ class PlayerTimeline extends StatelessWidget {
                             child: DecoratedBox(
                               key: const ValueKey('player-hover-time'),
                               decoration: BoxDecoration(
-                                color: const Color(0xeb131419),
+                                color: Color.alphaBlend(
+                                  accent.withValues(alpha: .11),
+                                  Colors.black87,
+                                ),
                                 borderRadius: BorderRadius.circular(24),
-                                border: Border.all(color: Colors.white24),
+                                border: Border.all(color: accent.withValues(alpha: .32)),
                               ),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

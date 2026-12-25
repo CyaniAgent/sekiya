@@ -470,8 +470,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
         p.controller?.value.size,
       ),
     );
-    final colors = Theme.of(context).colorScheme;
-    final accent = colors.brightness == Brightness.dark ? colors.primary : colors.inversePrimary;
+    final accent = playerAccent(Theme.of(context).colorScheme);
     final show = _visible || !p.playing || p.audioOnly;
     final hidden = !show || _locked;
     final surface = Focus(
