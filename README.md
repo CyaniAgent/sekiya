@@ -15,7 +15,7 @@ Sekiya 是面向 Android 手机和平板、Android TV 的第三方 Flutter 客�
 
 ## 下载安装
 
-[下载最新正式版](https://github.com/CyaniAgent/sekiya/releases/latest) · [校验文件](https://github.com/CyaniAgent/sekiya/releases/latest/download/SHA256SUMS.txt) · [0.3.0 更新说明](docs/release-0.3.0.md)
+[下载最新正式版](https://github.com/CyaniAgent/sekiya/releases/latest) · [校验文件](https://github.com/CyaniAgent/sekiya/releases/latest/download/SHA256SUMS.txt) · [0.4.0 更新说明](docs/release-0.4.0.md)
 
 需要 Android 7.0（API 24）或更高版本。首次安装可按设备选择通用包。
 
@@ -36,7 +36,7 @@ Android 正式版启动进入主页后，默认每 24 小时最多向 GitHub 检
 
 目前包含推荐/热门/最新内容浏览、动态与发现页、搜索、视频详情和评论入口、弹幕、主站多账号切换、观看历史、稍后再看、下载缓存、直播入口，以及手机和电视两种导航与播放交互。
 
-0.3.0 新增消息引用定位、图片收纳、表情包和聚合搜索，改进多账号、播放页和首次设置。频道管理写操作仍未覆盖。各平台的功能范围、数据去向和待验证项见[功能与数据说明](docs/coverage.md)。
+0.4.0 换上了新的应用图标和字标，新增 Android 应用内更新，支持离线听视频，改进播放器、评论阅读和设置导航。频道管理写操作仍未覆盖。各平台的功能范围、数据去向和待验证项见[功能与数据说明](docs/coverage.md)。
 
 ## 首次设置
 

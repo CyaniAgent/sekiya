@@ -1,6 +1,6 @@
 # Sekiya 功能与数据说明
 
-下表记录 [Sekiya 0.3.0](release-0.3.0.md) 的功能范围、数据去向和已知限制。
+下表记录 [Sekiya 0.4.0](release-0.4.0.md) 的功能范围、数据去向和已知限制。
 
 可查看[宣传片](sekiya-film.mp4)、[首次设置](first-run.jpg)、使用本地示例内容渲染的[关注页、楼中楼与 Markdown 编辑器](interaction-overview.png)和[电视端的回复底页](tv-thread.png)。
 
