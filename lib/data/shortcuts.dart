@@ -6,8 +6,7 @@ enum ProfileShortcut {
   offline,
   favorites,
   search,
-  studio,
-  filters;
+  studio;
 
   static const defaults = [history, saved, offline, favorites];
 }

@@ -21,7 +21,6 @@ import 'search.dart';
 import 'shortcut_editor.dart';
 import 'studio.dart';
 import 'video_cover.dart';
-import 'video_rules.dart';
 
 export 'local_page.dart' show LocalList, LocalPage;
 
@@ -46,18 +45,11 @@ class ProfilePage extends StatelessWidget {
           ProfileShortcut.favorites => const BrowsePage.favorites(),
           ProfileShortcut.search => const SearchPage(),
           ProfileShortcut.studio => const StudioPage(),
-          ProfileShortcut.filters => const VideoRulesPage(),
         }),
         active: true,
       );
     }
 
-    Widget tile(IconData icon, String title, Widget destination) => ListTile(
-      leading: Icon(icon, color: colors.onSurfaceVariant),
-      title: Text(title),
-      trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: () => open(destination),
-    );
     final user = auth.profile(Site.main);
     final busy = auth.busy(Site.main);
     final avatarTag = user == null ? null : origin(context, user.uid);
@@ -219,19 +211,19 @@ class ProfilePage extends StatelessWidget {
           shelf.saved.isNotEmpty)
         _Preview(context.l10n.watchLater, const LocalPage(LocalList.saved), shelf.saved),
     ];
-    final services = Material(
-      color: colors.surfaceContainerLow,
-      clipBehavior: Clip.antiAlias,
-      borderRadius: BorderRadius.circular(20),
-      child: Column(
-        children: [
-          if (prefs.on(Option.showStudio) && !shortcuts.contains(ProfileShortcut.studio))
-            tile(Icons.video_library_outlined, context.l10n.studio, const StudioPage()),
-          if (!shortcuts.contains(ProfileShortcut.filters))
-            tile(Icons.visibility_off_outlined, context.l10n.videoFilters, const VideoRulesPage()),
-        ],
-      ),
-    );
+    final studio = prefs.on(Option.showStudio) && !shortcuts.contains(ProfileShortcut.studio)
+        ? Material(
+            color: colors.surfaceContainerLow,
+            clipBehavior: Clip.antiAlias,
+            borderRadius: BorderRadius.circular(20),
+            child: ListTile(
+              leading: Icon(Icons.video_library_outlined, color: colors.onSurfaceVariant),
+              title: Text(context.l10n.studio),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => open(const StudioPage()),
+            ),
+          )
+        : null;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1120),
@@ -250,21 +242,19 @@ class ProfilePage extends StatelessWidget {
               children: [
                 header,
                 const SizedBox(height: 8),
-                if (split) ...[
+                if (split && studio != null)
                   SplitView(
                     ratio: Choice.profileSplit,
                     minLeft: 360,
                     minRight: 270,
                     left: Column(children: account),
-                    right: services,
-                  ),
-                  if (previews.isNotEmpty) Column(children: previews),
-                ] else ...[
+                    right: studio,
+                  )
+                else ...[
                   ...account,
-                  const SizedBox(height: 14),
-                  services,
-                  if (previews.isNotEmpty) Column(children: previews),
+                  if (studio != null) ...[const SizedBox(height: 14), studio],
                 ],
+                if (previews.isNotEmpty) Column(children: previews),
               ],
             );
             return user == null

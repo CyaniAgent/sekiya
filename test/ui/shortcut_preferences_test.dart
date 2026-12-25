@@ -16,6 +16,7 @@ import 'package:sekiya/ui/settings.dart';
 import 'package:sekiya/ui/shell.dart';
 import 'package:sekiya/ui/shortcut_editor.dart';
 import 'package:sekiya/ui/video_cover.dart';
+import 'package:sekiya/ui/video_rules.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support.dart';
@@ -28,6 +29,53 @@ Future<void> _tap(WidgetTester t, Finder target) async {
 }
 
 void main() {
+  test('移除视频屏蔽快捷入口时保留当前排序和旧外观方案的隐藏选择', () async {
+    SharedPreferences.setMockInitialValues({
+      'preferences': jsonEncode({
+        'profileShortcuts': ['studio', 'filters', 'search'],
+        'looks': {
+          '极简': {
+            'profileShortcuts': ['filters', 'messages'],
+          },
+        },
+      }),
+    });
+    final prefs = Preferences(await SharedPreferences.getInstance(), tv: false);
+    addTearDown(prefs.dispose);
+    expect(prefs.profileShortcuts, [ProfileShortcut.studio, ProfileShortcut.search]);
+    prefs.applyLook(prefs.savedLooks['极简']!);
+    expect(prefs.profileShortcuts, isEmpty);
+    expect(prefs.snapshot()['profileShortcuts'], isEmpty);
+  });
+
+  testWidgets('我的和快捷入口不再显示视频屏蔽，设置中仍能管理原有规则', (t) async {
+    await mountApp(
+      t,
+      size: const Size(1024, 800),
+      values: {
+        'preferences': '{"startDestination":3,"profileShortcuts":["filters"],"showStudio":false}',
+      },
+    );
+    final shell = t.element(find.byType(Shell));
+    final l = shell.l10n;
+    expect(shell.read<Preferences>().profileShortcuts, isEmpty);
+    expect(find.text(l.videoFilters), findsNothing);
+    expect(find.byKey(const ValueKey(Choice.profileSplit)), findsNothing);
+    shell.read<Shelf>().changeRule(BlockType.keyword, '已保存的关键词');
+    await _tap(t, find.byTooltip(l.settings));
+    await _tap(t, find.text(l.privacy));
+    expect(find.text(l.videoFilters), findsOneWidget);
+    expect(find.text(l.localRules(1)), findsOneWidget);
+    await _tap(t, find.text(l.videoRules));
+    expect(find.byType(VideoRulesPage), findsOneWidget);
+    expect(find.text('已保存的关键词'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    await _tap(t, find.text(l.profileShortcuts));
+    expect(find.byType(ShortcutPage), findsOneWidget);
+    expect(find.text(l.videoFilters), findsNothing);
+  });
+
   test('升级移除个人中心的消息按钮时不恢复用户已隐藏的其它快捷入口', () async {
     SharedPreferences.setMockInitialValues({'preferences': '{"profileShortcuts":["messages"]}'});
     final prefs = Preferences(await SharedPreferences.getInstance(), tv: false);

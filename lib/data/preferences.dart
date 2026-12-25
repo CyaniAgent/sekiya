@@ -184,9 +184,6 @@ class Preferences extends ChangeNotifier {
       if (jsonDecode(raw) case final Map<String, Object?> values) {
         _values.addAll(values);
         _values.remove('playerControlStyle');
-        if (values['profileShortcuts'] case final List<Object?> entries) {
-          _values['profileShortcuts'] = entries.where((id) => id != 'messages').toList();
-        }
         _migrateNavigation(_values);
         if (_values['autoplay'] == false) _values.putIfAbsent('autoplayLive', () => false);
         if (values[Option.blockSensitive.name] case final bool hide) {
@@ -223,6 +220,12 @@ class Preferences extends ChangeNotifier {
   final _values = <String, Object?>{};
 
   static void _migrateNavigation(Map<String, Object?> data) {
+    // A list containing only retired shortcuts is deliberately empty, not invalid.
+    if (data['profileShortcuts'] case final List<Object?> entries) {
+      data['profileShortcuts'] = entries
+          .where((id) => id != 'messages' && id != 'filters')
+          .toList();
+    }
     if (data.remove('labels') case final bool show) {
       data[Choice.bottomLabels.name] ??= show ? 0 : 2;
       data[Option.railLabels.name] ??= show;

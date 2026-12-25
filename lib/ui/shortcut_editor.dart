@@ -21,10 +21,6 @@ extension ProfileLabel on ProfileShortcut {
     ),
     ProfileShortcut.search => (title: context.l10n.search, icon: Icons.search_rounded),
     ProfileShortcut.studio => (title: context.l10n.studio, icon: Icons.video_library_outlined),
-    ProfileShortcut.filters => (
-      title: context.l10n.videoFilters,
-      icon: Icons.visibility_off_outlined,
-    ),
   };
   bool get available => !kIsWeb || this != ProfileShortcut.offline;
 }
