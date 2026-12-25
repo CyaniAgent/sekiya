@@ -374,7 +374,7 @@ class Library {
       ('video_url', '默认线路'),
       ('video_m3u8_url', 'HLS'),
       ('video_url_overseas', '海外线路'),
-      ('audio_url', '仅音频'),
+      ('audio_url', Playable.audioSource),
     ]) {
       final uri = webUri(result.string(key));
       if (uri != null && !links.containsValue(uri)) links[name] = uri;

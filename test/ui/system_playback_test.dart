@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:sekiya/data/preferences.dart';
 import 'package:sekiya/domain/content.dart';
+import 'package:sekiya/player/mini.dart';
 import 'package:sekiya/player/playback.dart';
 import 'package:sekiya/player/system_playback.dart';
 import 'package:sekiya/player/watch.dart';
@@ -62,6 +63,119 @@ class _Host {
 }
 
 void main() {
+  testWidgets('只有音频时不请求弹幕、不显示视频切换，暂停仍保存播放进度', (t) async {
+    final host = _Host(t);
+    final paths = <String>[];
+    final platform = await mountApp(
+      t,
+      values: {'preferences': '{"back":0}'},
+      client: fakeApi(
+        handler: (r) async {
+          paths.add(r.url.path);
+          if (r.url.path == '/api/video/1') {
+            return response({
+              ...video(1),
+              'video_url': '',
+              'audio_url': 'https://example.org/audio.aac',
+            });
+          }
+          return response({
+            'video_list': [video(1)],
+          });
+        },
+      ),
+    );
+    platform.videoSize = Size.zero;
+    final shell = t.element(find.byType(Shell));
+    final p = shell.read<Playback>();
+    await t.tap(find.text('片段 1'));
+    await t.pumpAndSettle();
+    expect(p.playing, isTrue);
+    expect(p.audioOnly, isTrue);
+    expect(p.listenTarget, isNull);
+    expect(paths.where((path) => path.startsWith('/api/danmaku/')), isEmpty);
+    expect(find.byKey(const ValueKey('player-toggle-audio')), findsNothing);
+    expect(find.byKey(const ValueKey('audio-artwork')), findsOneWidget);
+    final engine = p.controller;
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byTooltip('关闭小窗'), findsOneWidget);
+    expect(find.byKey(const ValueKey('audio-artwork')), findsOneWidget);
+    await t.tap(find.byType(MiniPlayer));
+    await t.pumpAndSettle();
+    expect(p.controller, same(engine));
+    expect(p.audioOnly, isTrue);
+    await p.seek(const Duration(seconds: 24));
+    host.hide();
+    await t.pump();
+    expect(p.playing, isFalse);
+    expect(shell.read<Shelf>().knownPosition(p.item!), 24);
+    host.show();
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('听视频保留原线路、进度、倍速和暂停状态，音频控制常驻，后台遵循原设置', (t) async {
+    final host = _Host(t);
+    final platform = await mountApp(
+      t,
+      size: const Size(320, 720),
+      client: fakeApi(
+        handler: (request) async => response(switch (request.url.path) {
+          '/api/video/1' => {
+            ...video(1),
+            'video_url_overseas': 'https://example.org/alt.mp4',
+            'audio_url': 'https://example.org/listen.aac',
+          },
+          '/api/danmaku/1' => [],
+          _ => {
+            'video_list': [video(1)],
+          },
+        }),
+      ),
+    );
+    final p = t.element(find.byType(Shell)).read<Playback>();
+    await t.tap(find.text('片段 1'));
+    await t.pumpAndSettle();
+    await p.changeLine('海外线路');
+    await p.setPlaying(false);
+    await p.seek(const Duration(seconds: 32));
+    await p.setRate(1.5);
+    await t.pumpAndSettle();
+    final button = find.byKey(const ValueKey('player-toggle-audio'));
+    expect(find.byTooltip('仅音频'), findsOneWidget);
+    await t.tap(button);
+    await t.pumpAndSettle();
+    expect(p.audioOnly, isTrue);
+    expect(p.playing, isFalse);
+    expect(p.position.inSeconds, 32);
+    expect(p.rate, 1.5);
+    expect(p.prefs.on(Option.backgroundAudio), isFalse);
+    expect(find.byKey(const ValueKey('audio-artwork')), findsOneWidget);
+    expect(find.byKey(const ValueKey('player-picture')), findsNothing);
+    expect(find.byKey(const ValueKey('enter-pip')), findsNothing);
+    p.prefs.toggle(Option.backgroundAudio, true);
+    await p.setPlaying(true);
+    await t.pump(const Duration(seconds: 8));
+    await t.pumpAndSettle();
+    expect(button.hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('player-timeline')).hitTestable(), findsOneWidget);
+    host.hide();
+    await t.pump();
+    expect(platform.playing, isTrue);
+    await host.command('seek', ms: 47000);
+    host.show();
+    await t.pumpAndSettle();
+    await t.tap(button);
+    await t.pumpAndSettle();
+    expect(p.line, '海外线路');
+    expect(p.position.inSeconds, 47);
+    expect(p.rate, 1.5);
+    expect(p.playing, isTrue);
+    expect(find.byKey(const ValueKey('player-picture')), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('默认离开暂停，后台开关控制续播，系统操作跟随当前视频并尊重无痕设置', (t) async {
     final host = _Host(t);
     final backend = await mountApp(t, size: const Size(360, 780));

@@ -39,15 +39,15 @@ class PlayerPicture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (context.select<Playback, bool>((p) => p.audioOnly)) {
+      return AudioArtwork(context.select<Playback, String>((p) => p.item?.cover ?? ''));
+    }
     final (engine, size, cover, dim, bullets) = context
         .select<Playback, (PlaybackEngine?, Size?, String, bool, bool)>(
           (p) => (
             p.ready ? p.controller : null,
             p.controller?.value.size,
-            !p.ready ||
-                    !p.firstFrameReady ||
-                    !p.playing && p.position == Duration.zero ||
-                    p.line == '仅音频'
+            !p.ready || !p.firstFrameReady || !p.playing && p.position == Duration.zero
                 ? p.item?.cover ?? ''
                 : '',
             p.error != null,
@@ -74,6 +74,35 @@ class PlayerPicture extends StatelessWidget {
           ),
           if (bullets && prefs.on(Option.danmaku)) const _Danmaku(),
         ],
+      ),
+    );
+  }
+}
+
+class AudioArtwork extends StatelessWidget {
+  const AudioArtwork(this.cover, {super.key});
+  final String cover;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      key: const ValueKey('audio-artwork'),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.alphaBlend(scheme.primary.withValues(alpha: .48), Colors.black),
+            Colors.black,
+          ],
+        ),
+      ),
+      child: Semantics(
+        label: context.l10n.audioOnly,
+        child: cover.isEmpty
+            ? const Center(child: Icon(Icons.headphones_rounded, size: 54, color: Colors.white70))
+            : Photo(cover, fit: BoxFit.contain, icon: Icons.headphones_rounded),
       ),
     );
   }

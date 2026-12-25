@@ -296,7 +296,9 @@ class _WatchTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     final prefs = context.watch<Preferences>();
     final enabled = prefs.on(Option.danmaku);
-    final online = context.select<Playback, bool>((p) => !p.live && !p.local && p.ready);
+    final online = context.select<Playback, bool>(
+      (p) => !p.live && !p.local && !p.audioOnly && p.ready,
+    );
     final colors = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(

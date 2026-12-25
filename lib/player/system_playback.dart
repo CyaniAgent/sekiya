@@ -41,7 +41,7 @@ class SystemPlayback extends ChangeNotifier with WidgetsBindingObserver {
       _player.prefs.on(Option.backgroundAudio) && !_audioFailed && (desktop || _connected);
   bool get _video {
     final size = _player.controller?.value.size;
-    return _player.ready && _player.line != '仅音频' && size != null && !size.isEmpty && size.isFinite;
+    return _player.ready && !_player.audioOnly && size != null && !size.isEmpty && size.isFinite;
   }
 
   Future<T?> _invoke<T>(String method, [Object? args]) async {

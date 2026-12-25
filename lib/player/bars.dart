@@ -56,7 +56,7 @@ extension _PlayerBars on _PlayerSurfaceState {
     final tv = _preferences.tv && large;
     final full = widget.full;
     final title = full || width >= 550;
-    final video = p.ready && !p.live && !p.local;
+    final video = p.ready && !p.live && !p.local && !p.audioOnly;
     final pip = context.read<SystemPlayback?>()?.supportsPip ?? false;
     final danmaku = _preferences.on(Option.danmaku);
     final item = p.item;
@@ -130,7 +130,7 @@ extension _PlayerBars on _PlayerSurfaceState {
                 ),
               if (pip &&
                   p.ready &&
-                  p.line != '仅音频' &&
+                  !p.audioOnly &&
                   width >= (full ? 520 : 300) &&
                   !p.controller!.value.size.isEmpty)
                 PlayerControlButton(
@@ -360,9 +360,11 @@ extension _PlayerBars on _PlayerSurfaceState {
         : 50.0;
     final speedWidth = tv ? 76.0 : 56.0;
     final sourceWidth = tv ? 110.0 : 70.0;
+    final listen = p.listenTarget;
+    final switchAudio = listen != null && reserve(button);
     final speed = !p.live && reserve(speedWidth);
     final line = extensive && (sources?.length ?? 0) > 1 && reserve(sourceWidth);
-    final fit = extensive && p.line != '仅音频' && reserve(fitWidth);
+    final fit = extensive && !p.audioOnly && reserve(fitWidth);
     Widget label(String title, String value, PlayerMenu menu, double max) => SizedBox(
       width: max,
       child: PlayerControlButton(
@@ -435,6 +437,13 @@ extension _PlayerBars on _PlayerSurfaceState {
                     },
                   ),
           ),
+          if (switchAudio)
+            PlayerControlButton(
+              key: const ValueKey('player-toggle-audio'),
+              label: p.audioOnly ? context.l10n.backToVideo : context.l10n.audioOnly,
+              onPressed: p.loading ? null : () => p.changeLine(listen),
+              child: Icon(p.audioOnly ? Icons.ondemand_video_rounded : Icons.headphones_rounded),
+            ),
           if (fit)
             label(context.l10n.aspectRatio, _fit.label(context), PlayerMenu.picture, fitWidth),
           if (speed)

@@ -225,6 +225,7 @@ class PageData {
 }
 
 class Playable {
+  static const audioSource = '仅音频';
   const Playable(
     this.item,
     this.sources, {
@@ -238,7 +239,7 @@ class Playable {
   Uri? downloadSource([String? preferred]) {
     if (item.kind != Kind.video) return null;
     for (final line in {preferred, '默认线路', '海外线路'}) {
-      if (line == null || line == '仅音频' || line == 'HLS') continue;
+      if (line == null || line == audioSource || line == 'HLS') continue;
       final uri = sources[line];
       if (uri != null && !uri.path.toLowerCase().endsWith('.m3u8')) return uri;
     }

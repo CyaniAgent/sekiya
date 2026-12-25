@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../l10n/strings.dart';
 import '../data/preferences.dart';
 import '../ui/motion.dart';
+import 'picture.dart';
 import 'playback.dart';
 import 'watch.dart';
 
@@ -75,9 +76,11 @@ class _MiniPlayerState extends State<MiniPlayer> {
     final tap = prefs.on(Option.miniOnTap);
     final frame = ColoredBox(
       color: Colors.black,
-      child: Center(
-        child: AspectRatio(aspectRatio: ratio ?? ctrl.value.aspectRatio, child: ctrl.view()),
-      ),
+      child: playback.audioOnly
+          ? AudioArtwork(playback.item?.cover ?? '')
+          : Center(
+              child: AspectRatio(aspectRatio: ratio ?? ctrl.value.aspectRatio, child: ctrl.view()),
+            ),
     );
     return AnimatedPositioned(
       duration: _snapping ? prefs.timing(context, 205) : Duration.zero,

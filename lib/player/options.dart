@@ -207,7 +207,7 @@ class _MenuContentState extends State<_MenuContent> {
               if (all && system != null && SystemPlayback.supported) ...[
                 if (system.supportsPip &&
                     p.ready &&
-                    p.line != '仅音频' &&
+                    !p.audioOnly &&
                     !p.controller!.value.size.isEmpty)
                   ListTile(
                     key: const ValueKey('menu-pip'),
@@ -241,7 +241,9 @@ class _MenuContentState extends State<_MenuContent> {
                     enabled: !p.loading,
                     selected: p.line == name,
                     leading: Icon(
-                      name == '仅音频' ? Icons.headphones_rounded : Icons.video_settings_rounded,
+                      name == Playable.audioSource
+                          ? Icons.headphones_rounded
+                          : Icons.video_settings_rounded,
                     ),
                     title: Text(
                       context.l10n.source(name),
@@ -267,7 +269,7 @@ class _MenuContentState extends State<_MenuContent> {
                     }),
                 ]),
               ],
-              if ((all || menu == PlayerMenu.picture) && p.ready && p.line != '仅音频') ...[
+              if ((all || menu == PlayerMenu.picture) && p.ready && !p.audioOnly) ...[
                 if (all) heading(PlayerMenu.picture),
                 choices([
                   for (final fit in PictureFit.values)
@@ -352,7 +354,7 @@ class _MenuContentState extends State<_MenuContent> {
                 const SizedBox(height: 12),
                 const Divider(color: Colors.white12, height: 1),
                 if (p.ready) const _VolumeSlider(),
-                if (!p.live && !p.local)
+                if (!p.live && !p.local && !p.audioOnly)
                   SwitchListTile(
                     secondary: const Icon(Icons.subtitles_outlined),
                     title: Text(context.l10n.showBullets),

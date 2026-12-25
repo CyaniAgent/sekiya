@@ -56,6 +56,7 @@ class MpvEngine implements PlaybackEngine {
   MpvEngine(
     this.source, {
     required this.live,
+    required this.audioOnly,
     this.prefetch = false,
     required this.bufferMiB,
     required this.timeoutSeconds,
@@ -65,12 +66,12 @@ class MpvEngine implements PlaybackEngine {
   VideoBuffer? _buffer;
   int get deliveredBytes => _buffer?.deliveredBytes ?? 0;
   final Uri source;
-  final bool live;
+  final bool live, audioOnly;
   final _state = ValueNotifier(const VideoPlayerValue(duration: Duration.zero));
   final _subscriptions = <StreamSubscription<Object?>>[];
   final _ready = Completer<void>();
   late final mpv.Player _player;
-  late final mk.VideoController _video;
+  late final mk.VideoController? _video;
   bool _closed = false, _started = false, _requestedPlay = false;
   Timer? _fault;
   Duration _lastPosition = Duration.zero, _lastBuffer = Duration.zero;
@@ -92,7 +93,7 @@ class MpvEngine implements PlaybackEngine {
       ),
     );
     _started = true;
-    _video = mk.VideoController(_player);
+    _video = audioOnly ? null : mk.VideoController(_player);
     final events = _player.stream;
     for (final stream in <Stream<Object?>>[
       events.duration,
@@ -192,7 +193,7 @@ class MpvEngine implements PlaybackEngine {
   }
 
   @override
-  Future<void> get firstFrame => _video.waitUntilFirstFrameRendered;
+  Future<void> get firstFrame => _video?.waitUntilFirstFrameRendered ?? Future<void>.value();
   Future<Uint8List?> captureFrame() async {
     // MPV supplies the original pixels. Preserve the clockwise display
     // rotation in JPEG metadata without re-encoding the frame.
@@ -209,15 +210,17 @@ class MpvEngine implements PlaybackEngine {
   }
 
   @override
-  Widget view() => mk.Video(
-    key: ObjectKey(_video),
-    controller: _video,
-    controls: null,
-    wakelock: false,
-    pauseUponEnteringBackgroundMode:
-        defaultTargetPlatform != TargetPlatform.android &&
-        defaultTargetPlatform != TargetPlatform.windows,
-  );
+  Widget view() => _video == null
+      ? const SizedBox.shrink()
+      : mk.Video(
+          key: ObjectKey(_video),
+          controller: _video,
+          controls: null,
+          wakelock: false,
+          pauseUponEnteringBackgroundMode:
+              defaultTargetPlatform != TargetPlatform.android &&
+              defaultTargetPlatform != TargetPlatform.windows,
+        );
   @override
   Future<void> play() {
     _requestedPlay = true;

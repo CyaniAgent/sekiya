@@ -178,9 +178,12 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     _show();
   }
 
+  bool get _canHide =>
+      _visible && _hideDelay != 0 && _playback.playing && !_playback.audioOnly && !_interacting;
+
   void _hideLater() {
     _timer?.cancel();
-    if (!_visible || _hideDelay == 0 || !_playback.playing || _interacting) return;
+    if (!_canHide) return;
     _timer = Timer(Duration(seconds: _hideDelay), _hideNow);
   }
 
@@ -221,7 +224,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
 
   void _hideNow() {
     _hideLater();
-    if (!mounted || !_visible || !_playback.playing || _hideDelay == 0 || _interacting) return;
+    if (!mounted || !_canHide) return;
     _timer?.cancel();
     setState(() {
       _visible = false;
@@ -472,7 +475,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
     );
     final colors = Theme.of(context).colorScheme;
     final accent = colors.brightness == Brightness.dark ? colors.primary : colors.inversePrimary;
-    final show = _visible || !p.playing;
+    final show = _visible || !p.playing || p.audioOnly;
     final hidden = !show || _locked;
     final surface = Focus(
       focusNode: _focus,
@@ -547,7 +550,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
                           !_locked &&
                           height >= 210 &&
                           prefs.on(Option.fullscreenCapture) &&
-                          p.line != '仅音频' &&
+                          !p.audioOnly &&
                           p.firstFrameReady &&
                           p.controller is MpvEngine)
                         _sideButton(

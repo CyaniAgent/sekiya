@@ -49,7 +49,7 @@ class PlayerFullscreen {
     }
     final key = _player.item?.key;
     final size = _player.controller?.value.size;
-    if (_player.line == '仅音频' || _player.error != null) {
+    if (_player.audioOnly || _player.error != null) {
       _orient(null);
     } else if (_player.ready && size != null && size.isFinite && !size.isEmpty) {
       _orient(size.width == size.height ? null : size.width > size.height);

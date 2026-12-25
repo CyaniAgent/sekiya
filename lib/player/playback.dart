@@ -137,6 +137,15 @@ class Playback extends ChangeNotifier {
   }
 
   String line = '';
+  String? _lastVideoLine;
+  bool get audioOnly => item != null && !live && line == Playable.audioSource;
+  String? get listenTarget {
+    final sources = details?.sources;
+    if (live || sources == null || !sources.containsKey(Playable.audioSource)) return null;
+    if (!audioOnly) return Playable.audioSource;
+    return sources.containsKey(_lastVideoLine) ? _lastVideoLine : alternateLine;
+  }
+
   bool loading = false, mini = false, _liked = false, favorited = false;
   final _pendingFavorites = <(Shelf, String)>{};
   bool get liking => item != null && _shelf.liking(item!);
@@ -161,10 +170,11 @@ class Playback extends ChangeNotifier {
       !_suspended &&
       shouldMinimize(prefs.back, playing: playing, ready: ready, tv: prefs.tv);
   bool get local => line == '离线缓存';
-  String? get alternateLine =>
-      details?.sources.keys.where((name) => name != line && name != '仅音频').firstOrNull;
+  String? get alternateLine => details?.sources.keys
+      .where((name) => name != line && name != Playable.audioSource)
+      .firstOrNull;
   int _generation = 0, _attempts = 0;
-  bool _closed = false, _awake = false;
+  bool _closed = false, _wasPlaying = false;
   Timer? _progress, _reconnect, _stall;
   bool _wantPlay = false;
   bool get wantsPlayback => _wantPlay && item != null;
@@ -214,7 +224,7 @@ class Playback extends ChangeNotifier {
     error = null;
     _changed();
     try {
-      if (!live && !local && bullets.isEmpty) unawaited(_loadBullets(n, entry.id));
+      if (!live && !local && !audioOnly && bullets.isEmpty) unawaited(_loadBullets(n, entry.id));
       await _activate(n, line, resume: _checkpoint, volume: _volume, speed: _speed);
       if (_current(n) && error != null && !local) {
         await start(entry, refresh: true);
@@ -247,6 +257,7 @@ class Playback extends ChangeNotifier {
     _wantPlay = shouldPlay && _allowPlayback;
     _checkpoint = resumeAt;
     if (!retry) {
+      _lastVideoLine = null;
       _volume = _audibleVolume = 1;
       _speed = prefs.value(Choice.speed) / 100;
     }
@@ -270,7 +281,6 @@ class Playback extends ChangeNotifier {
       details = data;
       _liked = data.liked;
       favorited = data.favorited;
-      if (!live) unawaited(_loadBullets(n, data.item.id));
       if (data.sources.isEmpty) {
         error = live && !data.item.online ? '主播暂未开播' : '没有可用的播放地址';
         return;
@@ -280,12 +290,13 @@ class Playback extends ChangeNotifier {
       final first = preferred != null && data.sources.containsKey(preferred)
           ? preferred
           : data.sources.keys.first;
+      if (!live && first != Playable.audioSource) unawaited(_loadBullets(n, data.item.id));
       await _activate(n, first, resume: resume, volume: _volume, speed: _speed);
       // A paused player also needs a valid source. Retry a single video
       // address from fresh details without turning autoplay back on.
       if (!_current(n) ||
           error == null ||
-          first == '仅音频' ||
+          first == Playable.audioSource ||
           (live && !prefs.on(Option.autoReconnect))) {
         return;
       }
@@ -294,7 +305,7 @@ class Playback extends ChangeNotifier {
         final fresh = await _library.resolve(entry, private: true);
         if (!_current(n)) return;
         details = fresh;
-        backup = fresh.sources.keys.where((key) => key != '仅音频').firstOrNull;
+        backup = fresh.sources.keys.where((key) => key != Playable.audioSource).firstOrNull;
       }
       if (backup == null) return;
       _release(save: false);
@@ -354,7 +365,7 @@ class Playback extends ChangeNotifier {
   }
 
   Future<void> changeLine(String name) async {
-    if (_suspended || loading || !(details?.sources.containsKey(name) ?? false)) return;
+    if (_closed || _suspended || loading || !(details?.sources.containsKey(name) ?? false)) return;
     final resume = position;
     final oldVolume = _volume;
     final oldRate = _speed;
@@ -362,7 +373,9 @@ class Playback extends ChangeNotifier {
     notice = null;
     final n = ++_generation;
     _release();
-    if (!live && !local && bullets.isEmpty) unawaited(_loadBullets(n, item!.id));
+    if (!live && !local && name != Playable.audioSource && bullets.isEmpty) {
+      unawaited(_loadBullets(n, item!.id));
+    }
     loading = true;
     error = null;
     _changed();
@@ -401,6 +414,7 @@ class Playback extends ChangeNotifier {
     double? speed,
   }) async {
     line = name;
+    if (!audioOnly && !live && !local) _lastVideoLine = name;
     _checkpoint = resume;
     try {
       var uri = details!.sources[name];
@@ -421,12 +435,13 @@ class Playback extends ChangeNotifier {
           ? MpvEngine(
               uri ?? await downloads.fileUri(item!),
               live: live,
+              audioOnly: audioOnly,
               bufferMiB: prefs.value(live ? Choice.mpvLiveBuffer : Choice.mpvVodBuffer),
               timeoutSeconds: prefs.value(Choice.mpvNetworkTimeout),
               prefetch:
                   !live &&
                   uri != null &&
-                  name != '仅音频' &&
+                  !audioOnly &&
                   !uri.path.toLowerCase().endsWith('.m3u8') &&
                   prefs.on(Option.videoBuffer),
             )
@@ -455,7 +470,7 @@ class Playback extends ChangeNotifier {
         },
       );
       if (!_current(n)) return;
-      unawaited(_firstFrame(next));
+      if (!audioOnly) unawaited(_firstFrame(next));
       if (volume != null && volume != 1) {
         await next.setVolume(volume);
         if (!_current(n)) return;
@@ -498,7 +513,7 @@ class Playback extends ChangeNotifier {
     try {
       await engine.firstFrame.timeout(const Duration(seconds: 4));
     } catch (_) {
-      // Audio-only lines and some renderers never send a video frame.
+      // Some renderers never send a frame notification.
       if (controller == engine) debugPrint('未收到视频首帧通知，回退到播放状态');
     }
     if (controller != engine || _closed) return;
@@ -541,11 +556,11 @@ class Playback extends ChangeNotifier {
       }
       if (v.isPlaying && error == '视频播放中断') error = null;
     }
-    final awake = v.isPlaying && !v.hasError && !v.isCompleted;
-    if (_awake != awake) {
-      _awake = awake;
-      unawaited(_wake(awake));
-      if (!awake) _save();
+    final active = v.isPlaying && !v.hasError && !v.isCompleted;
+    if (_wasPlaying != active) {
+      _wasPlaying = active;
+      if (!audioOnly) unawaited(_wake(active));
+      if (!active) _save();
     }
     // Limit the publication rate of native progress/buffer events.
     final tick = (
@@ -600,7 +615,7 @@ class Playback extends ChangeNotifier {
     final attempt = ++_attempts;
     final n = ++_generation;
     final previous = line;
-    final backup = previous == '仅音频' ? null : alternateLine;
+    final backup = audioOnly ? null : alternateLine;
     _release(save: false);
     loading = true;
     error = notice = null;
@@ -620,7 +635,7 @@ class Playback extends ChangeNotifier {
           details = fresh;
           target = fresh.sources.containsKey(previous)
               ? previous
-              : previous == '仅音频'
+              : previous == Playable.audioSource
               ? null
               : alternateLine;
         }
@@ -628,7 +643,7 @@ class Playback extends ChangeNotifier {
           error = '没有可用的播放地址';
           return;
         }
-        if (bullets.isEmpty) unawaited(_loadBullets(n, entry.id));
+        if (target != Playable.audioSource && bullets.isEmpty) unawaited(_loadBullets(n, entry.id));
         await _activate(n, target, resume: _checkpoint, volume: _volume, speed: _speed);
         if (_current(n) && error == null && previous != target) notice = '已切换至$target';
       } catch (_) {
@@ -842,9 +857,9 @@ class Playback extends ChangeNotifier {
     controller = null;
     old?.removeListener(_observe);
     if (old != null) unawaited(old.dispose());
-    if (_awake) {
-      _awake = false;
-      unawaited(_wake(false));
+    if (_wasPlaying) {
+      _wasPlaying = false;
+      if (!audioOnly) unawaited(_wake(false));
     }
   }
 
