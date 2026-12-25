@@ -102,7 +102,10 @@ class _MiniPlayerState extends State<MiniPlayer> {
                 borderRadius: BorderRadius.circular(16),
                 clipBehavior: Clip.antiAlias,
                 child: GestureDetector(
-                  onTap: tap ? restore : playback.toggle,
+                  onTap: context.touchAction(
+                    tap ? restore : playback.toggle,
+                    tap ? TouchStrength.light : TouchStrength.medium,
+                  ),
                   onPanStart: (_) => setState(() => _snapping = false),
                   onPanUpdate: (event) => setState(() => _offset = Offset(x, y) + event.delta),
                   onPanEnd: prefs.on(Option.snapMini)
@@ -123,7 +126,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                             backgroundColor: Colors.black54,
                             foregroundColor: Colors.white,
                           ),
-                          onPressed: playback.stop,
+                          onPressed: context.touchAction(playback.stop, TouchStrength.medium),
                           icon: const Icon(Icons.close_rounded, size: 18),
                         ),
                       ),
@@ -137,7 +140,10 @@ class _MiniPlayerState extends State<MiniPlayer> {
                             backgroundColor: Colors.black54,
                             foregroundColor: Colors.white,
                           ),
-                          onPressed: tap ? playback.toggle : restore,
+                          onPressed: context.touchAction(
+                            tap ? playback.toggle : restore,
+                            tap ? TouchStrength.medium : TouchStrength.light,
+                          ),
                           icon: Icon(
                             tap
                                 ? (playback.playing ? Icons.pause : Icons.play_arrow)

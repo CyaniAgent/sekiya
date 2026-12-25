@@ -185,7 +185,7 @@ class _FoldedBar extends StatelessWidget {
       height: kToolbarHeight,
       child: Row(
         children: [
-          BackButton(onPressed: context.touchAction(onBack)),
+          BackButton(onPressed: onBack),
           Expanded(
             child: Center(
               child: TextButton.icon(

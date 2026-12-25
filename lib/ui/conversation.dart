@@ -439,6 +439,7 @@ class _ThreadState extends State<_Thread> with InputPanels<_Thread> {
         _accounts.busy(Site.main)) {
       return;
     }
+    context.touch(TouchStrength.medium);
     final quote = _quote;
     final text = quote == null ? body : MessageQuote.write(quote.id, quote.text, body);
     final avatar = context.read<Accounts>().profile(Site.main)?.avatar ?? '';
@@ -630,10 +631,7 @@ class _ThreadState extends State<_Thread> with InputPanels<_Thread> {
                 valueListenable: _field,
                 builder: (context, value, _) => IconButton.filled(
                   tooltip: context.l10n.sendMessage,
-                  onPressed: context.touchAction(
-                    locked || value.text.trim().isEmpty ? null : _send,
-                    TouchStrength.medium,
-                  ),
+                  onPressed: locked || value.text.trim().isEmpty ? null : _send,
                   icon: _sending
                       ? const SizedBox.square(
                           dimension: 18,

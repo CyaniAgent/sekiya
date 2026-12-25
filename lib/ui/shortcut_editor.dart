@@ -6,6 +6,7 @@ import '../data/preferences.dart';
 import '../l10n/strings.dart';
 import '../domain/content.dart';
 import 'main_navigation.dart';
+import 'motion.dart';
 import 'settings_preview.dart';
 
 typedef ShortcutLabel = ({String title, IconData icon});
@@ -148,6 +149,9 @@ class _ShortcutEditorState<T extends Object> extends State<ShortcutEditor<T>> {
   }
 
   void _change(List<T> next, T? id, _Edit action) {
+    context.touch(
+      next.length == widget.items.length ? TouchStrength.selection : TouchStrength.light,
+    );
     widget.onChanged(next);
     if (!widget.autofocus || id == null) return;
     // When a row changes section or reaches an end, its old button disappears

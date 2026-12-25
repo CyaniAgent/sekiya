@@ -77,7 +77,7 @@ class _ShellState extends State<Shell> {
   void _select(int i) {
     final prefs = context.read<Preferences>();
     if (!prefs.order.contains(i)) return;
-    prefs.feedback();
+    prefs.feedback(selected == i ? TouchStrength.selection : TouchStrength.light);
     if (selected != i) {
       prefs.rememberDestination(i);
     } else if (!prefs.tv && i < _retaps.length && prefs.value(Choice.retapAction) != 0) {

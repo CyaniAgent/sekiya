@@ -6,6 +6,8 @@ import 'package:sekiya/data/preferences.dart';
 import 'package:sekiya/ui/cards.dart';
 import 'package:sekiya/ui/browse.dart';
 import 'package:sekiya/ui/search.dart';
+import 'package:sekiya/ui/core.dart';
+import 'package:sekiya/ui/motion.dart';
 import 'package:sekiya/ui/shell.dart';
 import 'package:sekiya/player/watch.dart';
 
@@ -70,11 +72,15 @@ void main() {
     final following = find.descendant(of: tabs, matching: find.text('关注'));
     await t.tap(following);
     await t.pumpAndSettle();
-    expect(feedback, List.filled(2, 'HapticFeedbackType.selectionClick'));
+    expect(feedback, ['HapticFeedbackType.lightImpact', 'HapticFeedbackType.selectionClick']);
     await t.fling(find.byType(TabBarView), const Offset(-290, 0), 600);
     await t.pumpAndSettle();
     expect(find.text('动态标题'), findsOneWidget);
-    expect(feedback, List.filled(3, 'HapticFeedbackType.selectionClick'));
+    expect(feedback, [
+      'HapticFeedbackType.lightImpact',
+      'HapticFeedbackType.selectionClick',
+      'HapticFeedbackType.selectionClick',
+    ]);
     await t.longPress(find.text('动态标题'));
     await t.pumpAndSettle();
     expect(feedback.last, 'HapticFeedbackType.mediumImpact');
@@ -87,6 +93,34 @@ void main() {
     await t.pumpAndSettle();
     expect(feedback, hasLength(4));
   });
+
+  for (final tv in [false, true]) {
+    testWidgets('连续关闭多层页面只有一次返回触感，电视所有档位静默 tv=$tv', (t) async {
+      await mountApp(t, tv: tv);
+      final shell = t.element(find.byType(Shell));
+      final events = <Object?>[];
+      final messenger = t.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'HapticFeedback.vibrate') events.add(call.arguments);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      if (tv) {
+        for (final strength in TouchStrength.values) {
+          shell.touch(strength);
+        }
+      }
+      openPage<void>(shell, const Scaffold(body: Text('第一层')));
+      await t.pumpAndSettle();
+      final next = t.element(find.text('第一层'));
+      openPage<void>(next, const Scaffold(body: Text('第二层')));
+      await t.pumpAndSettle();
+      Navigator.of(t.element(find.text('第二层'))).popUntil((route) => route.isFirst);
+      await t.pumpAndSettle();
+      expect(find.byType(Shell), findsOneWidget);
+      expect(events, tv ? isEmpty : ['HapticFeedbackType.selectionClick']);
+    });
+  }
 
   testWidgets('动态卡片长按打开操作底页，关闭后根页面返回首页', (t) async {
     await mountApp(t);

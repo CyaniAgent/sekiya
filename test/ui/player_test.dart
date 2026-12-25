@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:sekiya/data/accounts.dart';
 import 'package:sekiya/data/preferences.dart';
 import 'package:sekiya/domain/content.dart';
+import 'package:sekiya/l10n/strings.dart';
 import 'package:sekiya/player/controls.dart';
 import 'package:sekiya/player/playback.dart';
 import 'package:sekiya/player/surface.dart';
@@ -41,6 +42,47 @@ void main() {
     await tap(t, find.byTooltip('播放选项'));
     final sheet = t.widget<Material>(find.byKey(const ValueKey('player-bottom-sheet')));
     expect(sheet.color!.a, 1);
+  });
+
+  testWidgets('播放暂停、进度落点和返回各只反馈一次，取消和关闭不振动', (t) async {
+    await mountApp(t);
+    final prefs = t.element(find.byType(Shell)).read<Preferences>();
+    final events = <Object?>[];
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') events.add(call.arguments);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await tap(t, find.text('片段 1'));
+    expect(events, ['HapticFeedbackType.lightImpact']);
+    events.clear();
+    await tap(t, find.byTooltip('暂停'));
+    await tap(t, find.byTooltip(t.element(find.byType(PlayerSurface)).l10n.resume));
+    expect(events, List.filled(2, 'HapticFeedbackType.mediumImpact'));
+    events.clear();
+    final track = find.byKey(const ValueKey('player-timeline'));
+    final drag = await t.startGesture(t.getCenter(track));
+    await drag.moveBy(const Offset(65, 0));
+    await t.pump();
+    expect(events, isEmpty);
+    await drag.cancel();
+    await t.pumpAndSettle();
+    expect(events, isEmpty);
+    await t.drag(track, const Offset(80, 0));
+    await t.pumpAndSettle();
+    expect(events, ['HapticFeedbackType.selectionClick']);
+    events.clear();
+    prefs.toggle(Option.haptics, false);
+    await t.pumpAndSettle();
+    await tap(t, find.byTooltip('暂停'));
+    await tap(t, track);
+    expect(events, isEmpty);
+    prefs.toggle(Option.haptics, true);
+    await t.pumpAndSettle();
+    await tap(t, find.byTooltip('返回'));
+    expect(events, ['HapticFeedbackType.selectionClick']);
   });
 
   testWidgets('简介默认收起，标题和播放量共用展开区域，箭头反映状态', (t) async {

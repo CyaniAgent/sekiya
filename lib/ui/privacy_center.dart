@@ -9,6 +9,7 @@ import 'community.dart';
 import 'core.dart';
 import 'document_page.dart';
 import 'local_page.dart';
+import 'motion.dart';
 import 'profile_editor.dart';
 
 class PrivacyCenter extends StatelessWidget {
@@ -48,7 +49,7 @@ class PrivacyCenter extends StatelessWidget {
       leading: Icon(icon),
       title: Text(title),
       trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: () => openPage<void>(context, target),
+      onTap: context.touchAction(() => openPage<void>(context, target)),
     );
     Widget clear({required bool history}) {
       final enabled = history ? shelf.history.isNotEmpty : shelf.queries.isNotEmpty;
@@ -125,7 +126,13 @@ class PrivacyCenter extends StatelessWidget {
                       title: Text(l.privateMode),
                       subtitle: Text(l.privateModeHelp),
                       value: prefs.on(Option.privateMode),
-                      onChanged: (v) => prefs.toggle(Option.privateMode, v),
+                      secondary: Icon(
+                        prefs.on(Option.privateMode) ? Icons.shield_rounded : Icons.shield_outlined,
+                      ),
+                      onChanged: context.touchChange(
+                        (v) => prefs.toggle(Option.privateMode, v),
+                        TouchStrength.light,
+                      ),
                     ),
                     clear(history: true),
                     clear(history: false),
@@ -151,7 +158,9 @@ class PrivacyCenter extends StatelessWidget {
                       ListTile(
                         leading: const Icon(Icons.edit_outlined),
                         title: Text(l.editProfile),
-                        onTap: () => openPage<bool>(context, const ProfileEditor()),
+                        onTap: context.touchAction(
+                          () => openPage<bool>(context, const ProfileEditor()),
+                        ),
                       ),
                   ]),
                 ],

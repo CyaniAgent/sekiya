@@ -45,12 +45,13 @@ extension _SurfaceGestures on _PlayerSurfaceState {
                   widget.onFull();
                   return;
                 }
-                prefs.feedback();
                 if (prefs.on(Option.doubleTapSeek) &&
                     !p.live &&
                     (_tapFraction < .35 || _tapFraction > .65)) {
+                  prefs.feedback(TouchStrength.light);
                   _skip(_tapFraction < .35 ? -1 : 1);
                 } else {
+                  prefs.feedback(TouchStrength.medium);
                   _toggle();
                 }
               }

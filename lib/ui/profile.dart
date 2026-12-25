@@ -47,6 +47,7 @@ class ProfilePage extends StatelessWidget {
           ProfileShortcut.studio => const StudioPage(),
         }),
         active: true,
+        strength: TouchStrength.light,
       );
     }
 
@@ -94,6 +95,7 @@ class ProfilePage extends StatelessWidget {
         onTap: busy
             ? null
             : () async {
+                context.touch(TouchStrength.light);
                 if (user == null) {
                   await signIn(context);
                 } else {
@@ -135,9 +137,12 @@ class ProfilePage extends StatelessWidget {
               tooltip: Theme.of(context).brightness == Brightness.dark
                   ? context.l10n.switchLight
                   : context.l10n.switchDark,
-              onPressed: () => prefs.select(
-                Choice.theme,
-                Theme.of(context).brightness == Brightness.dark ? 1 : 2,
+              onPressed: context.touchAction(
+                () => prefs.select(
+                  Choice.theme,
+                  Theme.of(context).brightness == Brightness.dark ? 1 : 2,
+                ),
+                TouchStrength.selection,
               ),
               icon: Icon(
                 Theme.of(context).brightness == Brightness.dark
@@ -147,7 +152,7 @@ class ProfilePage extends StatelessWidget {
             ),
           IconButton(
             tooltip: context.l10n.settings,
-            onPressed: () => open(const SettingsPage()),
+            onPressed: context.touchAction(() => open(const SettingsPage())),
             icon: const Icon(Icons.settings_outlined),
           ),
         ],
@@ -220,7 +225,7 @@ class ProfilePage extends StatelessWidget {
               leading: Icon(Icons.video_library_outlined, color: colors.onSurfaceVariant),
               title: Text(context.l10n.studio),
               trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => open(const StudioPage()),
+              onTap: context.touchAction(() => open(const StudioPage())),
             ),
           )
         : null;
@@ -296,7 +301,7 @@ class _Preview extends StatelessWidget {
         ListTile(
           title: Text(title, style: theme.textTheme.titleSmall),
           trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => openPage<void>(context, destination),
+          onTap: context.touchAction(() => openPage<void>(context, destination)),
         ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -310,7 +315,9 @@ class _Preview extends StatelessWidget {
                   width: width,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(12),
-                    onTap: () => openEntry(context, entry, tag: origin(context, entry.key)),
+                    onTap: context.touchAction(
+                      () => openEntry(context, entry, tag: origin(context, entry.key)),
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.all(4),
                       child: Column(

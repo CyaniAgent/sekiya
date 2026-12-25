@@ -259,7 +259,10 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
 
   void _endSeek(Duration? position) {
     if (!_seeking) return;
-    if (position != null) unawaited(_playback.seek(position));
+    if (position != null) {
+      _preferences.feedback();
+      unawaited(_playback.seek(position));
+    }
     // The next hover preview must come from a fresh entry, not the just-used drag target.
     _awaitTimelineReentry = _pointerOnTimeline;
     setState(() {
@@ -351,7 +354,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
 
   void _hold(bool active) {
     if (_holding == active) return;
-    if (active) _preferences.feedback();
+    if (active) _preferences.feedback(TouchStrength.medium);
     setState(() => _holding = active);
     unawaited(_playback.holdSpeed(active));
     _show();

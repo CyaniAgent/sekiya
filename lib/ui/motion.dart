@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -51,8 +52,11 @@ extension TouchFeedback on BuildContext {
           action();
         };
 
-  ValueChanged<T> touchChange<T>(ValueChanged<T> action) => (value) {
-    touch();
+  ValueChanged<T> touchChange<T>(
+    ValueChanged<T> action, [
+    TouchStrength strength = TouchStrength.selection,
+  ]) => (value) {
+    touch(strength);
     action(value);
   };
 }
@@ -100,6 +104,9 @@ class _TouchTabPagesState extends State<TouchTabPages> {
   );
 }
 
+// Navigator.popUntil can pop several ContentRoutes for a single press.
+final _pendingPop = Expando<bool>();
+
 /// Leave gesture recognition and the system's back preview to the Material route.
 class ContentRoute<T> extends MaterialPageRoute<T> {
   ContentRoute(
@@ -127,7 +134,11 @@ class ContentRoute<T> extends MaterialPageRoute<T> {
   bool didPop(T? result) {
     final interactive = popGestureInProgress;
     final popped = super.didPop(result);
-    if (popped && !interactive) _prefs.feedback();
+    if (popped && !interactive && _pendingPop[_prefs] != true) {
+      _pendingPop[_prefs] = true;
+      _prefs.feedback();
+      scheduleMicrotask(() => _pendingPop[_prefs] = null);
+    }
     return popped;
   }
 

@@ -121,6 +121,9 @@ class _LiveChatPanelState extends State<LiveChatPanel>
   Future<void> _send() async {
     if (_inserting || context.read<Accounts>().busy(Site.live)) return;
     final draft = _input.text;
+    if (_chat.canSend && draft.trim().isNotEmpty && draft.trim().length <= LiveChat.limit) {
+      context.touch(TouchStrength.medium);
+    }
     if (!await _chat.send(draft, reply: _reply) || !mounted) return;
     if (_input.text == draft) _input.clear();
     setState(() => _reply = null);
@@ -321,7 +324,9 @@ class _LiveChatPanelState extends State<LiveChatPanel>
                 ),
                 IconButton(
                   tooltip: l.cancelQuote,
-                  onPressed: _chat.sending ? null : () => setState(() => _reply = null),
+                  onPressed: context.touchAction(
+                    _chat.sending ? null : () => setState(() => _reply = null),
+                  ),
                   icon: const Icon(Icons.close_rounded, size: 18),
                 ),
               ],
@@ -490,7 +495,7 @@ class _CommentRow extends StatelessWidget {
             if (reply != null)
               IconButton(
                 tooltip: l.reply,
-                onPressed: reply,
+                onPressed: context.touchAction(reply),
                 icon: const Icon(Icons.reply_rounded, size: 19),
               ),
           ],

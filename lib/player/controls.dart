@@ -26,6 +26,7 @@ class PlayerControlButton extends StatelessWidget {
     required this.onPressed,
     this.iconSize = 23,
     this.focusNode,
+    this.strength = TouchStrength.light,
     super.key,
   });
 
@@ -34,6 +35,8 @@ class PlayerControlButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final double iconSize;
   final FocusNode? focusNode;
+  // A route pop already provides its own feedback.
+  final TouchStrength? strength;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +44,7 @@ class PlayerControlButton extends StatelessWidget {
     final size = tv ? 56.0 : 44.0;
     return IconButton(
       tooltip: label,
-      onPressed: context.touchAction(onPressed),
+      onPressed: strength == null ? onPressed : context.touchAction(onPressed, strength!),
       focusNode: focusNode,
       iconSize: tv ? iconSize + 5 : iconSize,
       style:

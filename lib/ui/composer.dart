@@ -171,10 +171,12 @@ class _ComposerState extends State<_Composer> with InputPanels<_Composer> {
           if (mounted) setState(() => _error = context.l10n.videoSwitched);
           return;
         }
+        context.touch(TouchStrength.medium);
         await api.sendBullet(item.id, body, position, mode: _mode, color: _color);
         playback.echoBullet(item, body, position, _mode, _color);
       } else {
         final parent = widget.reply == null ? 0 : int.parse(widget.reply!.id);
+        context.touch(TouchStrength.medium);
         await api.comment(item, body, parent: parent);
       }
       _shelf.setDraft(_key, '');
@@ -207,7 +209,9 @@ class _ComposerState extends State<_Composer> with InputPanels<_Composer> {
                 label: Text(label),
                 showCheckmark: false,
                 selected: _mode == value,
-                onSelected: _sending ? null : (_) => setState(() => _mode = value),
+                onSelected: _sending
+                    ? null
+                    : context.touchChange((_) => setState(() => _mode = value)),
               ),
           ],
         ),
@@ -220,7 +224,10 @@ class _ComposerState extends State<_Composer> with InputPanels<_Composer> {
                 IconButton(
                   isSelected: _color == entry.key,
                   tooltip: entry.value,
-                  onPressed: _sending ? null : () => setState(() => _color = entry.key),
+                  onPressed: context.touchAction(
+                    _sending ? null : () => setState(() => _color = entry.key),
+                    TouchStrength.selection,
+                  ),
                   icon: Container(
                     width: 28,
                     height: 28,
@@ -288,7 +295,9 @@ class _ComposerState extends State<_Composer> with InputPanels<_Composer> {
                           if (!_sending) const ContentRulesIcon(),
                           IconButton(
                             tooltip: context.l10n.close,
-                            onPressed: _sending ? null : () => Navigator.pop(context),
+                            onPressed: context.touchAction(
+                              _sending ? null : () => Navigator.pop(context),
+                            ),
                             icon: const Icon(Icons.close_rounded, size: 20),
                           ),
                         ],

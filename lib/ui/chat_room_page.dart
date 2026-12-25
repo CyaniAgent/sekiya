@@ -150,7 +150,9 @@ class _ChatRoomPageState extends State<ChatRoomPage>
   void _send() {
     if (!_room.canSend || _inserting || context.read<Accounts>().busy(Site.main)) return;
     _sent = _input.text;
-    if (_room.send(_input.text, replyTo: _quote?.id) && !panelOpen) panelFocus.requestFocus();
+    if (!_room.send(_input.text, replyTo: _quote?.id)) return;
+    context.touch(TouchStrength.medium);
+    if (!panelOpen) panelFocus.requestFocus();
   }
 
   @override
@@ -197,7 +199,7 @@ class _ChatRoomPageState extends State<ChatRoomPage>
               ListTile(
                 leading: Icon(icon),
                 title: Text(label),
-                onTap: () => Navigator.pop(ctx, value),
+                onTap: ctx.touchAction(() => Navigator.pop(ctx, value), TouchStrength.selection),
               ),
           ],
         ),
@@ -267,7 +269,7 @@ class _ChatRoomPageState extends State<ChatRoomPage>
                       autofocus: prefs.tv && id == Option.chatPinned,
                       title: Text(title),
                       value: prefs.on(id),
-                      onChanged: (v) => prefs.toggle(id, v),
+                      onChanged: ctx.touchChange((v) => prefs.toggle(id, v), TouchStrength.light),
                     ),
                   const Divider(),
                   ListTile(
@@ -362,7 +364,7 @@ class _ChatRoomPageState extends State<ChatRoomPage>
           ),
         IconButton(
           tooltip: l.chatOptions,
-          onPressed: _options,
+          onPressed: context.touchAction(_options),
           icon: const Icon(Icons.tune_rounded),
         ),
       ],
@@ -461,7 +463,9 @@ class _ChatRoomPageState extends State<ChatRoomPage>
                   ),
                 ),
                 IconButton(
-                  onPressed: _room.sending ? null : () => setState(() => _quote = null),
+                  onPressed: context.touchAction(
+                    _room.sending ? null : () => setState(() => _quote = null),
+                  ),
                   tooltip: l.cancelQuote,
                   icon: const Icon(Icons.close_rounded, size: 18),
                 ),
@@ -688,8 +692,9 @@ class _Bubble extends StatelessWidget {
             borderRadius: BorderRadius.circular(compact ? 12 : 18),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: onTap,
-              onLongPress: onTap,
+              enableFeedback: false,
+              onTap: context.touchAction(onTap),
+              onLongPress: context.touchAction(onTap, TouchStrength.medium),
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 14, vertical: compact ? 5 : 10),
                 child: Column(
@@ -714,7 +719,7 @@ class _Bubble extends StatelessWidget {
                       onReply: onReply,
                       onRecall: onDelete,
                       child: GestureDetector(
-                        onTap: onTap,
+                        onTap: context.touchAction(onTap),
                         child: BodyText(
                           row.text,
                           chat: true,

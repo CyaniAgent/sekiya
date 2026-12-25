@@ -293,7 +293,7 @@ class _VideoTileState extends State<VideoTile> {
             right: 0,
             bottom: 0,
             child: widget.removeSaved == null
-                ? _MoreButton(onPressed: () => _menu(context, item))
+                ? _MoreButton(onPressed: () => _menu(context, item, TouchStrength.light))
                 : IconButton(
                     tooltip: context.l10n.remove,
                     alignment: Alignment.bottomRight,
@@ -308,8 +308,8 @@ class _VideoTileState extends State<VideoTile> {
     );
   }
 
-  void _menu(BuildContext context, Entry item) {
-    context.touch(TouchStrength.medium);
+  void _menu(BuildContext context, Entry item, [TouchStrength strength = TouchStrength.medium]) {
+    context.touch(strength);
     final shelf = context.read<Shelf>();
     final tv = context.read<Preferences>().tv;
     final route = Navigator.of(context).context;
@@ -328,6 +328,7 @@ class _VideoTileState extends State<VideoTile> {
             leading: const Icon(Icons.play_circle_outline),
             title: Text(item.kind == Kind.live ? context.l10n.enterRoom : context.l10n.open),
             onTap: () {
+              ctx.touch();
               Navigator.pop(ctx);
               widget.open(null);
             },
@@ -338,6 +339,7 @@ class _VideoTileState extends State<VideoTile> {
               shelf.contains(item) ? context.l10n.removeSaved : context.l10n.addToWatchLater,
             ),
             onTap: () {
+              ctx.touch();
               Navigator.pop(ctx);
               if (widget.removeSaved case final remove?) {
                 remove();
@@ -351,6 +353,7 @@ class _VideoTileState extends State<VideoTile> {
               leading: const Icon(Icons.share_outlined),
               title: Text(context.l10n.share),
               onTap: () {
+                ctx.touch();
                 Navigator.pop(ctx);
                 if (context.mounted) shareContent(context, link, item.title);
               },
@@ -359,6 +362,7 @@ class _VideoTileState extends State<VideoTile> {
             leading: const Icon(Icons.copy_rounded),
             title: Text(context.l10n.copyTitle),
             onTap: () async {
+              ctx.touch();
               Navigator.pop(ctx);
               await Clipboard.setData(ClipboardData(text: item.title));
               if (safeContext.mounted) toast(safeContext, context.l10n.titleCopied);
@@ -370,6 +374,7 @@ class _VideoTileState extends State<VideoTile> {
               leading: const Icon(Icons.flag_outlined),
               title: Text(context.l10n.reportContent),
               onTap: () {
+                ctx.touch();
                 Navigator.pop(ctx);
                 if (context.mounted) reportContent(context, ReportKind.video, item.id);
               },
@@ -378,6 +383,7 @@ class _VideoTileState extends State<VideoTile> {
               leading: const Icon(Icons.visibility_off_outlined),
               title: Text(context.l10n.blockVideo),
               onTap: () {
+                ctx.touch();
                 Navigator.pop(ctx);
                 block(BlockType.video, value: item.id, label: item.title);
               },
@@ -392,6 +398,7 @@ class _VideoTileState extends State<VideoTile> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 onTap: () {
+                  ctx.touch();
                   Navigator.pop(ctx);
                   block(BlockType.author, value: item.uid, label: item.author);
                 },
@@ -400,6 +407,7 @@ class _VideoTileState extends State<VideoTile> {
               leading: const Icon(Icons.filter_alt_outlined),
               title: Text(context.l10n.blockKeyword),
               onTap: () {
+                ctx.touch();
                 Navigator.pop(ctx);
                 block(BlockType.keyword);
               },

@@ -13,11 +13,14 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
       };
   Widget toggle(Option key, String name, [String? description]) => SwitchListTile(
     title: Text(name),
+    secondary: key == Option.privateMode
+        ? Icon(prefs.on(key) ? Icons.shield_rounded : Icons.shield_outlined)
+        : null,
     subtitle: description == null ? null : Text(description),
     value: prefs.on(key),
     onChanged: (v) {
       prefs.toggle(key, v);
-      prefs.feedback();
+      prefs.feedback(TouchStrength.light);
     },
   );
   Widget choice(Choice key, String name, List<String> labels, {List<int>? keys}) {
@@ -39,6 +42,7 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
       subtitle: Text(active < 0 ? '${prefs.value(key)}' : labels[active]),
       trailing: const Icon(Icons.chevron_right),
       onTap: () async {
+        context.touch(TouchStrength.light);
         final selected = await showDialog<int>(
           context: context,
           builder: (ctx) => SimpleDialog(
@@ -72,17 +76,19 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
         context.l10n.memeCount(glossary.where((w) => !disabled.contains(w.key)).length),
       ),
       trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: () => openPage<void>(
-        context,
-        WordingPage(
-          query:
-              glossary.any(
-                (w) =>
-                    w.meme.toLowerCase().contains(query) ||
-                    w.standard.toLowerCase().contains(query),
-              )
-              ? query
-              : '',
+      onTap: context.touchAction(
+        () => openPage<void>(
+          context,
+          WordingPage(
+            query:
+                glossary.any(
+                  (w) =>
+                      w.meme.toLowerCase().contains(query) ||
+                      w.standard.toLowerCase().contains(query),
+                )
+                ? query
+                : '',
+          ),
         ),
       ),
     );
@@ -306,7 +312,7 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
           leading: const Icon(Icons.waving_hand_outlined),
           title: Text(context.l10n.firstSetup),
           trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => openPage<void>(context, const WelcomePage()),
+          onTap: context.touchAction(() => openPage<void>(context, const WelcomePage())),
         ),
       ]),
       group(context.l10n.themeColors, [
@@ -337,6 +343,7 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
                     foregroundColor: Colors.white,
                   ),
                   onPressed: () {
+                    context.touch();
                     prefs.setSeed(color, index: i);
                   },
                   icon: Icon(
@@ -359,7 +366,7 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
           ListTile(
             title: Text(context.l10n.restorePrevious),
             trailing: const Icon(Icons.restore_rounded),
-            onTap: () => restoreSavedPreferences(context),
+            onTap: context.touchAction(() => restoreSavedPreferences(context)),
           ),
         ]),
     ],
@@ -445,7 +452,9 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
           title: Text(context.l10n.navigationOrder),
           trailing: const Icon(Icons.chevron_right),
           subtitle: Text(prefs.order.map((i) => destinationTitle(context, i)).join('  ·  ')),
-          onTap: () => openPage<void>(context, const ShortcutPage(ShortcutArea.navigation)),
+          onTap: context.touchAction(
+            () => openPage<void>(context, const ShortcutPage(ShortcutArea.navigation)),
+          ),
         ),
         choice(
           Choice.startDestination,
@@ -468,7 +477,7 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
             title: Text(context.l10n.homeChannels),
             subtitle: Text(prefs.channels.map((f) => context.l10n.feed(f)).join(' · ')),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => openPage<void>(context, const ChannelEditor()),
+            onTap: context.touchAction(() => openPage<void>(context, const ChannelEditor())),
           ),
         if (prefs.order.contains(1))
           choice(
@@ -505,7 +514,7 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
             title: Text(area.title(context)),
             subtitle: Text(prefs.tabs(area).map(context.l10n.feed).join(' · ')),
             trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => openPage<void>(context, TabEditor(area)),
+            onTap: context.touchAction(() => openPage<void>(context, TabEditor(area))),
           ),
       ]),
     ],
@@ -622,9 +631,8 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
           toggle(Option.relatedTab, context.l10n.relatedTab, context.l10n.relatedTabHelp),
         if (prefs.tv)
           toggle(Option.tvFullscreen, context.l10n.tvFullscreen)
-        else ...[
+        else
           toggle(Option.foldPaused, context.l10n.collapsePaused, context.l10n.collapsePausedHelp),
-        ],
       ]),
       if (!prefs.tv)
         group(context.l10n.miniPlayer, [
@@ -706,7 +714,9 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
             title: Text(context.l10n.fullscreenShortcuts),
             subtitle: Text(context.l10n.fullscreenShortcutHint),
             trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => openPage<void>(context, const ShortcutPage(ShortcutArea.player)),
+            onTap: context.touchAction(
+              () => openPage<void>(context, const ShortcutPage(ShortcutArea.player)),
+            ),
           ),
         toggle(
           Option.fullscreenClock,
@@ -798,6 +808,7 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
           title: Text(context.l10n.resetSettings),
           subtitle: Text(context.l10n.resetNotice),
           onTap: () async {
+            context.touch(TouchStrength.light);
             if (await confirm(
                   context,
                   context.l10n.resetQuestion,
@@ -851,6 +862,7 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
           ),
           trailing: const Icon(Icons.edit_outlined),
           onTap: () async {
+            context.touch(TouchStrength.light);
             final text = await inputText(context, context.l10n.wordsPrompt, initial: prefs.filter);
             if (text != null && context.mounted) prefs.setFilter(text);
           },
@@ -888,6 +900,7 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
           subtitle: Text(context.l10n.siteBlocksHelp),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () async {
+            context.touch(TouchStrength.light);
             if (await signIn(context) && context.mounted) {
               await openPage<void>(context, const SiteBlocksPage());
             }
@@ -897,7 +910,7 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
           title: Text(context.l10n.videoRules),
           subtitle: Text(context.l10n.localRules(context.watch<Shelf>().rules.count)),
           trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => openPage<void>(context, const VideoRulesPage()),
+          onTap: context.touchAction(() => openPage<void>(context, const VideoRulesPage())),
         ),
       ]),
       group(context.l10n.privacyProtection, [
@@ -905,7 +918,7 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
           title: Text(context.l10n.privacyCenter),
           subtitle: Text(context.l10n.privacyEntryHint),
           trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => openPage<void>(context, const PrivacyCenter()),
+          onTap: context.touchAction(() => openPage<void>(context, const PrivacyCenter())),
         ),
         toggle(Option.privateMode, context.l10n.privateMode, context.l10n.privateModeHelp),
         toggle(Option.blockSensitive, context.l10n.sensitiveFilter),
@@ -924,7 +937,9 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
                       .join(' · '),
           ),
           trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => openPage<void>(context, const ShortcutPage(ShortcutArea.profile)),
+          onTap: context.touchAction(
+            () => openPage<void>(context, const ShortcutPage(ShortcutArea.profile)),
+          ),
         ),
         if (prefs.profileShortcuts.length > 2)
           choice(

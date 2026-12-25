@@ -78,6 +78,7 @@ extension _PlayerBars on _PlayerSurfaceState {
             children: [
               PlayerControlButton(
                 label: context.l10n.back,
+                strength: full ? TouchStrength.light : null,
                 onPressed: widget.onBack,
                 iconSize: 21,
                 child: const Icon(Icons.arrow_back_rounded),
@@ -85,6 +86,7 @@ extension _PlayerBars on _PlayerSurfaceState {
               if (_preferences.on(Option.playerHomeButton) && (!full || large) && width >= 310)
                 PlayerControlButton(
                   label: context.l10n.backHome,
+                  strength: null,
                   onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
                   iconSize: 21,
                   child: const Icon(Icons.home_outlined),
@@ -116,6 +118,7 @@ extension _PlayerBars on _PlayerSurfaceState {
                 ),
                 PlayerControlButton(
                   label: danmaku ? context.l10n.hideBullets : context.l10n.enableBullets,
+                  strength: TouchStrength.selection,
                   onPressed: () => _preferences.toggle(Option.danmaku, !danmaku),
                   iconSize: 21,
                   child: Icon(danmaku ? Icons.subtitles_rounded : Icons.subtitles_off_outlined),
@@ -199,7 +202,7 @@ extension _PlayerBars on _PlayerSurfaceState {
           side: const BorderSide(color: Colors.white24),
         ),
         iconSize: large ? 48 : 38,
-        onPressed: _toggle,
+        onPressed: context.touchAction(_toggle, TouchStrength.medium),
       ),
     );
   }
@@ -386,6 +389,7 @@ extension _PlayerBars on _PlayerSurfaceState {
                 ? context.l10n.replay
                 : context.l10n.play,
             focusNode: _playFocus,
+            strength: TouchStrength.medium,
             onPressed: _toggle,
             iconSize: 23,
             child: ended

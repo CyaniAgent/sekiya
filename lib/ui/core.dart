@@ -62,6 +62,7 @@ class IconAction extends StatelessWidget {
     this.hint,
     this.visual,
     this.onLongPress,
+    this.strength = TouchStrength.selection,
     super.key,
   });
   final IconData icon;
@@ -70,6 +71,7 @@ class IconAction extends StatelessWidget {
   final Widget? visual;
   final VoidCallback? onPressed, onLongPress;
   final bool active;
+  final TouchStrength strength;
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +85,7 @@ class IconAction extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: Theme.of(context).textTheme.bodySmall,
       ),
-      onPressed: context.touchAction(action, TouchStrength.selection),
+      onPressed: context.touchAction(action, strength),
       onLongPress: context.touchAction(onLongPress, TouchStrength.medium),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -256,7 +258,7 @@ Future<bool> confirm(BuildContext context, String title, String action, {String?
             child: Text(context.l10n.cancel),
           ),
           FilledButton(
-            onPressed: ctx.touchAction(() => Navigator.pop(ctx, true)),
+            onPressed: ctx.touchAction(() => Navigator.pop(ctx, true), TouchStrength.medium),
             child: Text(action),
           ),
         ],
@@ -289,7 +291,10 @@ Future<String?> inputText(
             child: Text(context.l10n.cancel),
           ),
           FilledButton(
-            onPressed: ctx.touchAction(() => Navigator.pop(ctx, controller.text.trim())),
+            onPressed: ctx.touchAction(
+              () => Navigator.pop(ctx, controller.text.trim()),
+              TouchStrength.medium,
+            ),
             child: Text(context.l10n.ok),
           ),
         ],
