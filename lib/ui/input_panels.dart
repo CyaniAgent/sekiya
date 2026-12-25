@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/accounts.dart';
+import '../data/preferences.dart';
 import '../l10n/strings.dart';
 import 'account_switcher.dart';
 import 'core.dart';
@@ -15,26 +17,73 @@ enum _Panel { stickers, accounts }
 
 /// The panel takes over the IME's space, rather than stacking above it.
 mixin InputPanels<T extends StatefulWidget> on State<T> {
+  final panelFocus = FocusNode();
   _Panel? _panel;
   double _height = 0;
+  Timer? _handoff;
   TextEditingValue? _selection;
   LocalHistoryEntry? _history;
 
   bool get panelOpen => _panel != null;
+  bool get reservingInputSpace => panelOpen || _handoff != null;
+  double? get accountPanelHeight => _panel == _Panel.accounts || _handoff != null ? _height : null;
+
+  // Explicit dismissals go back to typing. Losing the route, picking a file,
+  // or signing out must not reopen the IME.
+  void resumeTyping() {
+    if (!mounted || !panelOpen) return;
+    closePanel();
+    restoreKeyboard(_height);
+  }
+
+  void restoreKeyboard(double height) {
+    if (context.read<Preferences>().tv) return;
+    _height = height;
+    _handoff?.cancel();
+    // Hardware and floating keyboards may never send a nonzero inset.
+    _handoff = Timer(const Duration(milliseconds: 600), () {
+      if (mounted) setState(() => _handoff = null);
+    });
+    final handoff = _handoff;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // A route handling local history is transiently non-current during pop.
+      if (mounted &&
+          _handoff == handoff &&
+          ModalRoute.isCurrentOf(context) != false &&
+          TickerMode.valuesOf(context).enabled) {
+        panelFocus.requestFocus();
+      }
+    });
+  }
+
+  void focusInput() {
+    if (panelOpen) {
+      resumeTyping();
+    } else {
+      panelFocus.requestFocus();
+    }
+  }
 
   void closePanel() {
-    if (!mounted || !panelOpen) return;
+    if (!mounted || !reservingInputSpace) return;
+    _handoff?.cancel();
     setState(() {
+      _handoff = null;
       _panel = null;
       _selection = null;
     });
-    _history?.remove();
+    final entry = _history;
+    _history = null;
+    entry?.remove();
   }
 
   @override
   void dispose() {
     _panel = null;
+    _handoff?.cancel();
+    _handoff = null;
     _history?.remove();
+    panelFocus.dispose();
     super.dispose();
   }
 
@@ -44,10 +93,12 @@ mixin InputPanels<T extends StatefulWidget> on State<T> {
   }
 
   void _toggle(_Panel next, TextEditingController field) {
-    if (_panel == next) return closePanel();
+    if (_panel == next) return resumeTyping();
     if (!panelOpen) {
       _selection = field.value;
-      _height = _keyboard > 0 ? _keyboard : 258;
+      if (_handoff == null) _height = _keyboard > 0 ? _keyboard : 258;
+      _handoff?.cancel();
+      _handoff = null;
       // A page can have a parent back action (e.g. Discover → Home). Consume
       // back locally first. A modal composer still needs to pop its send result.
       final route = ModalRoute.of(context);
@@ -56,7 +107,7 @@ mixin InputPanels<T extends StatefulWidget> on State<T> {
           impliesAppBarDismissal: false,
           onRemove: () {
             _history = null;
-            closePanel();
+            resumeTyping();
           },
         );
         route.addLocalHistoryEntry(_history!);
@@ -120,15 +171,15 @@ mixin InputPanels<T extends StatefulWidget> on State<T> {
     int? limit,
     int? maxCodeUnits,
     VoidCallback? onInserted,
-    bool resizeForKeyboard = true,
     bool enabled = true,
     double? maxHeight,
   }) {
-    if (!panelOpen) return const SizedBox.shrink();
+    if (!reservingInputSpace) return const SizedBox.shrink();
     final media = MediaQuery.of(context);
-    final height = math.min(_height, maxHeight ?? media.size.height * .6);
-    final body = _panel == _Panel.accounts
-        ? AccountSwitcher(onSelected: closePanel)
+    final body = !panelOpen
+        ? const SizedBox.shrink()
+        : _panel == _Panel.accounts
+        ? AccountSwitcher(onSelected: resumeTyping)
         : StickerPicker(
             onSelected: (url) {
               if (context.read<Accounts>().owner != owner) return;
@@ -147,9 +198,9 @@ mixin InputPanels<T extends StatefulWidget> on State<T> {
             },
           );
     return PopScope(
-      canPop: _history != null,
+      canPop: !panelOpen || _history != null,
       onPopInvokedWithResult: (popped, _) {
-        if (!popped && _history == null) closePanel();
+        if (!popped && _history == null) resumeTyping();
       },
       child: IgnorePointer(
         ignoring: !enabled,
@@ -160,8 +211,14 @@ mixin InputPanels<T extends StatefulWidget> on State<T> {
           child: Builder(
             builder: (ctx) {
               final padding = MediaQuery.paddingOf(ctx).bottom;
-              final inset = resizeForKeyboard ? MediaQuery.viewInsetsOf(ctx).bottom : 0.0;
-              final panelHeight = math.max(0.0, height - padding);
+              final inset = MediaQuery.viewInsetsOf(ctx).bottom;
+              // Some parents (e.g. live chat) already shrink maxHeight with
+              // the IME. Never deduct that inset twice.
+              final available = math.min(
+                _height,
+                maxHeight == null ? media.size.height * .6 : maxHeight + inset,
+              );
+              final panelHeight = math.max(0.0, available - padding);
               return SizedBox(
                 width: double.infinity,
                 height: math.max(0.0, panelHeight - inset),

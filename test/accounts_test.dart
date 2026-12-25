@@ -398,6 +398,8 @@ void main() {
         await t.pumpAndSettle();
         expect(accounts.owner, uid);
         expect(find.byType(AccountSwitcher), findsNothing);
+        expect(t.widget<TextField>(editor).focusNode!.hasFocus, isTrue);
+        expect(t.testTextInput.isVisible, isTrue);
       }
 
       await t.enterText(editor, '八的未发草稿');
@@ -463,6 +465,8 @@ void main() {
       await t.tap(row);
       await t.pumpAndSettle();
       expect(accounts.owner, uid);
+      expect(t.widget<TextField>(editor).focusNode!.hasFocus, isTrue);
+      expect(t.testTextInput.isVisible, isTrue);
     }
 
     for (final bullet in [false, true]) {

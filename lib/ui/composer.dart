@@ -109,7 +109,6 @@ class _ComposerState extends State<_Composer> with InputPanels<_Composer> {
     0xc09aff: context.l10n.lilac,
     0xff9dc9: context.l10n.pink,
   };
-  final _focus = FocusNode();
   late Shelf _shelf;
   late final _key = _bullet
       ? 'bullet:${widget.item.key}'
@@ -148,7 +147,6 @@ class _ComposerState extends State<_Composer> with InputPanels<_Composer> {
 
   @override
   void dispose() {
-    _focus.dispose();
     _field.dispose();
     super.dispose();
   }
@@ -167,7 +165,7 @@ class _ComposerState extends State<_Composer> with InputPanels<_Composer> {
       text: text,
       selection: TextSelection.collapsed(offset: start + phrase.length),
     );
-    if (!context.read<Preferences>().tv) _focus.requestFocus();
+    if (!context.read<Preferences>().tv) focusInput();
   }
 
   Future<void> _submit() async {
@@ -289,7 +287,7 @@ class _ComposerState extends State<_Composer> with InputPanels<_Composer> {
     return PopScope(
       canPop: !_sending,
       child: Padding(
-        padding: EdgeInsets.only(bottom: panelOpen ? 0 : MediaQuery.viewInsetsOf(context).bottom),
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         child: SafeArea(
           top: false,
           child: Column(
@@ -337,9 +335,9 @@ class _ComposerState extends State<_Composer> with InputPanels<_Composer> {
                         },
                         child: TextField(
                           controller: _field,
-                          focusNode: _focus,
+                          focusNode: panelFocus,
                           autofocus: true,
-                          onTap: closePanel,
+                          onTap: resumeTyping,
                           readOnly: locked,
                           maxLength: limit,
                           minLines: _bullet ? 1 : 3,
@@ -419,13 +417,7 @@ class _ComposerState extends State<_Composer> with InputPanels<_Composer> {
                   ),
                 ),
               ),
-              inputPanel(
-                _field,
-                owner: _shelf.owner,
-                limit: limit,
-                resizeForKeyboard: false,
-                enabled: !locked,
-              ),
+              inputPanel(_field, owner: _shelf.owner, limit: limit, enabled: !locked),
             ],
           ),
         ),

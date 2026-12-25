@@ -76,7 +76,6 @@ class _Thread extends StatefulWidget {
 class _ThreadState extends State<_Thread> with InputPanels<_Thread> {
   final _scroll = ScrollController(keepScrollOffset: false);
   final _field = TextEditingController();
-  final _focus = FocusNode();
   final _rows = <Entry>[];
   final _sent = <Entry>[];
   final _recalled = <String>{};
@@ -171,7 +170,6 @@ class _ThreadState extends State<_Thread> with InputPanels<_Thread> {
     _probe = null;
     _scroll.dispose();
     _field.dispose();
-    _focus.dispose();
     super.dispose();
   }
 
@@ -326,7 +324,7 @@ class _ThreadState extends State<_Thread> with InputPanels<_Thread> {
         .lastWhere((l) => l.trim().isNotEmpty, orElse: () => '')
         .trim();
     setState(() => _quote = (id: row.id, text: plain.characters.take(80).toString()));
-    _focus.requestFocus();
+    focusInput();
   }
 
   Future<void> _locateQuote(String id) async {
@@ -608,8 +606,8 @@ class _ThreadState extends State<_Thread> with InputPanels<_Thread> {
                   },
                   child: TextField(
                     controller: _field,
-                    focusNode: _focus,
-                    onTap: closePanel,
+                    focusNode: panelFocus,
+                    onTap: resumeTyping,
                     readOnly: _sending || _inserting || switching,
                     keyboardType: TextInputType.multiline,
                     minLines: 1,

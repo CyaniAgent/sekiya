@@ -32,7 +32,6 @@ enum _MessageAction { copy, reply, profile, delete, block }
 class _ChatRoomPageState extends State<ChatRoomPage>
     with WidgetsBindingObserver, InputPanels<ChatRoomPage> {
   final _input = TextEditingController();
-  final _focus = FocusNode();
   final _scroll = ScrollController(keepScrollOffset: false);
   final _reading = ChatReadingPosition();
   final _locator = ChatQuoteLocator();
@@ -151,7 +150,7 @@ class _ChatRoomPageState extends State<ChatRoomPage>
   void _send() {
     if (!_room.canSend || _inserting || context.read<Accounts>().busy(Site.main)) return;
     _sent = _input.text;
-    if (_room.send(_input.text, replyTo: _quote?.id) && !panelOpen) _focus.requestFocus();
+    if (_room.send(_input.text, replyTo: _quote?.id) && !panelOpen) panelFocus.requestFocus();
   }
 
   @override
@@ -160,7 +159,6 @@ class _ChatRoomPageState extends State<ChatRoomPage>
     _tabs?.removeListener(_sync);
     _room.dispose();
     _input.dispose();
-    _focus.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -219,7 +217,7 @@ class _ChatRoomPageState extends State<ChatRoomPage>
         if (mounted) toast(context, l.messageCopied);
       case _MessageAction.reply:
         setState(() => _quote = message);
-        _focus.requestFocus();
+        focusInput();
       case _MessageAction.profile:
         await openMember(context, message.uid, message.name, '');
       case _MessageAction.delete:
@@ -491,12 +489,12 @@ class _ChatRoomPageState extends State<ChatRoomPage>
               Expanded(
                 child: TextField(
                   controller: _input,
-                  focusNode: _focus,
+                  focusNode: panelFocus,
                   readOnly: _inserting,
-                  onTap: closePanel,
+                  onTap: resumeTyping,
                   minLines: 1,
                   maxLines: short ? 1 : 3,
-                  onTapOutside: (_) => _focus.unfocus(),
+                  onTapOutside: (_) => panelFocus.unfocus(),
                   textInputAction: enter ? TextInputAction.send : TextInputAction.newline,
                   onSubmitted: enter ? (_) => _send() : null,
                   decoration: InputDecoration(

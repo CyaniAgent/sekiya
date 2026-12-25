@@ -131,10 +131,32 @@ void main() {
         expect(find.byType(StickerPicker), findsNothing);
       }
       await t.binding.handlePopRoute();
-      await t.pumpAndSettle();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 32));
       expect(find.byType(StickerPicker), findsNothing);
       expect(find.byType(AccountSwitcher), findsNothing);
       expect(editor, findsOneWidget);
+      expect(field.focusNode!.hasFocus, isTrue);
+      expect(t.testTextInput.isVisible, isTrue);
+      for (final inset in [0.0, 60.0, 180.0, 260.0]) {
+        t.view.viewInsets = FakeViewPadding(bottom: inset);
+        await t.pump(const Duration(milliseconds: 24));
+        expect(t.getCenter(stickers).dy, closeTo(y, 1), reason: '恢复键盘高度 $inset');
+      }
+      await t.pump(const Duration(milliseconds: 650));
+      expect(t.getCenter(stickers).dy, closeTo(y, 1));
+      await t.tap(stickers);
+      await t.pumpAndSettle();
+      t.view.viewInsets = FakeViewPadding.zero;
+      await t.pump();
+      await t.tap(stickers);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 32));
+      expect(t.testTextInput.isVisible, isTrue);
+      expect(t.getCenter(stickers).dy, closeTo(y, 1));
+      // An external keyboard may leave the inset at zero.
+      await t.pump(const Duration(milliseconds: 650));
+      expect(t.getCenter(stickers).dy, greaterThan(y + 200));
     });
   }
   testWidgets('评论：取消和失败保留草稿，上传未完成时阻止快捷键发送，成功替换选区', (t) async {

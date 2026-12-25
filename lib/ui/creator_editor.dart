@@ -18,25 +18,53 @@ import 'input_panels.dart';
 import 'markdown_toolbar.dart';
 import 'submission_fields.dart';
 
-class CreatorEditor extends StatelessWidget {
+class CreatorEditor extends StatefulWidget {
   const CreatorEditor({required this.owner, required this.video, required this.cloud, super.key});
   final String owner;
   final bool video, cloud;
+
+  @override
+  State<CreatorEditor> createState() => _CreatorEditorHost();
+}
+
+class _CreatorEditorHost extends State<CreatorEditor> {
+  var _editor = GlobalKey<_CreatorEditorState>();
+
   @override
   Widget build(BuildContext context) {
     final active = context.select<Accounts, String>((a) => a.owner);
     // Uploaded assets and remote drafts can only be edited by their owner.
-    final uid = video || cloud ? owner : active;
+    final uid = widget.video || widget.cloud ? widget.owner : active;
     if (uid == 'guest' || uid != active) {
       return Scaffold(body: StatusPanel(context.l10n.accountChanged));
     }
-    return _Editor(owner: uid, video: video, cloud: cloud, key: ValueKey(uid));
+    // Never share text controllers or undo history between identities.
+    final previous = _editor.currentState;
+    double? keyboardHeight;
+    if (previous != null && previous.widget.owner != uid) {
+      keyboardHeight = previous.accountPanelHeight;
+      _editor = GlobalKey<_CreatorEditorState>();
+    }
+    return _Editor(
+      owner: uid,
+      video: widget.video,
+      cloud: widget.cloud,
+      keyboardHeight: keyboardHeight,
+      key: _editor,
+    );
   }
 }
 
 class _Editor extends StatefulWidget {
-  const _Editor({required this.owner, required this.video, required this.cloud, super.key});
+  const _Editor({
+    required this.owner,
+    required this.video,
+    required this.cloud,
+    this.keyboardHeight,
+    super.key,
+  });
   final String owner;
+  final double? keyboardHeight;
   final bool video, cloud;
 
   @override
@@ -44,7 +72,6 @@ class _Editor extends StatefulWidget {
 }
 
 class _CreatorEditorState extends State<_Editor> with InputPanels<_Editor> {
-  final _bodyFocus = FocusNode();
   final _undo = UndoHistoryController();
   final _title = TextEditingController(),
       _body = TextEditingController(),
@@ -69,6 +96,7 @@ class _CreatorEditorState extends State<_Editor> with InputPanels<_Editor> {
   @override
   void initState() {
     super.initState();
+    if (widget.keyboardHeight case final height?) restoreKeyboard(height);
     final saved = _shelf.creatorDrafts[_key];
     if (saved != null) {
       _existing = saved.existing;
@@ -132,7 +160,6 @@ class _CreatorEditorState extends State<_Editor> with InputPanels<_Editor> {
   @override
   void dispose() {
     _upload?.cancel();
-    _bodyFocus.dispose();
     _undo.dispose();
     for (final ctrl in [_title, _body, _tags, _videoId]) {
       ctrl.dispose();
@@ -336,8 +363,8 @@ class _CreatorEditorState extends State<_Editor> with InputPanels<_Editor> {
   Widget _input(TextEditingController ctrl, String label, {int lines = 1, String? hint}) =>
       TextField(
         controller: ctrl,
-        onTap: closePanel,
-        focusNode: ctrl == _body ? _bodyFocus : null,
+        onTap: ctrl == _body ? resumeTyping : closePanel,
+        focusNode: ctrl == _body ? panelFocus : null,
         undoController: ctrl == _body && !widget.video ? _undo : null,
         readOnly: _busy || _choosing,
         textInputAction: lines == 1 ? TextInputAction.next : TextInputAction.newline,
@@ -516,7 +543,7 @@ class _CreatorEditorState extends State<_Editor> with InputPanels<_Editor> {
                                 if (!widget.video)
                                   MarkdownToolbar(
                                     field: _body,
-                                    focus: _bodyFocus,
+                                    focus: panelFocus,
                                     undo: _undo,
                                     enabled: !_busy && !_choosing,
                                     onChanged: _remember,

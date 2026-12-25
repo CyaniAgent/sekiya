@@ -31,7 +31,6 @@ class _LiveChatPanelState extends State<LiveChatPanel>
     with WidgetsBindingObserver, AutomaticKeepAliveClientMixin, InputPanels<LiveChatPanel> {
   late final _chat = context.read<Library>().liveChat(widget.room, signedIn: widget.owner != null);
   final _input = TextEditingController();
-  final _focus = FocusNode();
   final _scroll = ScrollController(keepScrollOffset: false);
   final _reading = ChatReadingPosition();
   final _locator = ChatQuoteLocator();
@@ -81,7 +80,7 @@ class _LiveChatPanelState extends State<LiveChatPanel>
     if (!selected || (state != null && state != AppLifecycleState.resumed)) {
       _locator.cancel();
     }
-    if (!selected && _focus.hasFocus) _focus.unfocus();
+    if (!selected && panelFocus.hasFocus) panelFocus.unfocus();
     if (!selected && panelOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) => closePanel());
     }
@@ -133,7 +132,6 @@ class _LiveChatPanelState extends State<LiveChatPanel>
     WidgetsBinding.instance.removeObserver(this);
     _tabs?.removeListener(_sync);
     _chat.dispose();
-    _focus.dispose();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -150,7 +148,7 @@ class _LiveChatPanelState extends State<LiveChatPanel>
       listenable: _chat,
       builder: (context, _) => LayoutBuilder(
         builder: (context, box) {
-          final short = box.maxHeight < 210 || panelOpen;
+          final short = box.maxHeight < 210 || reservingInputSpace;
           final issue = switch (_chat.sendIssue ?? _chat.readIssue) {
             LiveChatIssue.expired => l.liveExpired,
             LiveChatIssue.unavailable => l.liveChatUnavailable,
@@ -208,7 +206,7 @@ class _LiveChatPanelState extends State<LiveChatPanel>
                                   ? null
                                   : () {
                                       setState(() => _reply = row);
-                                      _focus.requestFocus();
+                                      focusInput();
                                     },
                             );
                           },
@@ -229,7 +227,7 @@ class _LiveChatPanelState extends State<LiveChatPanel>
               ),
               ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxHeight: panelOpen ? box.maxHeight.clamp(0.0, 144.0) : box.maxHeight,
+                  maxHeight: reservingInputSpace ? box.maxHeight.clamp(0.0, 144.0) : box.maxHeight,
                 ),
                 child: SingleChildScrollView(
                   primary: false,
@@ -341,14 +339,14 @@ class _LiveChatPanelState extends State<LiveChatPanel>
               Expanded(
                 child: TextField(
                   controller: _input,
-                  onTap: closePanel,
+                  onTap: resumeTyping,
                   readOnly: _inserting,
-                  focusNode: _focus,
+                  focusNode: panelFocus,
                   minLines: 1,
                   maxLines: short ? 1 : 3,
                   textInputAction: enter ? TextInputAction.send : TextInputAction.newline,
                   onSubmitted: enter && !busy ? (_) => _send() : null,
-                  onTapOutside: (_) => _focus.unfocus(),
+                  onTapOutside: (_) => panelFocus.unfocus(),
                   decoration: InputDecoration(
                     filled: true,
                     isDense: true,
