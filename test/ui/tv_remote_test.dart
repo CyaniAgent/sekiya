@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:sekiya/data/preferences.dart';
 import 'package:sekiya/domain/content.dart';
+import 'package:sekiya/ui/browse.dart';
+import 'package:sekiya/ui/core.dart';
 import 'package:sekiya/ui/local_page.dart';
 import 'package:sekiya/ui/shell.dart';
 import 'package:sekiya/ui/search.dart';
@@ -13,6 +15,7 @@ import 'package:sekiya/ui/feeds.dart';
 import 'package:sekiya/player/watch.dart';
 
 import '../support.dart';
+import 'social_flow_test.dart' show login;
 
 const _left = LogicalKeyboardKey.arrowLeft;
 const _right = LogicalKeyboardKey.arrowRight;
@@ -46,6 +49,33 @@ void main() {
     expect(_focus, '视频 0');
     await _press(tester, _ok);
     expect(video.created, 1);
+  });
+
+  testWidgets('电视私信可用遥控器从空列表刷新，无需打开会话', (t) async {
+    var visits = 0;
+    final details = <String>[];
+    await login(t, (request) async {
+      final path = request.url.path;
+      if (path.startsWith('/api/im/conversations/')) details.add(path);
+      if (path != '/api/im/conversations') return null;
+      visits++;
+      return response({
+        'user_list': [
+          if (visits > 1) {'uid': 42, 'username': '会话$visits', 'new_message_num': 1},
+        ],
+      });
+    }, tv: true);
+    openPage<void>(t.element(find.byType(Shell)), const BrowsePage.messages());
+    await t.pumpAndSettle();
+    expect(visits, 1);
+    expect(find.text('刷新'), findsOneWidget);
+    await _press(t, _ok);
+    expect(find.text('会话2'), findsOneWidget);
+    expect(find.byTooltip('刷新私信'), findsOneWidget);
+    await _press(t, _up);
+    await _press(t, _ok);
+    expect(find.text('会话3'), findsOneWidget);
+    expect(details, isEmpty);
   });
 
   testWidgets('首页网络失败时遥控器可以立即重试并继续浏览', (tester) async {

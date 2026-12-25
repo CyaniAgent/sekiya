@@ -25,6 +25,7 @@ Future<TestVideo> login(
   WidgetTester tester,
   Future<http.Response?> Function(http.Request) reply, {
   Size? size,
+  bool tv = false,
 }) async {
   FlutterSecureStorage.setMockInitialValues({});
   final client = fakeApi(
@@ -63,7 +64,7 @@ Future<TestVideo> login(
       });
     },
   );
-  final platform = await mountApp(tester, client: client, size: size);
+  final platform = await mountApp(tester, client: client, size: size, tv: tv);
   await tester
       .element(find.byType(Shell))
       .read<Accounts>()
