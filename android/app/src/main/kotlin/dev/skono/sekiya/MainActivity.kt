@@ -17,6 +17,7 @@ import kotlin.math.roundToInt
 
 class MainActivity : FlutterActivity() {
     private var playback: SystemPlayback? = null
+    private var updates: AppUpdates? = null
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
@@ -34,6 +35,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        updates?.dispose()
+        updates = null
         playback?.dispose()
         playback = null
         super.cleanUpFlutterEngine(flutterEngine)
@@ -118,6 +121,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         playback = SystemPlayback(this, flutterEngine.dartExecutor.binaryMessenger)
+        updates = AppUpdates(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.skono.sekiya/player")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

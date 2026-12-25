@@ -54,6 +54,7 @@ enum Option {
   useMpv(true),
   resume(true),
   privateMode(false),
+  autoCheckUpdates(true),
   danmaku(true),
   merge(true),
   colorBullets(true),
@@ -403,6 +404,19 @@ class Preferences extends ChangeNotifier {
   }
 
   void setFilter(String value) => _save('filter', value.trim());
+
+  bool get canCheckUpdates => on(Option.autoCheckUpdates) && !on(Option.privateMode);
+
+  bool beginUpdateCheck(DateTime now) {
+    if (!canCheckUpdates) return false;
+    final last = _values['lastUpdateCheck'];
+    final time = now.millisecondsSinceEpoch;
+    if (last is int && last <= time && time - last < Duration.millisecondsPerDay) return false;
+    _values['lastUpdateCheck'] = time;
+    _persist(notify: false);
+    return true;
+  }
+
   void toggle(Option key, bool v) {
     // Preserve independent live autoplay when an old combined switch is migrated.
     if (key == Option.autoplay) {

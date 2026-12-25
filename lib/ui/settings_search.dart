@@ -24,9 +24,23 @@ class _FindSettingState extends State<_FindSetting> {
   @override
   Widget build(BuildContext context) {
     final tv = context.watch<Preferences>().tv;
+    final l = context.l10n;
     final results = [
       if (_query.isNotEmpty)
         for (final section in _Section.values) ..._controls(context, section, query: _query),
+      if (_query.isNotEmpty &&
+          [
+            l.about,
+            l.appVersion,
+            l.licenses,
+            if (AppUpdates.supported) ...[l.checkUpdates, l.autoCheckUpdates, 'GitHub'],
+          ].any((label) => label.toLowerCase().contains(_query)))
+        ListTile(
+          leading: const Icon(Icons.info_outline_rounded),
+          title: Text(l.about),
+          subtitle: Text(l.aboutDetails),
+          onTap: context.touchAction(() => openPage<void>(context, const AboutSekiya())),
+        ),
     ];
     return Scaffold(
       appBar: AppBar(

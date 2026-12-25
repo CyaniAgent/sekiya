@@ -656,6 +656,70 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appVersion => 'App version';
 
   @override
+  String get checkUpdates => 'Check for updates';
+
+  @override
+  String get autoCheckUpdates => 'Check automatically';
+
+  @override
+  String get autoCheckUpdatesHelp =>
+      'Check GitHub for stable releases on startup, at most once a day. Paused in private mode. Ask before downloading.';
+
+  @override
+  String get checkingUpdates => 'Checking for updates…';
+
+  @override
+  String get noUpdates => 'No newer stable release available';
+
+  @override
+  String get updateAvailable => 'Update available';
+
+  @override
+  String get downloadUpdate => 'Download update';
+
+  @override
+  String get updateLater => 'Later';
+
+  @override
+  String get updateCheckFailed =>
+      'Could not check for updates. Check your connection or visit the releases page.';
+
+  @override
+  String get updateDownloadFailed =>
+      'Download incomplete. Check your connection and free space, then try again.';
+
+  @override
+  String get updateVerifying => 'Verifying package…';
+
+  @override
+  String get updateInvalid =>
+      'Verification failed. Installation blocked. Download again or check the releases page.';
+
+  @override
+  String get updateReady =>
+      'Package verified. Save any work before continuing. Android will ask for confirmation.';
+
+  @override
+  String get updateInstall => 'Install update';
+
+  @override
+  String get updatePermission => 'Allow installs from Sekiya, then return and tap Install update.';
+
+  @override
+  String get updateOpenSettings => 'Open settings';
+
+  @override
+  String get updateInstallFailed =>
+      'Could not open the installer or settings. Copy the release link to update manually.';
+
+  @override
+  String get copyReleasePage => 'Copy release link';
+
+  @override
+  String get updateCheckingPrivacy =>
+      'Updates connect to GitHub without sending account information. Turn off automatic checks in About Sekiya. Packages are downloaded to the app cache only on request.';
+
+  @override
   String get tvEdition => 'TV';
 
   @override
@@ -1780,7 +1844,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tvMotionSummary => 'Transitions and animation speed';
 
   @override
-  String get aboutDetails => 'App version and open-source licenses';
+  String get aboutDetails => 'App version, updates and open-source licenses';
 
   @override
   String get signInHint => 'Sign in with UID or email';

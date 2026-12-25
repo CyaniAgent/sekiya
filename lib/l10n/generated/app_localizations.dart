@@ -1371,6 +1371,120 @@ abstract class AppLocalizations {
   /// **'应用版本'**
   String get appVersion;
 
+  /// No description provided for @checkUpdates.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查更新'**
+  String get checkUpdates;
+
+  /// No description provided for @autoCheckUpdates.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动检查更新'**
+  String get autoCheckUpdates;
+
+  /// No description provided for @autoCheckUpdatesHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动时向 GitHub 检查正式版，每天最多一次。无痕时暂停，下载前会询问。'**
+  String get autoCheckUpdatesHelp;
+
+  /// No description provided for @checkingUpdates.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在检查更新…'**
+  String get checkingUpdates;
+
+  /// No description provided for @noUpdates.
+  ///
+  /// In zh, this message translates to:
+  /// **'已是最新正式版'**
+  String get noUpdates;
+
+  /// No description provided for @updateAvailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现新版本'**
+  String get updateAvailable;
+
+  /// No description provided for @downloadUpdate.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载更新'**
+  String get downloadUpdate;
+
+  /// No description provided for @updateLater.
+  ///
+  /// In zh, this message translates to:
+  /// **'稍后再说'**
+  String get updateLater;
+
+  /// No description provided for @updateCheckFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法检查更新，请检查网络或前往发布页确认。'**
+  String get updateCheckFailed;
+
+  /// No description provided for @updateDownloadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载未完成，请检查网络和剩余空间后重试。'**
+  String get updateDownloadFailed;
+
+  /// No description provided for @updateVerifying.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在校验安装包…'**
+  String get updateVerifying;
+
+  /// No description provided for @updateInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'校验未通过，已阻止安装。请重新下载或检查发布页。'**
+  String get updateInvalid;
+
+  /// No description provided for @updateReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'校验通过。安装前请保存未完成的内容，系统会再次询问。'**
+  String get updateReady;
+
+  /// No description provided for @updateInstall.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装更新'**
+  String get updateInstall;
+
+  /// No description provided for @updatePermission.
+  ///
+  /// In zh, this message translates to:
+  /// **'请允许 Sekiya 安装未知应用，返回后再点「安装更新」。'**
+  String get updatePermission;
+
+  /// No description provided for @updateOpenSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'前往授权'**
+  String get updateOpenSettings;
+
+  /// No description provided for @updateInstallFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法打开系统安装程序或授权设置。可复制发布页链接手动更新。'**
+  String get updateInstallFailed;
+
+  /// No description provided for @copyReleasePage.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制发布页链接'**
+  String get copyReleasePage;
+
+  /// No description provided for @updateCheckingPrivacy.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查更新会连接 GitHub，不发送账号信息。自动检查可在「关于 Sekiya」关闭。安装包仅在确认后下载到应用缓存。'**
+  String get updateCheckingPrivacy;
+
   /// No description provided for @tvEdition.
   ///
   /// In zh, this message translates to:
@@ -3594,7 +3708,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutDetails.
   ///
   /// In zh, this message translates to:
-  /// **'应用版本、开源许可'**
+  /// **'应用版本、检查更新、开源许可'**
   String get aboutDetails;
 
   /// No description provided for @signInHint.

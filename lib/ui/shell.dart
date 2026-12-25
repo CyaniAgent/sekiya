@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -20,6 +20,7 @@ import 'profile.dart';
 import 'page_deck.dart';
 import 'search.dart';
 import 'settings.dart';
+import 'app_update_dialog.dart';
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -48,6 +49,11 @@ class _ShellState extends State<Shell> {
     selected = context.read<Preferences>().initialDestination;
     _seen.add(selected);
     _panel.addListener(_focusChanged);
+    if (kReleaseMode) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(checkForUpdates(context, automatic: true));
+      });
+    }
     final accounts = context.read<Accounts>();
     if (accounts.profile(Site.main)?.avatar.isEmpty == true) {
       unawaited(accounts.completeProfile());

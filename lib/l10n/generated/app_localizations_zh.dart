@@ -652,6 +652,63 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appVersion => '应用版本';
 
   @override
+  String get checkUpdates => '检查更新';
+
+  @override
+  String get autoCheckUpdates => '自动检查更新';
+
+  @override
+  String get autoCheckUpdatesHelp => '启动时向 GitHub 检查正式版，每天最多一次。无痕时暂停，下载前会询问。';
+
+  @override
+  String get checkingUpdates => '正在检查更新…';
+
+  @override
+  String get noUpdates => '已是最新正式版';
+
+  @override
+  String get updateAvailable => '发现新版本';
+
+  @override
+  String get downloadUpdate => '下载更新';
+
+  @override
+  String get updateLater => '稍后再说';
+
+  @override
+  String get updateCheckFailed => '无法检查更新，请检查网络或前往发布页确认。';
+
+  @override
+  String get updateDownloadFailed => '下载未完成，请检查网络和剩余空间后重试。';
+
+  @override
+  String get updateVerifying => '正在校验安装包…';
+
+  @override
+  String get updateInvalid => '校验未通过，已阻止安装。请重新下载或检查发布页。';
+
+  @override
+  String get updateReady => '校验通过。安装前请保存未完成的内容，系统会再次询问。';
+
+  @override
+  String get updateInstall => '安装更新';
+
+  @override
+  String get updatePermission => '请允许 Sekiya 安装未知应用，返回后再点「安装更新」。';
+
+  @override
+  String get updateOpenSettings => '前往授权';
+
+  @override
+  String get updateInstallFailed => '无法打开系统安装程序或授权设置。可复制发布页链接手动更新。';
+
+  @override
+  String get copyReleasePage => '复制发布页链接';
+
+  @override
+  String get updateCheckingPrivacy => '检查更新会连接 GitHub，不发送账号信息。自动检查可在「关于 Sekiya」关闭。安装包仅在确认后下载到应用缓存。';
+
+  @override
   String get tvEdition => '电视版';
 
   @override
@@ -1764,7 +1821,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tvMotionSummary => '页面过渡和动画速度';
 
   @override
-  String get aboutDetails => '应用版本、开源许可';
+  String get aboutDetails => '应用版本、检查更新、开源许可';
 
   @override
   String get signInHint => '使用 UID 或邮箱登录';

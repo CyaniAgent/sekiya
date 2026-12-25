@@ -112,7 +112,11 @@ class PrivacyCenter extends StatelessWidget {
                     ),
                     ExpansionTile(
                       title: Text(l.privacyProtection),
-                      children: [detail(l.clientOther)],
+                      children: [
+                        detail(l.clientOther),
+                        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+                          detail(l.updateCheckingPrivacy),
+                      ],
                     ),
                   ]),
                   section(l.localData, [

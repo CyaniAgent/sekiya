@@ -8,6 +8,7 @@ import '../l10n/meme_chinese.dart';
 import 'wording_page.dart';
 import '../l10n/strings.dart';
 import '../data/accounts.dart';
+import '../data/app_updates.dart';
 import '../data/preferences.dart';
 import '../player/system_playback.dart';
 import '../domain/content.dart';

@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/accounts.dart';
+import 'data/app_updates.dart';
 import 'data/library.dart';
 import 'data/follows.dart';
 import 'data/preferences.dart';
@@ -60,6 +61,7 @@ class Sekiya extends StatelessWidget {
   Widget build(BuildContext context) => MultiProvider(
     providers: [
       ChangeNotifierProvider(create: (_) => Preferences(store, tv: tv)),
+      Provider(create: (_) => AppUpdates(), dispose: (_, updates) => updates.cancel()),
       ChangeNotifierProvider(
         create: (context) {
           final accounts = Accounts(client);

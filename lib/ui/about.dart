@@ -3,18 +3,44 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
+import '../data/app_updates.dart';
 import '../data/preferences.dart';
+import 'app_update_dialog.dart';
 import 'core.dart';
+import 'motion.dart';
 import 'privacy_center.dart';
 
-class AboutSekiya extends StatelessWidget {
+class AboutSekiya extends StatefulWidget {
   const AboutSekiya({super.key});
-  static const _version = '0.3.0';
+
+  @override
+  State<AboutSekiya> createState() => _AboutSekiyaState();
+}
+
+class _AboutSekiyaState extends State<AboutSekiya> {
+  String _version = '0.3.0';
+
+  @override
+  void initState() {
+    super.initState();
+    if (AppUpdates.supported) _readVersion();
+  }
+
+  Future<void> _readVersion() async {
+    try {
+      final app = await context.read<AppUpdates>().installed();
+      if (mounted) setState(() => _version = app.version);
+    } on Exception {
+      // Keep the bundled version when package metadata is not available.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = theme.colorScheme;
-    final tv = context.read<Preferences>().tv;
+    final prefs = context.watch<Preferences>();
+    final tv = prefs.tv;
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.about)),
       body: SafeArea(
@@ -63,10 +89,26 @@ class AboutSekiya extends StatelessWidget {
                         ),
                         trailing: const Icon(Icons.copy_rounded, size: 18),
                         onTap: () async {
-                          await Clipboard.setData(const ClipboardData(text: 'Sekiya $_version'));
+                          await Clipboard.setData(ClipboardData(text: 'Sekiya $_version'));
                           if (context.mounted) toast(context, context.l10n.versionCopied);
                         },
                       ),
+                      if (AppUpdates.supported) ...[
+                        Divider(height: 2, thickness: 2, color: c.surface),
+                        ListTile(
+                          leading: Icon(Icons.system_update_rounded, color: c.primary),
+                          title: Text(context.l10n.checkUpdates),
+                          onTap: context.touchAction(() => checkForUpdates(context)),
+                        ),
+                        SwitchListTile(
+                          title: Text(context.l10n.autoCheckUpdates),
+                          subtitle: Text(context.l10n.autoCheckUpdatesHelp),
+                          value: prefs.on(Option.autoCheckUpdates),
+                          onChanged: context.touchChange(
+                            (v) => prefs.toggle(Option.autoCheckUpdates, v),
+                          ),
+                        ),
+                      ],
                       Divider(height: 2, thickness: 2, color: c.surface),
                       ListTile(
                         leading: Icon(Icons.privacy_tip_outlined, color: c.primary),
