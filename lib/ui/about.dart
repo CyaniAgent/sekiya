@@ -18,7 +18,7 @@ class AboutSekiya extends StatefulWidget {
 }
 
 class _AboutSekiyaState extends State<AboutSekiya> {
-  String _version = '0.4.0';
+  String _version = '0.4.1';
 
   @override
   void initState() {
