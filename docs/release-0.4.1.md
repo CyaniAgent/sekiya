@@ -16,6 +16,8 @@
 | 手机、平板 | `Sekiya-mobile-0.4.1-universal.apk` | `dev.skono.sekiya` |
 | Android TV、电视盒子 | `Sekiya-tv-0.4.1-universal.apk` | `dev.skono.sekiya.tv` |
 
-两端均提供 `arm64-v8a`、`armeabi-v7a`、`x86_64` 分包。可在 Windows 上用 `Get-FileHash 文件名.apk -Algorithm SHA256` 与本版 `SHA256SUMS.txt` 核对。
+两端的通用包内部版本号为 `401`。分架构包保留 Flutter 的架构偏移，`armeabi-v7a` 为 `1401`，`arm64-v8a` 为 `2401`，`x86_64` 为 `4401`。
+
+可在 Windows 上用 `Get-FileHash 文件名.apk -Algorithm SHA256` 与本版 `SHA256SUMS.txt` 核对。
 
 签名证书 SHA-256 为 `cf07722f42f2f6f6acf0912216fd49ebf9e517a4aa4bd9ad492d4f662b61ec0b`。
