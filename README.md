@@ -24,7 +24,7 @@ Sekiya 是面向 Android 手机和平板、Android TV 的第三方 Flutter 客�
 | 手机、平板 | `Sekiya-mobile-版本号-universal.apk` | `dev.skono.sekiya` |
 | Android TV、电视盒子 | `Sekiya-tv-版本号-universal.apk` | `dev.skono.sekiya.tv` |
 
-想减少下载量时，可在发布页选择匹配处理器的 `arm64-v8a`、`armeabi-v7a` 或 `x86_64` 包。通用包和分架构包的版本号不同，覆盖升级请沿用同一种包。手机版与电视版可以共存。
+想减少下载量时，可在发布页选择匹配处理器的 `arm64-v8a`、`armeabi-v7a` 或 `x86_64` 包。通用包和分架构包共用同一内部版本号，应用内更新会沿用原包型。手机版与电视版可以共存。
 
 ### 应用内更新
 
