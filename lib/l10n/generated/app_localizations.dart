@@ -432,7 +432,7 @@ abstract class AppLocalizations {
   /// No description provided for @backgroundAudioHelp.
   ///
   /// In zh, this message translates to:
-  /// **'切换应用或锁屏后继续播放，可从系统媒体控件暂停或停止'**
+  /// **'开启后，普通视频和直播也能在切换应用或锁屏后继续播放。听视频自动支持后台播放，可用系统媒体控件暂停或停止。'**
   String get backgroundAudioHelp;
 
   /// No description provided for @backgroundAudioFailed.

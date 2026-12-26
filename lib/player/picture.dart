@@ -39,9 +39,6 @@ class PlayerPicture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (context.select<Playback, bool>((p) => p.audioOnly)) {
-      return AudioArtwork(context.select<Playback, String>((p) => p.item?.cover ?? ''));
-    }
     final (engine, size, cover, dim, bullets) = context
         .select<Playback, (PlaybackEngine?, Size?, String, bool, bool)>(
           (p) => (

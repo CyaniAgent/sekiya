@@ -27,6 +27,7 @@ import '../ui/local_page.dart';
 import '../ui/user_collections.dart';
 import 'actions.dart';
 import 'fullscreen.dart';
+import 'listening_page.dart';
 import 'playback.dart';
 import 'live_panel.dart';
 import 'surface.dart';
@@ -127,7 +128,8 @@ class _WatchPageState extends State<WatchPage> {
     _syncFullscreen();
   }
 
-  void _syncFullscreen() => _fullscreen.setActive(_full && !_player.suspended && !_leaving);
+  void _syncFullscreen() =>
+      _fullscreen.setActive(_full && !_player.audioOnly && !_player.suspended && !_leaving);
 
   void _toggleFull() {
     setState(() {
@@ -138,7 +140,7 @@ class _WatchPageState extends State<WatchPage> {
   }
 
   void _back() {
-    if (_full && !_tv) {
+    if (_full && !_tv && !_player.audioOnly) {
       _toggleFull();
     } else {
       Navigator.of(context).maybePop();
@@ -163,6 +165,8 @@ class _WatchPageState extends State<WatchPage> {
     final intoMini = miniTarget != null && prefs.flies(context, Option.heroMini);
     final separate = _tv || context.select<Preferences, bool>((s) => s.on(Option.relatedTab));
     final local = context.select<Playback, bool>((p) => p.local);
+    final listening = context.select<Playback, bool>((p) => p.audioOnly);
+    final showDetails = !_full && !listening;
     Widget player() => SharedVisual(
       key: _surfaceKey,
       tag: intoMini
@@ -188,9 +192,9 @@ class _WatchPageState extends State<WatchPage> {
           : PlayerSurface(full: _full, onFull: _toggleFull, onBack: _back),
     );
     return PopScope(
-      canPop: !_full || _tv,
+      canPop: !_full || _tv || listening,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _full && !_tv) {
+        if (!didPop && _full && !_tv && !listening) {
           _toggleFull();
           return;
         }
@@ -201,7 +205,7 @@ class _WatchPageState extends State<WatchPage> {
         _player.leave();
       },
       child: Scaffold(
-        backgroundColor: _full ? Colors.black : null,
+        backgroundColor: _full && !listening ? Colors.black : null,
         body: item == null
             ? SafeArea(
                 child: Align(
@@ -216,7 +220,7 @@ class _WatchPageState extends State<WatchPage> {
                   // starting a hidden details request when TV opens in fullscreen.
                   if (_detailsBuilt)
                     Visibility(
-                      visible: !_full,
+                      visible: showDetails,
                       maintainState: true,
                       child: SafeArea(
                         child: LayoutBuilder(
@@ -234,8 +238,8 @@ class _WatchPageState extends State<WatchPage> {
                                           widget.showComments && item.key == widget.source?.key
                                           ? 1
                                           : 0,
-                                      child: VideoReplyPane(
-                                        active: !_full,
+                                      child: ReplyPane(
+                                        active: showDetails,
                                         subject: item,
                                         child: Column(
                                           children: [
@@ -267,14 +271,14 @@ class _WatchPageState extends State<WatchPage> {
                                 ratio: _player.live ? Choice.liveSplit : Choice.watchSplit,
                                 minLeft: short ? 280 : 390,
                                 minRight: short ? 275 : 350,
-                                left: _full ? const SizedBox.shrink() : player(),
+                                left: showDetails ? player() : const SizedBox.shrink(),
                                 right: details,
                               );
                             }
                             return WatchColumn(
                               key: ValueKey(item.key),
                               height: playerHeight,
-                              player: _full ? const SizedBox.shrink() : player(),
+                              player: showDetails ? player() : const SizedBox.shrink(),
                               details: details,
                               onBack: _back,
                             );
@@ -282,7 +286,10 @@ class _WatchPageState extends State<WatchPage> {
                         ),
                       ),
                     ),
-                  if (_full) player(),
+                  if (listening)
+                    ListeningPage(key: ValueKey(item.key), item: item, onBack: _back)
+                  else if (_full)
+                    player(),
                 ],
               ),
       ),

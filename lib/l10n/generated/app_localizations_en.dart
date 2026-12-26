@@ -184,7 +184,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backgroundAudioHelp =>
-      'Keep listening in other apps or with the screen locked. Pause or stop from system media controls.';
+      'Keep videos and live streams playing in other apps or on the lock screen. Audio-only mode works in the background automatically. Use system media controls to pause or stop.';
 
   @override
   String get backgroundAudioFailed =>

@@ -40,8 +40,8 @@ enum PlayerMenuAction { settings, report }
 Future<PlayerMenuAction?> showPlayerMenu(
   BuildContext context,
   PlayerMenu menu, {
-  required PictureFit fit,
-  required ValueChanged<PictureFit> onFit,
+  PictureFit fit = PictureFit.contain,
+  ValueChanged<PictureFit>? onFit,
 }) {
   final prefs = context.read<Preferences>();
   final player = context.read<Playback>();
@@ -111,7 +111,7 @@ class _MenuContent extends StatefulWidget {
 
   final PlayerMenu menu;
   final PictureFit initialFit;
-  final ValueChanged<PictureFit> onFit;
+  final ValueChanged<PictureFit>? onFit;
 
   @override
   State<_MenuContent> createState() => _MenuContentState();
@@ -231,7 +231,11 @@ class _MenuContentState extends State<_MenuContent> {
                   key: const ValueKey('menu-background-audio'),
                   secondary: const Icon(Icons.headphones_rounded),
                   title: Text(context.l10n.backgroundAudio),
-                  subtitle: system.audioFailed ? Text(context.l10n.backgroundAudioFailed) : null,
+                  subtitle: system.audioFailed
+                      ? Text(context.l10n.backgroundAudioFailed)
+                      : SystemPlayback.android && p.audioOnly
+                      ? Text(context.l10n.backgroundAudioHelp)
+                      : null,
                   value: prefs.on(Option.backgroundAudio),
                   onChanged: context.touchChange(
                     (value) => prefs.toggle(Option.backgroundAudio, value),
@@ -278,12 +282,15 @@ class _MenuContentState extends State<_MenuContent> {
                     }),
                 ]),
               ],
-              if ((all || menu == PlayerMenu.picture) && p.ready && !p.audioOnly) ...[
+              if ((all || menu == PlayerMenu.picture) &&
+                  p.ready &&
+                  !p.audioOnly &&
+                  widget.onFit != null) ...[
                 if (all) heading(PlayerMenu.picture),
                 choices([
                   for (final fit in PictureFit.values)
                     choice(fit.label(context), _fit == fit, () {
-                      widget.onFit(fit);
+                      widget.onFit!(fit);
                       setState(() => _fit = fit);
                       _selected();
                     }),

@@ -57,7 +57,7 @@
   "autoPip": "返回桌面时自动画中画",
   "autoPipHelp": "播放页正在播放视频或直播时，按主页键或上滑回桌面可继续观看",
   "backgroundAudio": "后台音频",
-  "backgroundAudioHelp": "切换应用或锁屏后继续播放，可从系统媒体控件暂停或停止",
+  "backgroundAudioHelp": "开启后，普通视频和直播也能在切换应用或锁屏后继续播放。听视频自动支持后台播放，可用系统媒体控件暂停或停止。",
   "backgroundAudioFailed": "无法启动后台音频，离开应用时将暂停",
   "notifications": "系统通知",
   "loginExpired": "需要重新登录，请到「我的」检查账号",

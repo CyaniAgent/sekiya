@@ -297,7 +297,7 @@ void main() {
     openPage<void>(
       shell,
       const Scaffold(
-        body: VideoReplyPane(subject: subject, active: true, child: CommentPanel(subject)),
+        body: ReplyPane(subject: subject, active: true, child: CommentPanel(subject)),
       ),
     );
     await t.pumpAndSettle();
@@ -413,7 +413,19 @@ void main() {
     );
     await t.pumpAndSettle();
     await tap(t, find.textContaining('查看 2 条回复'));
-    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    final pane = find.byKey(const ValueKey('post-reply-pane'));
+    expect(pane, findsOneWidget);
+    await tap(t, find.descendant(of: find.byType(TabBar), matching: find.text('动态')));
+    expect(find.text('正文', findRichText: true), findsOneWidget);
+    await t.fling(
+      find.descendant(of: find.byType(PostPage), matching: find.byType(TabBarView)),
+      const Offset(-320, 0),
+      1200,
+    );
+    await t.pumpAndSettle();
+    expect(pane, findsOneWidget);
+    expect(find.text('新回复', findRichText: true), findsOneWidget);
     final narrow = t.view.physicalSize;
     t.view.physicalSize = const Size(1120, 720);
     await t.pumpAndSettle();
@@ -421,22 +433,27 @@ void main() {
     expect(find.text('新回复', findRichText: true), findsOneWidget);
     t.view.physicalSize = narrow;
     await t.pumpAndSettle();
-    expect(find.text('全部回复'), findsOneWidget);
+    expect(find.text('全部回复 · 2'), findsOneWidget);
     expect(find.text('新回复', findRichText: true), findsOneWidget);
-    await tap(
-      t,
-      find.descendant(of: find.byType(BottomSheet), matching: find.byIcon(Icons.edit_outlined)),
-    );
+    await tap(t, find.descendant(of: pane, matching: find.byIcon(Icons.edit_outlined)));
     await t.enterText(find.byType(TextField).last, '回复正文');
     await tap(t, find.text('发送'));
     expect(submitted, [13]);
-    expect(find.text('全部回复'), findsOneWidget);
-    await t.fling(find.text('全部回复'), const Offset(0, 510), 1200);
+    expect(find.text('全部回复 · 3'), findsOneWidget);
+    await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.textContaining('查看 3 条回复'), findsOneWidget);
     expect(find.text('全部评论'), findsOneWidget);
     expect(find.byType(PostPage), findsOneWidget);
+
+    await tap(t, find.textContaining('查看 3 条回复'));
+    await t.fling(pane, const Offset(320, 0), 1200);
+    await t.pumpAndSettle();
+    expect(find.text('正文', findRichText: true), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byType(PostPage), findsNothing);
   });
 
   testWidgets('标题、Markdown 加粗及图片两侧文本一起复制，保留段落', (t) async {

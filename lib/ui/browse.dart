@@ -289,7 +289,8 @@ class _PostPageState extends State<PostPage> {
   int? _session;
   int _posted = 0;
   int _replies = 0;
-  final _commentsKey = GlobalKey();
+  var _commentsKey = GlobalKey();
+  bool _threadOpen = false;
   bool _acting = false;
   bool? _saved;
 
@@ -299,6 +300,8 @@ class _PostPageState extends State<PostPage> {
     final session = Provider.of<Accounts>(context).sessionVersion;
     if (_session != session) {
       _session = session;
+      _threadOpen = false;
+      _commentsKey = GlobalKey();
       _acting = false;
       _load();
     }
@@ -315,7 +318,13 @@ class _PostPageState extends State<PostPage> {
   Future<void> _comment(Entry item, TabController? tabs) async {
     final session = _session;
     if (!await writeComment(context, item) || !mounted || _session != session) return;
-    setState(() => _posted++);
+    setState(() {
+      _posted++;
+      if (_threadOpen) {
+        _threadOpen = false;
+        _commentsKey = GlobalKey();
+      }
+    });
     tabs?.animateTo(1);
   }
 
@@ -473,12 +482,18 @@ class _PostPageState extends State<PostPage> {
           builder: (context, box) {
             final split =
                 box.maxWidth >= 860 && box.maxWidth >= MediaQuery.textScalerOf(context).scale(640);
-            final comments = CommentPanel(
-              item,
+            final tabs = DefaultTabController.of(context);
+            final comments = ReplyPane(
               key: _commentsKey,
-              showComposer: false,
-              revision: _posted,
-              onReplySent: () => setState(() => _replies++),
+              subject: item,
+              active: true,
+              onThreadChanged: (open) => setState(() => _threadOpen = open),
+              child: CommentPanel(
+                item,
+                showComposer: false,
+                revision: _posted,
+                onReplySent: () => setState(() => _replies++),
+              ),
             );
             return Scaffold(
               appBar: AppBar(
@@ -494,19 +509,22 @@ class _PostPageState extends State<PostPage> {
                         ],
                       ),
               ),
-              bottomNavigationBar: Builder(
-                builder: (context) => PostActionBar(
+              bottomNavigationBar: ListenableBuilder(
+                listenable: tabs,
+                builder: (_, bar) =>
+                    _threadOpen && !split && tabs.index == 1 ? const SizedBox.shrink() : bar!,
+                child: PostActionBar(
                   liked: liked,
                   saved: saved,
                   likes: likes,
                   onLike: enabled ? () => _act(item, false) : null,
                   onSave: enabled ? () => _act(item, true) : null,
                   onShare: link == null ? null : () => shareContent(context, link, item.title),
-                  onComment: () => _comment(item, split ? null : DefaultTabController.of(context)),
+                  onComment: () => _comment(item, split ? null : tabs),
                 ),
               ),
               body: SafeArea(
-                bottom: false,
+                bottom: _threadOpen && !split,
                 child: Align(
                   alignment: Alignment.topCenter,
                   child: ConstrainedBox(

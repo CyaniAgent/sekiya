@@ -282,7 +282,7 @@ class Playback extends ChangeNotifier {
       _speed = prefs.value(Choice.speed) / 100;
     }
     item = entry;
-    line = '';
+    line = preferred ?? '';
     details = null;
     bullets = const [];
     notice = error = null;
@@ -398,7 +398,6 @@ class Playback extends ChangeNotifier {
     }
     loading = true;
     error = null;
-    _changed();
     try {
       await _activate(n, name, resume: resume, volume: oldVolume, speed: oldRate);
       if (!_current(n) || error == null) return;
@@ -437,6 +436,9 @@ class Playback extends ChangeNotifier {
     if (_audioSource) _listenInPlace = false;
     if (!_audioSource && !live && !local) _lastVideoLine = name;
     _checkpoint = resume;
+    // Publish the destination mode before awaiting an expiring URL or decoder.
+    _changed();
+    if (!_current(n)) return;
     try {
       var uri = details!.sources[name];
       if (uri != null && needsRenewal(uri)) {
@@ -747,8 +749,11 @@ class Playback extends ChangeNotifier {
       return;
     }
     try {
+      final changed = _wantPlay != play;
       _wantPlay = play;
       _armStallTimer();
+      // A buffering decoder may already report paused and emit no new event.
+      if (changed && player.value.isPlaying == play) _changed();
       if (_wantPlay) {
         if (!local && needsRenewal(details?.sources[line])) {
           await changeLine(line);

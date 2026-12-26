@@ -57,7 +57,7 @@
   "autoPip": "Picture-in-picture on Home",
   "autoPipHelp": "Keep watching when you go Home from a playing video or live stream",
   "backgroundAudio": "Background audio",
-  "backgroundAudioHelp": "Keep listening in other apps or with the screen locked. Pause or stop from system media controls.",
+  "backgroundAudioHelp": "Keep videos and live streams playing in other apps or on the lock screen. Audio-only mode works in the background automatically. Use system media controls to pause or stop.",
   "backgroundAudioFailed": "Background audio is unavailable. Playback will pause when you leave the app.",
   "notifications": "Notices",
   "loginExpired": "Sign in again from your profile.",

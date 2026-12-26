@@ -181,7 +181,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backgroundAudio => '后台音频';
 
   @override
-  String get backgroundAudioHelp => '切换应用或锁屏后继续播放，可从系统媒体控件暂停或停止';
+  String get backgroundAudioHelp => '开启后，普通视频和直播也能在切换应用或锁屏后继续播放。听视频自动支持后台播放，可用系统媒体控件暂停或停止。';
 
   @override
   String get backgroundAudioFailed => '无法启动后台音频，离开应用时将暂停';

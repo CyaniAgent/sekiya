@@ -197,10 +197,12 @@ internal class SystemPlayback(private val activity: MainActivity, messenger: Bin
         }
         val playing = args["playing"] == true
         val loading = args["loading"] == true
+        // A pending play request still needs the foreground service and wake lock.
+        val ongoing = playing || loading
         val duration = (args["duration"] as Number).toLong()
         val position = (args["position"] as Number).toLong()
         val rate = (args["rate"] as Number).toFloat()
-        val info = MediaInfo(args["title"] as String, args["artist"] as String, playing, duration)
+        val info = MediaInfo(args["title"] as String, args["artist"] as String, ongoing, duration)
         configurePip(args["auto"] == true, (args["ratio"] as Number).toDouble())
         background = args["background"] == true
         val media = session ?: createSession(serial)
@@ -215,26 +217,28 @@ internal class SystemPlayback(private val activity: MainActivity, messenger: Bin
             PlaybackState.ACTION_PLAY or PlaybackState.ACTION_STOP
         if (duration > 0) actions = actions or PlaybackState.ACTION_SEEK_TO
         val state = when {
-            playing -> PlaybackState.STATE_PLAYING
             loading -> PlaybackState.STATE_BUFFERING
+            playing -> PlaybackState.STATE_PLAYING
             else -> PlaybackState.STATE_PAUSED
         }
         media.setPlaybackState(PlaybackState.Builder().setActions(actions)
-            .setState(state, position, if (playing) rate else 0f).build())
-        media.isActive = playing || pip || (background && service)
-        if (background && (playing || service)) {
+            .setState(state, position, if (playing && !loading) rate else 0f).build())
+        media.isActive = playing || pip || (background && (ongoing || service))
+        if (background && (ongoing || service)) {
             if (!service || info != previous) {
                 serviceIntent.putExtra("token", media.sessionToken)
                     .putExtra("session", serial)
                     .putExtra("title", info.title).putExtra("artist", info.artist)
-                    .putExtra("playing", playing)
+                    .putExtra("ongoing", ongoing)
                 if (!service) ContextCompat.startForegroundService(activity, serviceIntent)
                 else activity.startService(serviceIntent)
                 service = true
             }
         } else stopService()
         previous = info
-        sound(playing, args["mpv"] == true)
+        // During reconnect the old decoder is gone. Keep its focus until the
+        // next decoder takes over or the listener explicitly pauses.
+        sound(ongoing, args["mpv"] == true || (loading && focused))
         return true
     }
 
@@ -257,5 +261,5 @@ internal class SystemPlayback(private val activity: MainActivity, messenger: Bin
         channel.setMethodCallHandler(null)
     }
 
-    private data class MediaInfo(val title: String, val artist: String, val playing: Boolean, val duration: Long)
+    private data class MediaInfo(val title: String, val artist: String, val ongoing: Boolean, val duration: Long)
 }

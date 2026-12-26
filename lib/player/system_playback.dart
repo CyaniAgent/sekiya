@@ -32,13 +32,15 @@ class SystemPlayback extends ChangeNotifier with WidgetsBindingObserver {
   bool _connected = false, _pip = false, _supportsPip = false, _audioFailed = false;
   bool _stopped = false, _pausing = false;
   Record? _last;
+  int _update = 0;
   String? _item;
   int _session = 0;
   bool get pip => _pip;
   bool get supportsPip => _supportsPip;
   bool get audioFailed => _audioFailed;
-  bool get _background =>
-      _player.prefs.on(Option.backgroundAudio) && !_audioFailed && (desktop || _connected);
+  bool get _backgroundRequested =>
+      android && _player.audioOnly || _player.prefs.on(Option.backgroundAudio);
+  bool get _background => _backgroundRequested && !_audioFailed && (desktop || _connected);
   bool get _video {
     final size = _player.controller?.value.size;
     return _player.ready && !_player.audioOnly && size != null && !size.isEmpty && size.isFinite;
@@ -74,6 +76,7 @@ class SystemPlayback extends ChangeNotifier with WidgetsBindingObserver {
     _last = null;
     _item = null;
     _session++;
+    _audioFailed = false;
     _stopped = false;
     _applyPolicy();
     _sync();
@@ -86,7 +89,7 @@ class SystemPlayback extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _preferencesChanged() {
-    if (!_player.prefs.on(Option.backgroundAudio) && _audioFailed) {
+    if (!_backgroundRequested && _audioFailed) {
       _audioFailed = false;
       notifyListeners();
     }
@@ -102,6 +105,11 @@ class SystemPlayback extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     _hidden = state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
+    if (state == AppLifecycleState.resumed && _audioFailed) {
+      _audioFailed = false;
+      _sync();
+      notifyListeners();
+    }
     _applyPolicy();
   }
 
@@ -118,7 +126,11 @@ class SystemPlayback extends ChangeNotifier with WidgetsBindingObserver {
 
   void _sync() {
     if (_disposed) return;
-    if (_hidden && _player.playing) _applyPolicy();
+    if (_audioFailed && (!_backgroundRequested || _item != _player.item?.key)) {
+      _audioFailed = false;
+      notifyListeners();
+    }
+    if (_hidden && (_player.playing || _player.wantsPlayback)) _applyPolicy();
     if (!_connected) return;
     final p = _player;
     final item = p.item;
@@ -132,10 +144,12 @@ class SystemPlayback extends ChangeNotifier with WidgetsBindingObserver {
         item != null &&
         !p.suspended &&
         !_stopped &&
-        (p.ready && !p.controller!.value.isCompleted || p.loading && p.wantsPlayback);
+        (p.ready && !p.controller!.value.isCompleted ||
+            p.loading && (p.wantsPlayback || android && p.audioOnly));
     final title = p.prefs.on(Option.privateMode) ? 'Sekiya' : item?.title ?? '';
     final artist = p.prefs.on(Option.privateMode) ? '' : item?.author ?? '';
     final playing = p.playing && p.wantsPlayback;
+    final loading = p.wantsPlayback && (p.loading || p.waitingForMedia);
     final auto =
         _supportsPip &&
         android &&
@@ -160,7 +174,7 @@ class SystemPlayback extends ChangeNotifier with WidgetsBindingObserver {
       duration,
       position ~/ 5000,
       p.rate,
-      p.loading,
+      loading,
       _pip,
     );
     if (_last == key) return;
@@ -182,14 +196,15 @@ class SystemPlayback extends ChangeNotifier with WidgetsBindingObserver {
         'position': position,
         'rate': p.rate,
         'mpv': p.controller is MpvEngine,
-        'loading': p.loading,
+        'loading': loading,
       }),
     );
   }
 
   Future<void> _publish(Map<String, Object> state) async {
+    final update = ++_update;
     final ok = await _invoke<bool>('update', state);
-    if (_disposed || state['session'] != _session) return;
+    if (_disposed || update != _update || state['session'] != _session) return;
     if (ok != true && state['background'] == true && _background) {
       _audioFailed = true;
       _applyPolicy();

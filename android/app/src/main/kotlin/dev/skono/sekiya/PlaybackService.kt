@@ -75,22 +75,25 @@ class PlaybackService : Service() {
             }
             return START_NOT_STICKY
         }
-        val playing = intent.getBooleanExtra("playing", false)
+        val ongoing = intent.getBooleanExtra("ongoing", false)
         serial = intent.getIntExtra("session", 0)
         controller = MediaController(this, token)
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL)
             else Notification.Builder(this)
+        if (Build.VERSION.SDK_INT >= 31) {
+            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        }
         val notification = builder
             .setSmallIcon(R.drawable.playback_notification)
             .setContentTitle(intent.getStringExtra("title"))
             .setContentText(intent.getStringExtra("artist"))
             .setContentIntent(openApp(this))
             .setShowWhen(false)
-            .setOngoing(playing)
+            .setOngoing(ongoing)
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_TRANSPORT)
             .setStyle(Notification.MediaStyle().setMediaSession(token).setShowActionsInCompactView(0, 1))
-            .addAction(if (playing) action("pause", android.R.drawable.ic_media_pause, R.string.pause)
+            .addAction(if (ongoing) action("pause", android.R.drawable.ic_media_pause, R.string.pause)
                 else action("play", android.R.drawable.ic_media_play, R.string.play))
             .addAction(action("stop", android.R.drawable.ic_menu_close_clear_cancel, R.string.stop))
             .build()
@@ -103,7 +106,7 @@ class PlaybackService : Service() {
             return START_NOT_STICKY
         }
         handler.removeCallbacks(stopIdle)
-        if (playing) {
+        if (ongoing) {
             if (!wake.isHeld) wake.acquire()
         } else {
             if (wake.isHeld) wake.release()

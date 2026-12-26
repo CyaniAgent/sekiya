@@ -18,7 +18,7 @@ import 'feed_model.dart';
 import 'feeds.dart';
 import 'member.dart';
 
-part 'video_reply_pane.dart';
+part 'reply_pane.dart';
 part 'comment_menu.dart';
 
 class CommentPanel extends StatelessWidget {
@@ -88,12 +88,10 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
       widget.onReplySent?.call();
     }
 
-    if (subject.kind == Kind.video) {
-      final pane = list.findAncestorStateOfType<_VideoReplyPaneState>();
-      if (pane != null) {
-        pane.open(parent, model.replyCount(parent), recordReply);
-        return;
-      }
+    final pane = list.findAncestorStateOfType<_ReplyPaneState>();
+    if (pane != null) {
+      pane.open(parent, model.replyCount(parent), recordReply);
+      return;
     }
 
     final duration = list.read<Preferences>().timing(list, 230);
@@ -172,12 +170,12 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
 
         final order = _ascending ? context.l10n.oldestFirst : context.l10n.newestFirst;
         void changeOrder() => setState(() => _ascending = !_ascending);
-        final videoThread = parent != null && item.kind == Kind.video;
+        final inlineThread = parent != null && widget.onClose != null;
         final controls = Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 6, 0),
           child: Row(
             children: [
-              if (parent != null && !videoThread)
+              if (parent != null && !inlineThread)
                 IconButton(
                   tooltip: context.l10n.allComments,
                   autofocus: context.read<Preferences>().tv,
@@ -188,7 +186,7 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
                 child: Text(
                   parent == null
                       ? context.l10n.allComments
-                      : videoThread
+                      : inlineThread
                       ? '${context.l10n.allReplies} · ${widget.replyCount ?? parent.comments}'
                       : context.l10n.allReplies,
                   style: Theme.of(context).textTheme.titleSmall,
@@ -222,7 +220,7 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   CommentTile(parent, subject: item, thread: true, root: true),
-                  if (videoThread)
+                  if (inlineThread)
                     Divider(height: 6, thickness: 6, color: colors.surfaceContainerLow)
                   else
                     const Divider(height: 1),
@@ -232,12 +230,12 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
           subject: item,
           thread: parent != null,
           onExpand: parent == null ? (entry) => _showReplies(context, entry) : null,
-          header: root == null || videoThread ? root : _ThreadEntrance(offset: 22, child: root),
-          pinnedHeader: videoThread ? Material(color: colors.surface, child: controls) : null,
+          header: root == null || inlineThread ? root : _ThreadEntrance(offset: 22, child: root),
+          pinnedHeader: inlineThread ? Material(color: colors.surface, child: controls) : null,
         );
         return Column(
           children: [
-            if (videoThread)
+            if (inlineThread)
               Padding(
                 padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
                 child: Row(
@@ -262,7 +260,7 @@ class _CommentsState extends State<_Comments> with AutomaticKeepAliveClientMixin
             else
               controls,
             Expanded(
-              child: parent == null || videoThread
+              child: parent == null || inlineThread
                   ? list
                   : _ThreadEntrance(offset: 38, child: list),
             ),

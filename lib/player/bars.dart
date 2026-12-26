@@ -427,22 +427,9 @@ extension _PlayerBars on _PlayerSurfaceState {
           if (switchAudio)
             PlayerControlButton(
               key: const ValueKey('player-toggle-audio'),
-              selected: p.audioOnly,
-              label: p.audioOnly
-                  ? context.l10n.backToVideo
-                  : p.listenTarget != null
-                  ? context.l10n.audioOnly
-                  : context.l10n.listenToVideo,
-              onPressed: p.loading
-                  ? null
-                  : () {
-                      final hint = !p.audioOnly && p.listenTarget == null && !p.local;
-                      unawaited(p.toggleListening());
-                      _show(
-                        hint ? (Icons.headphones_rounded, context.l10n.listenUsingVideo) : null,
-                      );
-                    },
-              child: Icon(p.audioOnly ? Icons.ondemand_video_rounded : Icons.headphones_rounded),
+              label: context.l10n.listenToVideo,
+              onPressed: p.loading ? null : p.toggleListening,
+              child: const Icon(Icons.headphones_rounded),
             ),
           if (fit)
             label(context.l10n.aspectRatio, _fit.label(context), PlayerMenu.picture, fitWidth),
