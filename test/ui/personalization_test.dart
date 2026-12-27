@@ -14,6 +14,38 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../support.dart';
 
 void main() {
+  test('播放器外观恢复工具栏和全屏控件，保留后台播放偏好', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = Preferences(await SharedPreferences.getInstance(), tv: false);
+    const buttons = [
+      Option.playerListenButton,
+      Option.playerHomeButton,
+      Option.playerPipButton,
+      Option.playerBulletSettings,
+      Option.fullscreenActions,
+      Option.fullscreenClock,
+      Option.fullscreenCapture,
+    ];
+    for (final option in buttons) {
+      prefs.toggle(option, false);
+    }
+    prefs.select(Choice.lockPosition, 2);
+    prefs.select(Choice.progressHint, 3);
+    final saved = prefs.snapshot();
+    prefs.applyLook({}, group: LookGroup.player);
+    for (final option in buttons) {
+      expect(prefs.on(option), isTrue);
+    }
+    prefs.toggle(Option.backgroundAudio, true);
+    prefs.applyLook(saved, group: LookGroup.player);
+    for (final option in buttons) {
+      expect(prefs.on(option), isFalse);
+    }
+    expect(prefs.value(Choice.lockPosition), 2);
+    expect(prefs.value(Choice.progressHint), 3);
+    expect(prefs.on(Option.backgroundAudio), isTrue);
+  });
+
   test('兼容旧版导航偏好，恢复原有设置时保留隐私项和账号数据', () async {
     SharedPreferences.setMockInitialValues({
       'preferences': jsonEncode({

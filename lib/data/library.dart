@@ -5,6 +5,7 @@ import 'package:ottohub_sdk_dart/ottohub_sdk_dart.dart';
 import '../domain/content.dart';
 import '../domain/media_expiry.dart';
 import 'chat_room.dart';
+import 'error_log.dart';
 import 'live_chat.dart';
 import 'mapping.dart';
 import 'submission.dart';
@@ -14,6 +15,7 @@ part 'creator.dart';
 
 OttohubClient newClient() => OttohubClient(
   options: OttohubOptions(
+    errorLogger: ErrorLog.instance.recordRequest,
     requestTimeout: const Duration(seconds: 12),
     uploadTimeout: const Duration(minutes: 2),
     retryPolicy: const RetryPolicy(maxAttempts: 2, initialDelay: Duration(milliseconds: 400)),
@@ -195,7 +197,13 @@ class Library {
     final limit = switch (feed) {
       Feed.inbox => MessageService.conversationPageSize,
       Feed.followingUsers || Feed.fans => _peopleLimit,
-      Feed.following || Feed.notices || Feed.replies || Feed.mentions || Feed.conversation => 20,
+      Feed.following ||
+      Feed.notices ||
+      Feed.replies ||
+      Feed.mentions ||
+      Feed.moderation ||
+      Feed.staffInvites ||
+      Feed.conversation => 20,
       _ => size,
     };
     if (feed == Feed.live) {
@@ -281,6 +289,8 @@ class Library {
       Feed.notices => m.systemMessages(offset: offset, limit: limit),
       Feed.replies => m.commentReplies(offset: offset, limit: limit),
       Feed.mentions => m.mentions(offset: offset, limit: limit),
+      Feed.moderation => _api.moderation.logs(offset: offset, limit: limit),
+      Feed.staffInvites => v.staffInvites(offset: offset, limit: limit),
       Feed.conversation => m.conversationMessages(argument, offset: offset, limit: limit),
       Feed.myVideos => v.manageList(offset: offset, limit: size),
       Feed.myPosts => _api.blogs.manageList(offset: offset, limit: size),
@@ -293,7 +303,6 @@ class Library {
     final items = <Entry>[];
     for (final (i, obj) in page.items.indexed) {
       if (feed == Feed.sections && obj.string('description') != '官方频道') continue;
-      if (feed == Feed.inbox && obj.string('uid') == MessageService.systemUserId) continue;
       if (feed == Feed.authorMedia && obj.string('uid') != argument) continue;
       final entry = mapEntry(obj, feed, offset + i);
       if (feed == Feed.following && argument.isNotEmpty && entry.uid != argument) continue;
@@ -448,11 +457,7 @@ class Library {
 
   Future<List<Bullet>> bullets(String id) async {
     final response = await _api.comments.danmaku(id);
-    // The SDK's typed pager expects an object. This endpoint can return a bare array.
-    if (response.data.items.isNotEmpty) return mapBullets(response.data.items);
-    final raw = response.raw['data'];
-    if (raw is! List<Object?>) return [];
-    return mapBullets(raw.whereType<Map<String, Object?>>().map(Danmaku.new).toList());
+    return mapBullets(response.data.items);
   }
 
   Future<int> relationship(String uid, {bool toggle = false}) async {
@@ -480,6 +485,17 @@ class Library {
 
   Future<void> sendMessage(String uid, String message) async {
     await _api.messages.sendMessage(receiver: int.parse(uid), message: message);
+  }
+
+  Future<FollowingAutoReply> followingAutoReply() =>
+      _api.following.getAutoReply().then((response) => response.data);
+
+  Future<void> saveFollowingAutoReply({required bool enabled, required String message}) async {
+    await _api.following.setAutoReply(enabled: enabled, message: message);
+  }
+
+  Future<void> deleteFollowingAutoReply() async {
+    await _api.following.deleteAutoReply();
   }
 
   Future<void> recallMessage(int id) async {
@@ -543,15 +559,16 @@ class Library {
     required int mode,
     required int color,
   }) async {
-    await _api.comments.sendDanmaku(
+    final response = await _api.comments.sendDanmaku(
       videoId: id,
       text: text,
       time: position.inMilliseconds / 1000,
       mode: mode,
       color: color,
-      fontSize: 20,
+      fontSize: 25,
       render: 0,
     );
+    if (response.status != 'success') throw const FormatException();
   }
 
   Future<void> savePosition(String id, int seconds) async {

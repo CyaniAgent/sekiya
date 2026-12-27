@@ -38,6 +38,8 @@ enum Feed {
   notices,
   replies,
   mentions,
+  moderation,
+  staffInvites,
   conversation,
   myVideos,
   myPosts,
@@ -57,6 +59,8 @@ enum Feed {
     notices ||
     replies ||
     mentions ||
+    moderation ||
+    staffInvites ||
     conversation ||
     myVideos ||
     myPosts ||
@@ -69,7 +73,7 @@ enum Feed {
   static const home = [live, recommended, popular, latest, sections];
   static const timeline = [following, posts, hotPosts];
   static const collections = [favorites, favoritePosts];
-  static const messages = [inbox, notices, replies, mentions];
+  static const messages = [inbox, chat, notices, replies, mentions, moderation, staffInvites];
   static const relations = [followingUsers, fans];
   static const author = [uploads, authorPosts, authorArt, authorMedia];
   static const explore = [images, channels, media, chat];
@@ -113,6 +117,9 @@ class Member {
 }
 
 class Entry {
+  /// The main site's reserved UID 0 is a read-only system conversation.
+  bool get isSystemConversation => kind == Kind.user && id == '0';
+
   const Entry({
     required this.kind,
     required this.id,
@@ -149,6 +156,7 @@ class Entry {
     this.attachedVideo,
     this.online = true,
     this.sensitive = false,
+    this.tags = const [],
   });
   final Kind kind;
   final String id, title, author, uid, cover, avatar, description, when, videoId;
@@ -166,6 +174,7 @@ class Entry {
   final List<String> attachments, previews;
   final Entry? attachedVideo;
   final bool online, sensitive;
+  final List<String> tags;
   String get key => '${kind.name}:$id';
   bool get playable => kind == Kind.video || kind == Kind.live;
 

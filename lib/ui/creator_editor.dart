@@ -11,6 +11,7 @@ import '../data/submission.dart';
 import '../data/video_upload.dart';
 import 'browse.dart';
 import 'core.dart';
+import 'photo_picker.dart';
 import 'document_page.dart';
 import 'skeleton.dart';
 import 'input_panels.dart';
@@ -170,23 +171,18 @@ class _CreatorEditorState extends State<_Editor> with InputPanels<_Editor> {
     if (_choosing || _busy) return;
     setState(() => _choosing = true);
     try {
-      final file = await openFile(
-        acceptedTypeGroups: [
-          cover
-              ? XTypeGroup(
-                  label: context.l10n.cover,
-                  extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp'],
-                  mimeTypes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
-                  uniformTypeIdentifiers: ['public.image'],
-                )
-              : XTypeGroup(
+      final file = cover
+          ? await pickDevicePhoto(context.l10n.cover)
+          : await openFile(
+              acceptedTypeGroups: [
+                XTypeGroup(
                   label: context.l10n.videos,
                   extensions: ['mp4', 'mov', 'm4v'],
                   mimeTypes: ['video/mp4', 'video/quicktime', 'video/x-m4v'],
                   uniformTypeIdentifiers: ['public.movie'],
                 ),
-        ],
-      );
+              ],
+            );
       if (file == null || !_active) return;
       final media = await SelectedMedia.read(file, cover: cover);
       if (!_active) return;
@@ -455,7 +451,7 @@ class _CreatorEditorState extends State<_Editor> with InputPanels<_Editor> {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      LinearProgressIndicator(value: _progress),
+                      WaveProgressIndicator(value: _progress),
                     ],
                   ),
                 ),

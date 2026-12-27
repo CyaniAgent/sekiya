@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:app_links/app_links.dart';
 import 'package:dynamic_color/dynamic_color.dart';
@@ -9,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/accounts.dart';
+import 'data/error_log.dart';
 import 'data/app_updates.dart';
 import 'data/library.dart';
 import 'data/follows.dart';
@@ -27,6 +29,18 @@ import 'ui/welcome.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = await SharedPreferences.getInstance();
+  final log = ErrorLog.instance..initialize(store);
+  final previousFlutterError = FlutterError.onError;
+  FlutterError.onError = (details) {
+    log.recordRuntime(details.exception, framework: true);
+    previousFlutterError?.call(details);
+  };
+  final dispatcher = PlatformDispatcher.instance;
+  final previousError = dispatcher.onError;
+  dispatcher.onError = (error, stack) {
+    log.recordRuntime(error, framework: false);
+    return previousError?.call(error, stack) ?? false;
+  };
   const tv = appFlavor == 'tv' || bool.fromEnvironment('SEKIYA_TV');
   runApp(
     Sekiya(
@@ -75,11 +89,8 @@ class Sekiya extends StatelessWidget {
         create: (_) => Unread(client),
         update: (_, accounts, prefs, unread) => unread!
           ..bind(
-            accounts.signedIn &&
-                    prefs.value(Choice.messageBadge) != 0 &&
-                    !prefs.on(Option.privateMode)
-                ? accounts.sessionVersion
-                : null,
+            accounts.signedIn ? accounts.sessionVersion : null,
+            polling: prefs.value(Choice.messageBadge) != 0 && !prefs.on(Option.privateMode),
           ),
         lazy: false,
       ),

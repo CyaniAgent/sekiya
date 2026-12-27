@@ -3,6 +3,7 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/strings.dart';
 import '../data/preferences.dart';
 import '../domain/content.dart';
 import '../ui/motion.dart';
@@ -34,6 +35,8 @@ class PlayerControlButton extends StatelessWidget {
     super.key,
   });
 
+  static double extent(bool tv) => tv ? 56 : 44;
+
   final String label;
   final Widget child;
   final VoidCallback? onPressed;
@@ -48,7 +51,7 @@ class PlayerControlButton extends StatelessWidget {
     final prefs = context.watch<Preferences>();
     final tv = prefs.tv;
     final accent = playerAccent(Theme.of(context).colorScheme);
-    final size = tv ? 56.0 : 44.0;
+    final size = PlayerControlButton.extent(tv);
     return IconButton(
       tooltip: label,
       isSelected: selected,
@@ -82,6 +85,148 @@ class PlayerControlButton extends StatelessWidget {
             backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
           ),
       icon: child,
+    );
+  }
+}
+
+/// The player and settings preview share the same layout and visibility rules.
+class PlayerToolbar extends StatelessWidget {
+  const PlayerToolbar({
+    required this.onBack,
+    required this.onHome,
+    required this.onOptions,
+    this.onListen,
+    this.onSend,
+    this.onPip,
+    this.onBulletSettings,
+    this.title,
+    this.clock,
+    this.loading = false,
+    this.full = false,
+    this.large = false,
+    super.key,
+  });
+
+  final VoidCallback onBack, onHome, onOptions;
+  final VoidCallback? onListen, onSend, onPip, onBulletSettings;
+  final String? title;
+  final Widget? clock;
+  final bool loading, full, large;
+
+  @override
+  Widget build(BuildContext context) {
+    final prefs = context.watch<Preferences>();
+    final danmaku = prefs.on(Option.danmaku);
+    final tv = prefs.tv;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Keep back and options reachable, then give listening the first free slot.
+        final size = PlayerControlButton.extent(tv);
+        var space = constraints.maxWidth - size * 2;
+        bool reserve(double width) {
+          if (space < width) return false;
+          space -= width;
+          return true;
+        }
+
+        final listen = onListen != null && prefs.on(Option.playerListenButton) && reserve(size);
+        final bullets = onSend != null && reserve(size * 2);
+        final pip =
+            onPip != null &&
+            (!full || constraints.maxWidth >= 508) &&
+            prefs.on(Option.playerPipButton) &&
+            reserve(size);
+        final settings =
+            onBulletSettings != null && prefs.on(Option.playerBulletSettings) && reserve(size);
+        final home = (!full || large) && prefs.on(Option.playerHomeButton) && reserve(size);
+        final clockWidth = tv ? 90.0 : 130.0;
+        final showClock = clock != null && prefs.on(Option.fullscreenClock) && reserve(clockWidth);
+        return Row(
+          children: [
+            PlayerControlButton(
+              label: context.l10n.back,
+              strength: full ? TouchStrength.light : null,
+              onPressed: onBack,
+              iconSize: 21,
+              child: const Icon(Icons.arrow_back_rounded),
+            ),
+            if (home)
+              PlayerControlButton(
+                label: context.l10n.backHome,
+                strength: null,
+                onPressed: onHome,
+                iconSize: 21,
+                child: const Icon(Icons.home_rounded),
+              ),
+            Expanded(
+              child: title != null
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        title!,
+                        style: playerTimeStyle.copyWith(
+                          fontSize: tv ? 22 : 16,
+                          fontWeight: tv ? FontWeight.w600 : FontWeight.w500,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            if (showClock)
+              SizedBox(
+                width: clockWidth,
+                child: FittedBox(fit: BoxFit.scaleDown, child: clock!),
+              ),
+            if (bullets) ...[
+              PlayerControlButton(
+                label: context.l10n.sendBullet,
+                onPressed: onSend,
+                iconSize: 20,
+                child: const Icon(Icons.chat_bubble_outline_rounded),
+              ),
+              PlayerControlButton(
+                label: danmaku ? context.l10n.hideBullets : context.l10n.enableBullets,
+                strength: TouchStrength.selection,
+                selected: danmaku,
+                onPressed: () => prefs.toggle(Option.danmaku, !danmaku),
+                iconSize: 21,
+                child: Icon(danmaku ? Icons.subtitles_rounded : Icons.subtitles_off_rounded),
+              ),
+            ],
+            if (listen)
+              PlayerControlButton(
+                key: const ValueKey('player-toggle-audio'),
+                label: context.l10n.listenToVideo,
+                onPressed: loading ? null : onListen,
+                child: const Icon(Icons.headphones_rounded),
+              ),
+            if (pip)
+              PlayerControlButton(
+                key: const ValueKey('enter-pip'),
+                label: context.l10n.systemPip,
+                onPressed: onPip,
+                iconSize: 21,
+                child: const Icon(Icons.picture_in_picture_alt_rounded),
+              ),
+            if (settings)
+              PlayerControlButton(
+                label: context.l10n.bulletSettings,
+                onPressed: onBulletSettings,
+                iconSize: 20,
+                child: const Icon(Icons.tune_rounded),
+              ),
+            PlayerControlButton(
+              key: const ValueKey('player-options'),
+              label: context.l10n.playbackOptions,
+              onPressed: onOptions,
+              iconSize: 21,
+              child: const Icon(Icons.more_vert_rounded),
+            ),
+          ],
+        );
+      },
     );
   }
 }

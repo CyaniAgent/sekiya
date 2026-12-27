@@ -114,6 +114,9 @@ void main() {
         expect(prefs.value(Choice.watchSplit), Choice.watchSplit.initial);
       }
       final line = find.byKey(const ValueKey((Choice.watchSplit, 'line')));
+      expect(line, findsNothing);
+      prefs.toggle(Option.splitLine, true);
+      await tester.pumpAndSettle();
       expect(line, findsOneWidget);
       prefs.toggle(Option.splitLine, false);
       await tester.pumpAndSettle();

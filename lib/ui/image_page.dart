@@ -109,7 +109,7 @@ class _ImagePageState extends State<ImagePage> {
                   ),
                 ),
                 if (snapshot.connectionState == ConnectionState.waiting)
-                  const LinearProgressIndicator(minHeight: 2),
+                  const WaveProgressIndicator(value: null, height: 4),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [

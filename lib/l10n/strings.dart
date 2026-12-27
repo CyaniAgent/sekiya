@@ -42,6 +42,8 @@ extension ContentLabels on AppLocalizations {
     Feed.notices => notifications,
     Feed.replies => replies,
     Feed.mentions => mentions,
+    Feed.moderation => moderationLog,
+    Feed.staffInvites => staffInvites,
     Feed.myVideos => manageVideos,
     Feed.myPosts => managePosts,
     Feed.myArt => manageArt,

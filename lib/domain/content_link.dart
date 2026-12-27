@@ -10,12 +10,21 @@ class ContentLink {
   static final _code = RegExp(r'^(oid|uid|ov|vid|ob|omid)[ :：#]*(\d{1,18})$', caseSensitive: false);
   static final _number = RegExp(r'^\d{1,18}$');
   static final _room = RegExp(
-    r'^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$',caseSensitive:false,
+    r'^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$',
+    caseSensitive: false,
   );
-  static final _bareHost = RegExp(r'^(?:(?:www\.|seiga\.)?ottohub\.cn|otoo\.live)/', caseSensitive: false);
+  static final _bareHost = RegExp(
+    r'^(?:(?:www\.|seiga\.)?ottohub\.cn|otoo\.live)/',
+    caseSensitive: false,
+  );
   static const _paths = {
-    'v': Kind.video, 'b': Kind.post, 'u': Kind.user, 'channel': Kind.channel,
-    'media': Kind.media, 'seiga': Kind.image, 'live': Kind.live,
+    'v': Kind.video,
+    'b': Kind.post,
+    'u': Kind.user,
+    'channel': Kind.channel,
+    'media': Kind.media,
+    'seiga': Kind.image,
+    'live': Kind.live,
   };
 
   static ContentLink? of(Kind kind, String id) {
@@ -42,7 +51,9 @@ class ContentLink {
     }
     if (text.contains(RegExp(r'\s'))) return null;
     final uri = Uri.tryParse(_bareHost.hasMatch(text) ? 'https://$text' : text);
-    if (uri == null || uri.hasPort || uri.userInfo.isNotEmpty || uri.authority.contains('@')) return null;
+    if (uri == null || uri.hasPort || uri.userInfo.isNotEmpty || uri.authority.contains('@')) {
+      return null;
+    }
     final relative = !uri.hasScheme && !uri.hasAuthority && text.startsWith('/');
     final custom = uri.isScheme('sekiya');
     if (!relative && !custom && !uri.isScheme('https') && !uri.isScheme('http')) return null;
@@ -98,14 +109,16 @@ class ContentLink {
     caseSensitive: false,
   );
 
-  static Iterable<({int start,int end,String text,ContentLink link})> matches(String source) sync* {
+  static Iterable<({int start, int end, String text, ContentLink link})> matches(
+    String source,
+  ) sync* {
     for (final match in _token.allMatches(source)) {
       final full = match[0]!;
       String label, target;
       if (full.startsWith('[')) {
         final split = full.indexOf('](');
-        label = full.substring(1,split);
-        target = full.substring(split+2,full.length-1);
+        label = full.substring(1, split);
+        target = full.substring(split + 2, full.length - 1);
       } else if (full.startsWith('<') && full.endsWith('>')) {
         label = target = full.substring(1, full.length - 1);
       } else {
@@ -113,7 +126,9 @@ class ContentLink {
       }
       final link = parse(target);
       if (link == null) continue;
-      final end = full.startsWith('[') || full.startsWith('<') ? match.end : match.start + label.length;
+      final end = full.startsWith('[') || full.startsWith('<')
+          ? match.end
+          : match.start + label.length;
       yield (start: match.start, end: end, text: label, link: link);
     }
   }

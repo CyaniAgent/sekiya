@@ -10,6 +10,7 @@ import '../l10n/strings.dart';
 import '../data/accounts.dart';
 import '../data/library.dart';
 import '../data/preferences.dart';
+import '../data/unread.dart';
 import '../domain/content.dart';
 import 'browse.dart';
 import 'cards.dart';
@@ -345,9 +346,13 @@ class FeedView extends StatelessWidget {
     final session = feed == Feed.inbox ? context.select<Accounts, int>((a) => a.sessionVersion) : 0;
     return ChangeNotifierProvider(
       key: ValueKey((query, owner, session, revision)),
-      create: (ctx) =>
-          FeedModel(ctx.read<Library>(), query)
-            ..open(cache: !ctx.read<Preferences>().on(Option.privateMode)),
+      create: (ctx) => FeedModel(
+        ctx.read<Library>(),
+        query,
+        onPage: feed == Feed.inbox
+            ? (rows) => ctx.read<Unread>().observeInbox(session, rows)
+            : null,
+      )..open(cache: !ctx.read<Preferences>().on(Option.privateMode)),
       child: FeedList(header: header, onOpen: onOpen, selectedId: selectedId),
     );
   }
@@ -620,12 +625,13 @@ class _FeedListState extends State<FeedList>
     Widget nestedHeader() =>
         SliverOverlapInjector(handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context));
     Widget status(Widget child, {bool refreshable = false}) {
-      if (!widget.nested && !refreshable) return child;
+      if (!widget.nested && !refreshable && widget.header == null) return child;
       final content = CustomScrollView(
         primary: widget.nested,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           if (widget.nested) nestedHeader(),
+          if (widget.header != null) SliverToBoxAdapter(child: widget.header),
           SliverFillRemaining(child: child),
         ],
       );
@@ -680,7 +686,7 @@ class _FeedListState extends State<FeedList>
       );
     }
     final tv = prefs.tv;
-    if (visible.isEmpty && widget.header == null && !model.busy) {
+    if (visible.isEmpty && (widget.header == null || inbox) && !model.busy) {
       final search = Feed.search.contains(feed);
       final timeline = feed == Feed.following ? DefaultTabController.maybeOf(context) : null;
       final tabs = prefs.tabs(TabArea.timeline);
@@ -713,6 +719,8 @@ class _FeedListState extends State<FeedList>
                 Feed.notices => context.l10n.noNotices,
                 Feed.replies => context.l10n.noReplies,
                 Feed.mentions => context.l10n.noMentions,
+                Feed.moderation => context.l10n.noModerationLogs,
+                Feed.staffInvites => context.l10n.noStaffInvites,
                 _ =>
                   Feed.search.contains(feed)
                       ? context.l10n.noResults(context.l10n.feed(feed))
@@ -857,8 +865,14 @@ class _FeedListState extends State<FeedList>
                       thickness: timeline ? 8 : 1,
                       color: timeline
                           ? Theme.of(context).colorScheme.surfaceContainerLow
+                          : inbox
+                          ? Theme.of(context).colorScheme.outlineVariant.withValues(alpha: .25)
                           : Theme.of(context).colorScheme.outlineVariant,
-                      indent: timeline ? 0 : 16,
+                      indent: timeline
+                          ? 0
+                          : inbox
+                          ? 72
+                          : 16,
                       endIndent: timeline ? 0 : 16,
                     ),
                   ),

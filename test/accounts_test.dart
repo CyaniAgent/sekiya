@@ -428,10 +428,7 @@ void main() {
     final writes = <Map<String, dynamic>>[];
     final videoBackend = await mountApp(
       t,
-      values: {
-        'preferences': '{"quickBullets":true}',
-        'shelf.8': '{"phrases":["旧版快捷短语"]}',
-      },
+      values: {'preferences': '{"quickBullets":true}', 'shelf.8': '{"phrases":["旧版快捷短语"]}'},
       client: fakeApi(
         handler: (req) async {
           if (req.url.path == '/api/video/1') {

@@ -357,7 +357,7 @@ void main() {
   });
 
   group('消息', () {
-    test('分页偏移量包括独立展示的系统会话', () async {
+    test('系统会话计入私信列表分页', () async {
       final api = fakeApi(
         handler: (r) async {
           expect(r.url.queryParameters['num'], '12');
@@ -368,8 +368,8 @@ void main() {
       );
       final page = await Library(api)
           .load((feed: Feed.inbox, argument: ''), 0, OttohubCancellationToken());
-      expect(page.entries.length, 11);
-      expect(page.entries.first.id, '1');
+      expect(page.entries.length, 12);
+      expect(page.entries.first.id, '0');
       expect(page.next, 12);
       expect(page.more, isTrue);
     });
@@ -384,6 +384,7 @@ void main() {
             '/api/profile' || '/api/user/7' => {'uid': 7, 'username': '用户'},
             '/api/im/conversations' => {
               'user_list': [
+                {'uid': 0},
                 for (final id in [42, 43])
                   {'uid': id, 'username': '会话$id', 'last_message': '最新消息$id'},
               ],
@@ -417,24 +418,22 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('消息').first);
       await tester.pumpAndSettle();
-      expect(find.text('选择左侧会话查看消息'), findsOneWidget);
+      expect(find.text('会话42'), findsOneWidget);
       for (final (id, body) in [(42, '正文甲'), (43, '正文乙')]) {
         await tester.tap(find.text('会话$id'));
         await tester.pumpAndSettle();
         expect(find.text(body), findsOneWidget);
-        expect(
-          tester.getCenter(find.text(body)).dx,
-          greaterThan(tester.getCenter(find.text('最新消息$id')).dx),
-        );
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
       }
       expect(find.text('正文甲'), findsNothing);
-      await tester.tap(find.text('系统通知'));
+      await tester.tap(find.text('系统消息'));
       await tester.pumpAndSettle();
       expect(find.text('系统正文'), findsOneWidget);
       tester.view.physicalSize = const Size(390, 840);
       await tester.pumpAndSettle();
       expect(find.text('系统正文'), findsOneWidget);
-      expect(find.widgetWithText(Tab, '系统通知'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
       expect(tester.takeException(), isNull);
     });
     testWidgets('私信、通知、回复和提及分别读取，查看不写回已读', (tester) async {
@@ -487,19 +486,104 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('消息').first);
       await tester.pumpAndSettle();
-      expect(find.text('不重复显示'), findsNothing);
+      expect(find.text('系统消息'), findsOneWidget);
       expect(find.text('测试预览'), findsOneWidget);
       await tester.tap(find.text('会话伙伴'));
       await tester.pumpAndSettle();
       expect(find.text('测试私信'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      for (final (tab, body) in [('系统通知', '测试通知'), ('回复我的', '测试回复'), ('提到我', '测试提到')]) {
-        await tester.tap(find.widgetWithText(Tab, tab));
+      for (final (tab, body) in [('系统消息', '测试通知'), ('评论我的', '测试回复'), ('@我的', '测试提到')]) {
+        await tester.ensureVisible(find.text(tab).last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(tab).last);
         await tester.pumpAndSettle();
         expect(find.text(body), findsOneWidget);
+        expect(find.text('会话伙伴'), findsNothing);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('会话伙伴'), findsOneWidget);
       }
       expect(methods, everyElement('GET'));
+    });
+    testWidgets('空会话列表保留四个入口，审核与邀请独立按需加载', (tester) async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final methods = <String, String>{};
+      await mountApp(
+        tester,
+        size: const Size(1024, 760),
+        client: fakeApi(
+          handler: (r) async {
+            final path = r.url.path;
+            if (path.startsWith('/api/')) methods[path] = r.method;
+            return response(switch (path) {
+              '/api/auth/login' => {'uid': 7, 'token': 'example'},
+              '/api/profile' || '/api/user/7' => {'uid': 7, 'username': '用户'},
+              '/api/moderation/logs' => {
+                'logs': [
+                  {
+                    'log_id': 42,
+                    'audit_type': 'video',
+                    'action': 2,
+                    'is_unread': 1,
+                    'reject_reason': '封面需要修改',
+                    'created_at': '1760000000',
+                    'target_detail': {'title': '审核测试视频'},
+                  },
+                ],
+                'total': 1,
+              },
+              '/api/video/staff/invites' => {
+                'invite_list': [
+                  {
+                    'id': 84,
+                    'vid': 84,
+                    'video_title': '参演测试视频',
+                    'role': '剪辑',
+                    'owner_username': '邀请人',
+                    'invited_at': '1760000000',
+                  },
+                ],
+              },
+              '/api/moderation/logs/unread-count' ||
+              '/api/im/unread-count' ||
+              '/api/im/comment-replies/unread-count' ||
+              '/api/im/mentions/unread-count' => {'unread_count': 0},
+              '/api/im/conversations' => {'user_list': <Object?>[]},
+              _ => <String, Object?>{
+                'video_list': <Object?>[video(1)],
+              },
+            });
+          },
+        ),
+      );
+      final shell = tester.element(find.byType(Shell));
+      await shell.read<Accounts>().login(Site.main, '7', 'test', remember: false);
+      await tester.pumpAndSettle();
+      methods.clear();
+      await tester.tap(find.byTooltip('消息').first);
+      await tester.pumpAndSettle();
+      for (final label in ['评论我的', '@我的', '审核日志', '参演邀请']) {
+        expect(find.text(label).hitTestable(), findsOneWidget, reason: label);
+      }
+      expect(methods, isNot(contains('/api/auth/exchange')));
+      expect(methods, isNot(contains('/api/moderation/logs')));
+      await tester.tap(find.text('审核日志'));
+      await tester.pumpAndSettle();
+      expect(find.text('审核测试视频'), findsOneWidget);
+      expect(find.text('未通过'), findsOneWidget);
+      expect(find.textContaining('封面需要修改'), findsOneWidget);
+      expect(methods, isNot(contains('/api/video/staff/invites')));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('参演邀请'));
+      await tester.pumpAndSettle();
+      expect(find.text('参演测试视频'), findsOneWidget);
+      expect(find.textContaining('邀请人 · 剪辑'), findsOneWidget);
+      expect(methods['/api/moderation/logs'], 'GET');
+      expect(methods['/api/video/staff/invites'], 'GET');
+      expect(methods.values, everyElement('GET'));
+      expect(tester.takeException(), isNull);
     });
   });
 }

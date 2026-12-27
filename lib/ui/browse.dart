@@ -9,6 +9,7 @@ import 'level_badge.dart';
 import '../data/accounts.dart';
 import '../data/library.dart';
 import '../data/preferences.dart';
+import '../data/unread.dart';
 import '../data/mapping.dart';
 import '../domain/content.dart';
 import '../domain/content_link.dart';
@@ -66,7 +67,10 @@ Future<void> openEntry(
         BrowsePage(item.title, const [Feed.channelItems], argument: item.id),
       );
     case Kind.user:
-      if (feed == Feed.inbox) {
+      if (feed == Feed.inbox && item.isSystemConversation) {
+        context.read<Unread>().openThread(item.id);
+        await openPage<void>(context, BrowsePage(context.l10n.notifications, const [Feed.notices]));
+      } else if (feed == Feed.inbox) {
         await openConversation(context, item.id, item.title, item.avatar);
       } else {
         await openMember(context, item.id, item.title, item.avatar, tag: tag);
@@ -89,14 +93,11 @@ class BrowsePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(
-        feeds == Feed.messages
-            ? context.l10n.messages
-            : feeds == Feed.collections
-            ? context.l10n.favorites
-            : title,
-      ),
+      title: feeds == Feed.messages
+          ? _MessageAppBarTitle()
+          : Text(feeds == Feed.collections ? context.l10n.favorites : title),
       actions: [
+        if (feeds == Feed.messages) const MessageActions(),
         if (feeds == Feed.collections)
           IconButton(
             tooltip: context.l10n.savedImages,
@@ -134,6 +135,44 @@ class BrowsePage extends StatelessWidget {
             ),
     ),
   );
+}
+
+class _MessageAppBarTitle extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final user = context.select<Accounts, Identity?>((a) => a.profile(Site.main));
+    if (user == null) return Text(context.l10n.messages);
+    return Row(
+      children: [
+        Avatar(user.avatar, size: 36),
+        const SizedBox(width: 8),
+        Expanded(
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.2,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (user.name.isNotEmpty)
+                  Text(
+                    user.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                Text(
+                  context.l10n.accountNumber(user.uid),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class BodyText extends StatelessWidget {
@@ -417,6 +456,18 @@ class _PostPageState extends State<PostPage> {
             ),
           if (data.connectionState == ConnectionState.waiting)
             const LinearProgressIndicator(minHeight: 2),
+          if (item.id.isNotEmpty || item.tags.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  if (item.id.isNotEmpty) Chip(label: Text('OB${item.id}')),
+                  for (final tag in item.tags) Chip(label: Text('#$tag')),
+                ],
+              ),
+            ),
           if (data.hasError)
             Align(
               alignment: Alignment.centerLeft,

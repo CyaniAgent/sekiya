@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import 'unread_badge.dart';
+import '../data/unread.dart';
 import '../l10n/strings.dart';
 import '../data/accounts.dart';
 import '../data/preferences.dart';
@@ -50,8 +50,25 @@ class MessageRow extends StatelessWidget {
     final c = theme.colorScheme;
     final label = theme.textTheme.bodySmall?.copyWith(color: c.onSurfaceVariant);
     final date = _stamp(context, item.when);
-    final name = item.title.isNotEmpty ? item.title : context.l10n.accountNumber(item.uid);
+    final l = context.l10n;
+    final name = switch (feed) {
+      Feed.inbox when item.isSystemConversation => l.notifications,
+      Feed.notices => l.notifications,
+      Feed.moderation => switch (item.format) {
+        'video' => l.videos,
+        'blog' => l.posts,
+        'seiga' => l.illustrations,
+        'avatar' => l.auditAvatar,
+        'cover' || 'cover_h' || 'cover_v' => l.cover,
+        'video_comment' || 'blog_comment' || 'seiga_comment' => l.comments,
+        'danmaku' => l.danmaku,
+        _ => l.moderationLog,
+      },
+      Feed.staffInvites => item.title.isEmpty ? l.staffInvites : item.title,
+      _ => item.title.isNotEmpty ? item.title : l.accountNumber(item.uid),
+    };
     if (feed == Feed.inbox) {
+      final unread = context.select<Unread?, int>((u) => u?.conversationCount(item) ?? item.unread);
       final prefs = context.watch<Preferences>();
       final preview = prefs.on(Option.messagePreview) && !prefs.on(Option.privateMode);
       final pin = onPinChanged;
@@ -79,59 +96,54 @@ class MessageRow extends StatelessWidget {
         autofocus: autofocus,
         onTap: context.touchAction(open),
         onLongPress: pin == null ? null : menu,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-        leading: UnreadBadge(count: item.unread, child: Avatar(item.avatar, size: 46)),
-        trailing: pinned
-            ? Tooltip(
-                message: context.l10n.pinnedConversation,
-                child: const Icon(Icons.push_pin_rounded, size: 18),
-              )
-            : null,
-        title: LayoutBuilder(
-          builder: (context, box) {
-            final compact = box.maxWidth < MediaQuery.textScalerOf(context).scale(192);
-            final stamp = Text(date, style: label, maxLines: 1, overflow: TextOverflow.ellipsis);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: item.unread > 0 ? FontWeight.bold : null,
-                        ),
-                      ),
-                    ),
-                    if (!compact && date.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: box.maxWidth * .48),
-                        child: stamp,
-                      ),
-                    ],
-                  ],
+        contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 20),
+        leading: item.isSystemConversation
+            ? const CircleAvatar(radius: 21, child: Icon(Icons.notifications_outlined))
+            : Avatar(item.avatar, size: 42),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontSize: 15,
+                  fontWeight: unread > 0 ? FontWeight.w600 : null,
                 ),
-                if (item.description.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    preview
-                        ? InlineImages(
-                            MessageQuote.parse(item.description)?.body ?? item.description,
-                          ).preview()
-                        : context.l10n.messageHidden,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(color: c.onSurfaceVariant),
-                  ),
-                ],
-                if (compact && date.isNotEmpty) stamp,
-              ],
-            );
-          },
+              ),
+            ),
+            if (pinned)
+              Tooltip(
+                message: context.l10n.pinnedConversation,
+                child: Icon(Icons.push_pin_rounded, size: 16, color: c.onSurfaceVariant),
+              ),
+            if (date.isNotEmpty)
+              Flexible(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Text(date, style: label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ),
+          ],
+        ),
+        subtitle: Row(
+          children: [
+            Expanded(
+              child: Text(
+                item.description.isEmpty
+                    ? ''
+                    : preview
+                    ? InlineImages(MessageQuote.parse(item.description)?.body ?? item.description)
+                          .preview()
+                    : context.l10n.messageHidden,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: label,
+              ),
+            ),
+            if (unread > 0) Badge(label: Text(unread > 99 ? '99+' : '$unread')),
+          ],
         ),
       );
       return pin == null
@@ -146,7 +158,12 @@ class MessageRow extends StatelessWidget {
     }
     final conversation = feed == Feed.conversation;
     final own = conversation && item.uid == context.select<Accounts, String>((a) => a.owner);
-    final system = feed == Feed.notices;
+    final badgeIcon = switch (feed) {
+      Feed.notices => Icons.notifications_outlined,
+      Feed.moderation => Icons.fact_check_outlined,
+      Feed.staffInvites => Icons.movie_outlined,
+      _ => null,
+    };
     final align = own ? CrossAxisAlignment.end : CrossAxisAlignment.start;
     final quote = conversation ? MessageQuote.parse(item.description) : null;
     final style = theme.textTheme.bodyMedium?.copyWith(
@@ -183,11 +200,11 @@ class MessageRow extends StatelessWidget {
         textDirection: own ? TextDirection.rtl : TextDirection.ltr,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (system)
+          if (badgeIcon != null)
             CircleAvatar(
               radius: 19,
               backgroundColor: c.tertiaryContainer,
-              child: Icon(Icons.notifications_outlined, size: 20, color: c.onTertiaryContainer),
+              child: Icon(badgeIcon, size: 20, color: c.onTertiaryContainer),
             )
           else
             Avatar(item.avatar, size: 38),
@@ -215,6 +232,32 @@ class MessageRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 5),
                 ],
+                if (feed == Feed.moderation) ...[
+                  Text(
+                    switch (item.audit) {
+                      1 => l.approved,
+                      2 => l.rejected,
+                      3 => l.auditReported,
+                      4 => l.auditAppealed,
+                      _ => l.moderationLog,
+                    },
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: item.audit == 2 ? c.error : c.primary,
+                    ),
+                  ),
+                  if (item.title.isNotEmpty) Text(item.title, style: style),
+                ],
+                if (feed == Feed.staffInvites && (int.tryParse(item.videoId) ?? 0) > 0)
+                  TextButton.icon(
+                    onPressed: context.touchAction(
+                      () => openEntry(
+                        context,
+                        Entry(kind: Kind.video, id: item.videoId, title: name),
+                      ),
+                    ),
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: Text('OV${item.videoId}'),
+                  ),
                 if (conversation)
                   _MessageBubble(
                     text: item.description,
@@ -223,7 +266,7 @@ class MessageRow extends StatelessWidget {
                     onRecall: own ? onRecall : null,
                     child: message,
                   )
-                else
+                else if (item.description.isNotEmpty)
                   body(),
                 if (item.sourceTitle.isNotEmpty)
                   Padding(

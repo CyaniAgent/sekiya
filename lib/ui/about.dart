@@ -18,7 +18,7 @@ class AboutSekiya extends StatefulWidget {
 }
 
 class _AboutSekiyaState extends State<AboutSekiya> {
-  String _version = '0.4.1';
+  String _version = '0.4.2';
 
   @override
   void initState() {
@@ -69,7 +69,6 @@ class _AboutSekiyaState extends State<AboutSekiya> {
                 const SizedBox(height: 6),
                 Text(
                   [context.l10n.siteMotto, context.l10n.aboutSummary].join(' · '),
-                  textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(color: c.onSurfaceVariant),
                 ),
                 const SizedBox(height: 30),

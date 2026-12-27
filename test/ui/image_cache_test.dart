@@ -10,6 +10,10 @@ import 'package:sekiya/ui/shell.dart';
 import '../support.dart';
 
 void main() {
+  test('small layout changes share a resize variant', () {
+    expect(imageCacheWidth(35, 2), imageCacheWidth(40, 2));
+    expect(imageCacheWidth(120, 2), lessThanOrEqualTo(1200));
+  });
   test('a bare path and an URL with only validation parameters use the same key', () {
     const plain = 'https://images.example/art.webp';
     expect(imageCacheKey(plain), plain);
@@ -30,6 +34,15 @@ void main() {
     const large = 'https://images.example/art.webp?token=new&x-oss-process=image/resize,w_960';
 
     expect(imageCacheKey(small), isNot(imageCacheKey(large)));
+  });
+
+  test('cache identity ignores common cache-busting parameters', () {
+    const first =
+        'https://images.example/art.webp?cb=100&token=old&x-oss-process=image/resize,w_640';
+    const refreshed =
+        'https://images.example/art.webp?cache_bust=200&token=new&x-oss-process=image/resize,w_640';
+
+    expect(imageCacheKey(first), imageCacheKey(refreshed));
   });
 
   test('disk image providers share memory identity across validation tokens', () {

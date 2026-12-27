@@ -116,7 +116,7 @@ void main() {
     expect(t.widget<WatchPage>(find.byType(WatchPage)).source!.id, '33');
   });
 
-  testWidgets('消息重排后宽窄布局保持私信选择，只读取可见的作者作品和创作栏目', (t) async {
+  testWidgets('旧版消息排序不影响宽窄屏私信入口，只读取可见的作者作品和创作栏目', (t) async {
     FlutterSecureStorage.setMockInitialValues({});
     final paths = <String>[];
     await mountApp(
@@ -148,6 +148,12 @@ void main() {
                 {'msg_id': 3, 'sender': 0, 'content': '本机通知'},
               ],
             },
+            '/api/im/comment-replies' => {
+              'list': [
+                {'rid': 4, 'content': '评论回复', 'sender_username': '同学'},
+              ],
+              'total': 1,
+            },
             '/api/blog/manage-list' || '/api/blog/favorite-list' => {
               'blog_list': [
                 {'bid': 32, 'title': '公开动态', 'content': '文字'},
@@ -174,14 +180,16 @@ void main() {
     }
 
     await open(const BrowsePage.messages());
-    expect(find.text('本机通知'), findsOneWidget);
-    expect(find.text('提到我'), findsNothing);
-    await tap(t, find.text('私信'));
-    expect(find.text('选择左侧会话查看消息'), findsOneWidget);
+    expect(find.text('评论回复'), findsNothing);
+    expect(paths, isNot(contains('/api/im/comment-replies')));
+    expect(find.text('评论我的'), findsOneWidget);
+    expect(find.text('@我的'), findsOneWidget);
+    expect(find.text('审核日志'), findsOneWidget);
+    expect(find.text('参演邀请'), findsOneWidget);
+    expect(find.text('同学'), findsWidgets);
     t.view.physicalSize = const Size(390, 844);
     await t.pumpAndSettle();
-    expect(find.text('同学'), findsOneWidget);
-    expect(find.widgetWithText(Tab, '私信'), findsOneWidget);
+    expect(find.text('同学'), findsWidgets);
     await back();
     paths.clear();
     await open(const MemberPage(Member(uid: '42', name: '作者')));

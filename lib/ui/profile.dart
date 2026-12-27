@@ -10,7 +10,6 @@ import '../data/preferences.dart';
 import '../domain/content.dart';
 import 'browse.dart';
 import 'core.dart';
-import 'split.dart';
 import 'motion.dart';
 import 'local_page.dart';
 import 'login.dart';
@@ -216,19 +215,6 @@ class ProfilePage extends StatelessWidget {
           shelf.saved.isNotEmpty)
         _Preview(context.l10n.watchLater, const LocalPage(LocalList.saved), shelf.saved),
     ];
-    final studio = prefs.on(Option.showStudio) && !shortcuts.contains(ProfileShortcut.studio)
-        ? Material(
-            color: colors.surfaceContainerLow,
-            clipBehavior: Clip.antiAlias,
-            borderRadius: BorderRadius.circular(20),
-            child: ListTile(
-              leading: Icon(Icons.video_library_outlined, color: colors.onSurfaceVariant),
-              title: Text(context.l10n.studio),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: context.touchAction(() => open(const StudioPage())),
-            ),
-          )
-        : null;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1120),
@@ -247,18 +233,7 @@ class ProfilePage extends StatelessWidget {
               children: [
                 header,
                 const SizedBox(height: 8),
-                if (split && studio != null)
-                  SplitView(
-                    ratio: Choice.profileSplit,
-                    minLeft: 360,
-                    minRight: 270,
-                    left: Column(children: account),
-                    right: studio,
-                  )
-                else ...[
-                  ...account,
-                  if (studio != null) ...[const SizedBox(height: 14), studio],
-                ],
+                ...account,
                 if (previews.isNotEmpty) Column(children: previews),
               ],
             );

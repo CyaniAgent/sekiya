@@ -104,6 +104,13 @@ enum LookGroup {
   viewer([Option.galleryTools, Option.swipeClose], [Choice.zoomFactor]),
   player(
     [
+      Option.playerHomeButton,
+      Option.playerBulletSettings,
+      Option.playerListenButton,
+      Option.playerPipButton,
+      Option.fullscreenClock,
+      Option.fullscreenCapture,
+      Option.fullscreenActions,
       Option.doubleTapSeek,
       Option.gestures,
       Option.doubleTap,
@@ -116,6 +123,8 @@ enum LookGroup {
       Choice.holdSpeed,
       Choice.hideDelay,
       Choice.fullscreenDirection,
+      Choice.lockPosition,
+      Choice.progressHint,
       Choice.miniWidth,
       Choice.miniCorner,
     ],

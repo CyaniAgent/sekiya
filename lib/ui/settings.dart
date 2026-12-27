@@ -15,6 +15,7 @@ import '../domain/content.dart';
 import 'core.dart';
 import 'privacy_center.dart';
 import 'about.dart';
+import 'error_log_page.dart';
 import 'community.dart';
 import 'profile_editor.dart';
 import 'main_navigation.dart';

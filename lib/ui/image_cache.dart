@@ -6,6 +6,15 @@ import '../domain/image_url.dart';
 
 export '../domain/image_url.dart' show imageCacheKey;
 
+/// Quantize resized image variants so small layout changes keep using the
+/// same decoded image. Message rows can be laid out again immediately after
+/// sending a message.
+int imageCacheWidth(double logicalWidth, double devicePixelRatio) {
+  final pixels = (logicalWidth * devicePixelRatio).ceil().clamp(48, 1200);
+  if (pixels >= 1200) return 1200;
+  return ((pixels / 64).round() * 64).clamp(64, 1152);
+}
+
 ImageProvider<Object> networkImageProvider(
   String url, {
   required bool cacheOnDisk,

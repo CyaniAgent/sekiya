@@ -74,6 +74,42 @@ Entry liveEntry(LiveStream room) => Entry(
 );
 
 Entry mapEntry(ApiObject record, Feed feed, int index, {bool preview = false}) {
+  if (feed == Feed.moderation) {
+    final target = ApiObject(record.object('target_detail') ?? const {});
+    return Entry(
+      kind: Kind.message,
+      id: record.string('log_id') ?? 'row$index',
+      title: target.string('title') ?? target.string('content') ?? '',
+      format: record.string('audit_type') ?? '',
+      audit: record.integer('action'),
+      description: record.string('reject_reason') ?? '',
+      when: record.string('created_at') ?? '',
+      unread: (record.boolean('is_unread') ?? (record.boolean('is_read') == false)) ? 1 : 0,
+    );
+  }
+  if (feed == Feed.staffInvites) {
+    final video = ApiObject(record.object('video') ?? const {});
+    final vid = record.string('vid') ?? video.string('vid') ?? '';
+    return Entry(
+      kind: Kind.message,
+      id:
+          record.string('invite_id') ??
+          record.string('staff_id') ??
+          record.string('id') ??
+          'row$index',
+      title: record.string('video_title') ?? video.string('title') ?? record.string('title') ?? '',
+      videoId: vid,
+      description: [
+        record.string('owner_username') ??
+            record.string('inviter_username') ??
+            record.string('username'),
+        record.string('role'),
+        record.string('message'),
+      ].nonNulls.where((v) => v.isNotEmpty).join(' · '),
+      when:
+          record.string('invited_at') ?? record.string('created_at') ?? record.string('time') ?? '',
+    );
+  }
   final data = record.object('video') ?? record.object('blog');
   final obj = data == null ? record : ApiObject(data);
   String str(String k) => obj.string(k) ?? '';
@@ -119,7 +155,7 @@ Entry mapEntry(ApiObject record, Feed feed, int index, {bool preview = false}) {
     Kind.channel => first(['channel_title', 'channel_name']),
     Kind.media => first(['title', 'name']),
     Kind.user => name,
-    Kind.message when feed == Feed.notices => '系统通知',
+    Kind.message when feed == Feed.notices => '',
     Kind.message => first(['title', 'username', 'sender_username', 'sender_name', 'content_title']),
     Kind.comment => name,
     _ => str('title'),
@@ -147,6 +183,10 @@ Entry mapEntry(ApiObject record, Feed feed, int index, {bool preview = false}) {
   final linked = video != null && ApiObject(video).boolean('is_unavailable') != true
       ? mapEntry(ApiObject(video), Feed.latest, index)
       : null;
+  final tags = <String>{
+    ...?obj.list('tags')?.whereType<String>().map((tag) => tag.trim()),
+    ...?obj.string('tag')?.split(RegExp(r'[,，、\s]+')).map((tag) => tag.trim()),
+  }..removeWhere((tag) => tag.isEmpty);
   return Entry(
     kind: kind,
     id: id.isEmpty && (kind == Kind.comment || kind == Kind.message) ? 'row$index' : id,
@@ -175,7 +215,7 @@ Entry mapEntry(ApiObject record, Feed feed, int index, {bool preview = false}) {
         ? 1
         : 0,
     cover: cover.isEmpty ? pictures.firstOrNull ?? '' : cover,
-    when: first(['time', 'created_at', 'last_time', 'send_time']),
+    when: first(['time', 'created_at', 'last_time', 'create_time', 'sent_time', 'send_time']),
     openedAt: feed == Feed.cloudHistory
         ? historyTime(record.string('last_opened_at')) ??
               historyTime(first(['last_opened_at', 'last_watch_time', 'watched_at']))
@@ -209,6 +249,7 @@ Entry mapEntry(ApiObject record, Feed feed, int index, {bool preview = false}) {
     attachments: pictures,
     previews: previews,
     sensitive: obj.boolean('is_gore') ?? false,
+    tags: tags.toList(growable: false),
     videoId: linked?.id ?? (video == null && number('attached_vid') > 0 ? str('attached_vid') : ''),
     attachedVideo: linked,
   );

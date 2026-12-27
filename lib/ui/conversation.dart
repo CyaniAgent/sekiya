@@ -22,6 +22,7 @@ import 'message_row.dart';
 import 'motion.dart';
 
 Future<void> openConversation(BuildContext context, String uid, String name, String avatar) {
+  context.read<Unread?>()?.openThread(uid);
   return openPage<void>(
     context,
     Scaffold(
@@ -609,7 +610,11 @@ class _ThreadState extends State<_Thread> with InputPanels<_Thread> {
                     controller: _field,
                     focusNode: panelFocus,
                     onTap: resumeTyping,
-                    readOnly: _sending || _inserting || switching,
+                    // Keep the focused field editable while the request is in
+                    // flight. Toggling readOnly during send makes desktop and
+                    // mobile IMEs dismiss and reopen, which looks like a
+                    // keyboard flicker.
+                    readOnly: _inserting || switching,
                     keyboardType: TextInputType.multiline,
                     minLines: 1,
                     maxLines: MediaQuery.sizeOf(context).height < 450 ? 1 : 4,

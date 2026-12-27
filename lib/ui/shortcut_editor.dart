@@ -330,10 +330,13 @@ extension TabAreaTitle on TabArea {
 }
 
 IconData tabIcon(Feed feed) => switch (feed) {
-  Feed.inbox || Feed.chat => Icons.forum_outlined,
+  Feed.inbox => Icons.chat_bubble_outline_rounded,
+  Feed.chat => Icons.forum_outlined,
   Feed.notices => Icons.notifications_outlined,
+  Feed.moderation => Icons.fact_check_outlined,
   Feed.replies => Icons.reply_rounded,
   Feed.mentions => Icons.alternate_email_rounded,
+  Feed.staffInvites => Icons.movie_outlined,
   Feed.following => Icons.people_outline,
   Feed.hotPosts => Icons.local_fire_department_outlined,
   Feed.usersFound => Icons.person_outline,
@@ -360,7 +363,15 @@ class TabEditor extends StatelessWidget {
       description: context.l10n.pageTabHelp,
       items: items,
       defaults: area.defaults,
-      options: {for (final f in area.defaults) f: (title: context.l10n.feed(f), icon: tabIcon(f))},
+      options: {
+        for (final f in area.defaults)
+          f: (
+            title: area == TabArea.messages && f == Feed.chat
+                ? context.l10n.siteChat
+                : context.l10n.feed(f),
+            icon: tabIcon(f),
+          ),
+      },
       autofocus: prefs.tv,
       canHide: (_) => items.length > 1,
       onChanged: (value) => prefs.setTabs(area, value),

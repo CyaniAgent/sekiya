@@ -1,4 +1,3 @@
-import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ottohub_sdk_dart/ottohub_sdk_dart.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +9,7 @@ import '../data/mapping.dart';
 import '../data/submission.dart';
 import '../domain/content.dart';
 import 'core.dart';
+import 'photo_picker.dart';
 import 'motion.dart';
 
 bool insertImageLink(
@@ -110,16 +110,7 @@ class _InsertImageState extends State<InsertImage> {
       }
       return url;
     }
-    final file = await openFile(
-      acceptedTypeGroups: [
-        XTypeGroup(
-          label: context.l10n.image,
-          extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'],
-          mimeTypes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
-          uniformTypeIdentifiers: ['public.image'],
-        ),
-      ],
-    );
+    final file = await pickDevicePhoto(context.l10n.image);
     if (file == null || !_active(task)) return null;
     final image = await SelectedMedia.read(file, cover: true);
     if (!mounted || !_active(task)) return null;

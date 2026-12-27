@@ -87,6 +87,36 @@ abstract class AppLocalizations {
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[Locale('zh'), Locale('en')];
 
+  /// No description provided for @errorLog.
+  ///
+  /// In zh, this message translates to:
+  /// **'错误日志'**
+  String get errorLog;
+
+  /// No description provided for @errorLogHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅在本机保留最近 100 条错误，不自动上传。日志不包含账号、请求内容或完整链接。'**
+  String get errorLogHint;
+
+  /// No description provided for @recordErrors.
+  ///
+  /// In zh, this message translates to:
+  /// **'记录错误'**
+  String get recordErrors;
+
+  /// No description provided for @emptyErrors.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无错误记录'**
+  String get emptyErrors;
+
+  /// No description provided for @clearErrorsQuestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空本机错误日志？'**
+  String get clearErrorsQuestion;
+
   /// No description provided for @playerControlsPreview.
   ///
   /// In zh, this message translates to:
@@ -444,8 +474,56 @@ abstract class AppLocalizations {
   /// No description provided for @notifications.
   ///
   /// In zh, this message translates to:
-  /// **'系统通知'**
+  /// **'系统消息'**
   String get notifications;
+
+  /// No description provided for @siteChat.
+  ///
+  /// In zh, this message translates to:
+  /// **'全站聊天'**
+  String get siteChat;
+
+  /// No description provided for @moderationLog.
+  ///
+  /// In zh, this message translates to:
+  /// **'审核日志'**
+  String get moderationLog;
+
+  /// No description provided for @staffInvites.
+  ///
+  /// In zh, this message translates to:
+  /// **'参演邀请'**
+  String get staffInvites;
+
+  /// No description provided for @noModerationLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无审核记录'**
+  String get noModerationLogs;
+
+  /// No description provided for @noStaffInvites.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无参演邀请'**
+  String get noStaffInvites;
+
+  /// No description provided for @auditReported.
+  ///
+  /// In zh, this message translates to:
+  /// **'举报'**
+  String get auditReported;
+
+  /// No description provided for @auditAppealed.
+  ///
+  /// In zh, this message translates to:
+  /// **'申诉'**
+  String get auditAppealed;
+
+  /// No description provided for @auditAvatar.
+  ///
+  /// In zh, this message translates to:
+  /// **'头像'**
+  String get auditAvatar;
 
   /// No description provided for @loginExpired.
   ///
@@ -786,13 +864,13 @@ abstract class AppLocalizations {
   /// No description provided for @replies.
   ///
   /// In zh, this message translates to:
-  /// **'回复我的'**
+  /// **'评论我的'**
   String get replies;
 
   /// No description provided for @mentions.
   ///
   /// In zh, this message translates to:
-  /// **'提到我'**
+  /// **'@我的'**
   String get mentions;
 
   /// No description provided for @manageVideos.
@@ -2400,7 +2478,7 @@ abstract class AppLocalizations {
   /// No description provided for @noNotices.
   ///
   /// In zh, this message translates to:
-  /// **'暂无系统通知'**
+  /// **'暂无系统消息'**
   String get noNotices;
 
   /// No description provided for @noReplies.
@@ -2436,7 +2514,7 @@ abstract class AppLocalizations {
   /// No description provided for @messagesHelp.
   ///
   /// In zh, this message translates to:
-  /// **'在用户主页点「私信」即可开始聊天。'**
+  /// **'私信和系统消息会显示在此处。'**
   String get messagesHelp;
 
   /// No description provided for @browseAll.
@@ -3416,6 +3494,36 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'消息'**
   String get messages;
+
+  /// No description provided for @recipientId.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入对方的 OID'**
+  String get recipientId;
+
+  /// No description provided for @startConversation.
+  ///
+  /// In zh, this message translates to:
+  /// **'发起聊天'**
+  String get startConversation;
+
+  /// No description provided for @followingAutoReply.
+  ///
+  /// In zh, this message translates to:
+  /// **'关注自动回复'**
+  String get followingAutoReply;
+
+  /// No description provided for @autoReplyEnabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用自动回复'**
+  String get autoReplyEnabled;
+
+  /// No description provided for @followingAutoReplyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭后保留内容，清空可删除。'**
+  String get followingAutoReplyHint;
 
   /// No description provided for @switchLight.
   ///
@@ -7898,6 +8006,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'有未读消息'**
   String get notificationsUnread;
+
+  /// No description provided for @markAllRead.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部已读'**
+  String get markAllRead;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

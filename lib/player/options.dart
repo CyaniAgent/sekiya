@@ -213,6 +213,19 @@ class _MenuContentState extends State<_MenuContent> {
             padding: const EdgeInsets.only(bottom: 16),
             shrinkWrap: true,
             children: [
+              if (all &&
+                  p.canToggleListening &&
+                  !p.audioOnly &&
+                  !prefs.on(Option.playerListenButton))
+                ListTile(
+                  leading: const Icon(Icons.headphones_rounded),
+                  title: Text(context.l10n.listenToVideo),
+                  enabled: !p.loading,
+                  onTap: context.touchAction(() {
+                    Navigator.pop(context);
+                    unawaited(p.toggleListening());
+                  }),
+                ),
               if (all && system != null && SystemPlayback.supported) ...[
                 if (system.supportsPip &&
                     p.ready &&
@@ -303,6 +316,15 @@ class _MenuContentState extends State<_MenuContent> {
                   value: danmaku,
                   onChanged: context.touchChange((value) => prefs.toggle(Option.danmaku, value)),
                 ),
+                for (final (option, label) in [
+                  (Option.merge, context.l10n.mergeBullets),
+                  (Option.colorBullets, context.l10n.coloredBullets),
+                ])
+                  SwitchListTile(
+                    title: Text(label),
+                    value: prefs.on(option),
+                    onChanged: context.touchChange((value) => prefs.toggle(option, value)),
+                  ),
                 if (p.bullets.any((b) => (int.tryParse(b.id ?? '') ?? 0) > 0))
                   ListTile(
                     leading: const Icon(Icons.flag_outlined),
@@ -365,6 +387,22 @@ class _MenuContentState extends State<_MenuContent> {
                       ),
                   ]),
                 ],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+                  child: Text(context.l10n.bulletFont, style: theme.textTheme.labelLarge),
+                ),
+                choices([
+                  for (final (index, font) in [
+                    context.l10n.defaultFont,
+                    context.l10n.serif,
+                    context.l10n.monospace,
+                  ].indexed)
+                    choice(
+                      font,
+                      prefs.value(Choice.bulletFont) == index,
+                      () => prefs.select(Choice.bulletFont, index),
+                    ),
+                ]),
               ],
               if (all) ...[
                 const SizedBox(height: 12),

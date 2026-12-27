@@ -134,14 +134,14 @@ extension _SurfaceGestures on _PlayerSurfaceState {
     return IgnorePointer(
       child: SafeArea(
         child: Align(
-          alignment: _holding && widget.full ? const Alignment(0, -.56) : Alignment.center,
+          alignment: _holding ? const Alignment(0, -.56) : Alignment.center,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: const Color(0xd916171c),
+                  color: const Color(0x9916171c),
                   borderRadius: BorderRadius.circular(seeking ? 16 : 28),
                 ),
                 child: Padding(

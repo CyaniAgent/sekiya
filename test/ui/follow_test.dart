@@ -21,25 +21,30 @@ void main() {
       }
       return null;
     });
-    openPage<void>(t.element(find.byType(Shell)),const Scaffold(body:Column(children:[
-      FollowButton('42','小禾'),FollowButton('42','小禾'),FollowButton('7','小满'),
-    ])));
+    openPage<void>(
+      t.element(find.byType(Shell)),
+      const Scaffold(
+        body: Column(
+          children: [FollowButton('42', '小禾'), FollowButton('42', '小禾'), FollowButton('7', '小满')],
+        ),
+      ),
+    );
     await t.pumpAndSettle();
     expect(reads, 1);
-    expect(find.text('关注'),findsNWidgets(2));
+    expect(find.text('关注'), findsNWidgets(2));
     await t.tap(find.text('关注').first);
     await t.pumpAndSettle();
-    expect(find.text('已关注'),findsNWidgets(2));
-    expect(writes,1);
+    expect(find.text('已关注'), findsNWidgets(2));
+    expect(writes, 1);
     await t.tap(find.text('已关注').last);
     await t.pumpAndSettle();
     await t.tap(find.text('取消关注'));
     await t.pumpAndSettle();
-    expect(find.text('重试'),findsNWidgets(2));
+    expect(find.text('重试'), findsNWidgets(2));
     await t.tap(find.text('重试').first);
     await t.pumpAndSettle();
-    expect(reads,2);
-    expect(writes,2);
-    expect(find.text('已关注'),findsNWidgets(2));
+    expect(reads, 2);
+    expect(writes, 2);
+    expect(find.text('已关注'), findsNWidgets(2));
   });
 }

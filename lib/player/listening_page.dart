@@ -234,9 +234,6 @@ class _Controls extends StatelessWidget {
     final colors = theme.colorScheme;
     final step = context.select<Preferences, int>((s) => s.value(Choice.seek));
     final failed = context.select<SystemPlayback?, bool>((s) => s?.audioFailed ?? false);
-    final status = p.line == Playable.audioSource || p.local
-        ? labels.source(p.line)
-        : labels.listenUsingVideo;
     final pause = p.wantsPlayback;
     final ended = p.controller?.value.isCompleted == true;
     final enabled = p.ready && !p.loading;
@@ -299,25 +296,12 @@ class _Controls extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 18),
-        if (p.canToggleListening)
-          Tooltip(
-            message: labels.backToVideo,
-            child: TextButton.icon(
-              key: const ValueKey('player-toggle-audio'),
-              onPressed: enabled ? context.touchAction(p.toggleListening) : null,
-              icon: const Icon(Icons.ondemand_video_rounded),
-              label: Text(labels.backToVideo),
-            ),
+        if (failed || p.notice != null)
+          Text(
+            failed ? labels.backgroundAudioFailed : labels.issue(p.notice!),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
           ),
-        Text(
-          failed
-              ? labels.backgroundAudioFailed
-              : p.notice != null
-              ? labels.issue(p.notice!)
-              : status,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-        ),
       ],
     );
   }

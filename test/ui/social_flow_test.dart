@@ -272,6 +272,9 @@ void main() {
     await login(tester, (r) async {
       if (r.url.path == '/api/danmaku' && r.method == 'POST') {
         bodies.add(bodyOf(r));
+        if (bodies.length == 1) {
+          return http.Response('{"status":"error","message":"system_error"}', 500);
+        }
         return response({});
       }
       return null;
@@ -292,10 +295,20 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('发送'));
     await tester.pumpAndSettle();
-    expect(bodies.single, containsPair('mode', 5));
+    expect(bodies.single, containsPair('mode', 'top'));
     expect(bodies.single['time'], 12);
-    expect(bodies.single['color'], 0xffd54f);
+    expect(bodies.single['color'], 'ffd54f');
+    expect(bodies.single['font_size'], '25px');
+    expect(bodies.single['render'], '');
+    expect(find.textContaining('发送失败'), findsOneWidget);
+    expect(find.text('镜头好棒'), findsOneWidget);
+    expect(p.bullets, isEmpty);
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+    expect(bodies, [bodies.first, bodies.first]);
     expect(p.bullets.single.text, '镜头好棒');
+    expect(p.bullets.single.mode, 'top');
+    expect(p.bullets.single.color, 0xffffd54f);
     expect(p.playing, isTrue);
   });
 }

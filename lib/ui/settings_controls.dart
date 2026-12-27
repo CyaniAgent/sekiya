@@ -664,7 +664,16 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
           ],
         ]),
       group(context.l10n.fullscreenControls, [
-        if (query.isEmpty) const PlayerControlsPreview(),
+        if (query.isEmpty)
+          PlayerControlsPreview(
+            shortcuts: [
+              if (prefs.on(Option.fullscreenActions))
+                for (final item in prefs.fullscreenShortcuts)
+                  if (item.available) item.label(context),
+            ],
+          ),
+        toggle(Option.playerListenButton, context.l10n.listenToVideo),
+        if (system?.supportsPip == true) toggle(Option.playerPipButton, context.l10n.systemPip),
         toggle(Option.playerHomeButton, context.l10n.backHome),
         toggle(Option.playerBulletSettings, context.l10n.bulletSettings),
         if (!prefs.tv &&
@@ -803,6 +812,12 @@ List<Widget> _controls(BuildContext context, _Section section, {String query = '
         ],
       ]),
       group(context.l10n.advancedSettings, [
+        ListTile(
+          leading: const Icon(Icons.bug_report_outlined),
+          title: Text(context.l10n.errorLog),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: context.touchAction(() => openPage<void>(context, const ErrorLogPage())),
+        ),
         ListTile(
           leading: Icon(Icons.restart_alt_rounded, color: c.error),
           title: Text(context.l10n.resetSettings),

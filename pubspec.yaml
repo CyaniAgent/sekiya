@@ -3,7 +3,7 @@ description: "A third-party Flutter client for OTTOhub and otoo.live on Android 
 repository: https://github.com/CyaniAgent/sekiya
 issue_tracker: https://github.com/CyaniAgent/sekiya/issues
 publish_to: 'none'
-version: 0.4.1+4001
+version: 0.4.2+4002
 
 environment:
   sdk: ^3.14.3
@@ -24,13 +24,18 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   http: ^1.6.0
   image: ^4.13.1
+  image_picker_android: ^0.8.13+19
+  image_picker_platform_interface: ^2.11.1
   intl: ^0.20.3
   markdown: ^7.4.0
   material_ui: ^1.14.0
   media_kit: ^1.2.6
   media_kit_video: ^2.0.1
   media_kit_libs_video: ^1.0.7
-  ottohub_sdk_dart: ^1.2.0
+  ottohub_sdk_dart:
+    git:
+      url: https://github.com/SakuraCake/ottohub_sdk_dart.git
+      ref: d5509d0e72d3df68ab69170f3106fec8f4c1859f
   path_provider: ^2.1.6
   provider: ^6.1.5+1
   share_plus: ^13.3.1

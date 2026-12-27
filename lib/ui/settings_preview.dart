@@ -7,6 +7,7 @@ import '../l10n/strings.dart';
 import '../data/preferences.dart';
 import '../domain/content.dart';
 import '../player/controls.dart';
+import '../player/system_playback.dart';
 import 'cards.dart';
 import 'core.dart';
 import 'main_navigation.dart';
@@ -71,7 +72,6 @@ class _PlayerControlsPreviewState extends State<PlayerControlsPreview> {
 
   @override
   Widget build(BuildContext context) {
-    final prefs = context.watch<Preferences>();
     final l = context.l10n;
     final theme = Theme.of(context);
     const duration = Duration(minutes: 3, seconds: 42);
@@ -91,16 +91,21 @@ class _PlayerControlsPreviewState extends State<PlayerControlsPreview> {
                     padding: const EdgeInsets.all(6),
                     child: Column(
                       children: [
-                        Row(
-                          children: [
-                            _previewIcon(l.back, Icons.arrow_back_rounded),
-                            if (prefs.on(Option.playerHomeButton))
-                              _previewIcon(l.backHome, Icons.home_rounded),
-                            const Spacer(),
-                            if (prefs.on(Option.playerBulletSettings))
-                              _previewIcon(l.bulletSettings, Icons.tune_rounded),
-                            _previewIcon(l.playbackOptions, Icons.more_vert_rounded),
-                          ],
+                        ExcludeFocus(
+                          child: ExcludeSemantics(
+                            child: IgnorePointer(
+                              child: PlayerToolbar(
+                                onBack: _noop,
+                                onHome: _noop,
+                                onListen: _noop,
+                                onPip: context.watch<SystemPlayback?>()?.supportsPip == true
+                                    ? _noop
+                                    : null,
+                                onBulletSettings: _noop,
+                                onOptions: _noop,
+                              ),
+                            ),
+                          ),
                         ),
                         if (widget.shortcuts.isNotEmpty)
                           Wrap(
@@ -173,6 +178,8 @@ class _PlayerControlsPreviewState extends State<PlayerControlsPreview> {
       ),
     );
   }
+
+  static void _noop() {}
 
   Widget _previewIcon(String label, IconData icon) => ExcludeFocus(
     child: IgnorePointer(

@@ -160,7 +160,7 @@ class DownloadTaskRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 if (ratio != null) ...[
-                  LinearProgressIndicator(value: ratio > 0 ? ratio : null),
+                  WaveProgressIndicator(value: ratio > 0 ? ratio : null),
                   const SizedBox(height: 4),
                   Text(
                     [

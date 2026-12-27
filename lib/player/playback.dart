@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:video_player/video_player.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../data/error_log.dart';
 import '../data/library.dart';
 import '../data/mapping.dart';
 import '../data/offline.dart';
@@ -525,6 +526,7 @@ class Playback extends ChangeNotifier {
       if (playing) _save();
     } catch (e) {
       if (_current(n)) {
+        ErrorLog.instance.recordPlayer(PlayerFailure.initialization);
         if (kDebugMode) debugPrint('播放初始化未完成：$name · ${e.runtimeType}');
         error = local ? '离线文件无法播放，可尝试在线播放' : '播放失败，请重试或切换线路';
         _release(save: false);
@@ -557,6 +559,7 @@ class Playback extends ChangeNotifier {
         v.duration > Duration.zero &&
         v.position + const Duration(seconds: 4) < v.duration;
     if (v.hasError || live && v.isCompleted || prematureEnd) {
+      if (error == null) ErrorLog.instance.recordPlayer(PlayerFailure.interrupted);
       if (!live && !local && !loading && _wantPlay && _recoverVideo()) return;
       error = live ? '直播连接中断' : '视频播放中断';
       if (live) _scheduleReconnect();
@@ -616,6 +619,7 @@ class Playback extends ChangeNotifier {
         return;
       }
       if (!_recoverVideo() && prefs.on(Option.recoverVideo)) {
+        ErrorLog.instance.recordPlayer(PlayerFailure.stalled);
         error = '视频长时间未响应，请重试或切换线路';
         _changed();
       }

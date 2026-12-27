@@ -58,7 +58,6 @@ extension _PlayerBars on _PlayerSurfaceState {
     final title = full || width >= 550;
     final video = p.ready && !p.live && !p.local && !p.audioOnly;
     final pip = context.read<SystemPlayback?>()?.supportsPip ?? false;
-    final danmaku = _preferences.on(Option.danmaku);
     final item = p.item;
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -74,84 +73,23 @@ extension _PlayerBars on _PlayerSurfaceState {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              PlayerControlButton(
-                label: context.l10n.back,
-                strength: full ? TouchStrength.light : null,
-                onPressed: widget.onBack,
-                iconSize: 21,
-                child: const Icon(Icons.arrow_back_rounded),
-              ),
-              if (_preferences.on(Option.playerHomeButton) && (!full || large) && width >= 310)
-                PlayerControlButton(
-                  label: context.l10n.backHome,
-                  strength: null,
-                  onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
-                  iconSize: 21,
-                  child: const Icon(Icons.home_rounded),
-                ),
-              Expanded(
-                child: title
-                    ? Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Text(
-                          item?.title ?? '',
-                          style: playerTimeStyle.copyWith(
-                            fontSize: tv ? 22 : 16,
-                            fontWeight: tv ? FontWeight.w600 : FontWeight.w500,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-              if (large && _visible && _preferences.on(Option.fullscreenClock))
-                _Clock(battery: !_preferences.tv && width >= 680, tv: tv),
-              if (video && item != null && full && width >= 280) ...[
-                PlayerControlButton(
-                  label: context.l10n.sendBullet,
-                  onPressed: () => writeBullet(context, item),
-                  iconSize: 20,
-                  child: const Icon(Icons.chat_bubble_outline_rounded),
-                ),
-                PlayerControlButton(
-                  label: danmaku ? context.l10n.hideBullets : context.l10n.enableBullets,
-                  strength: TouchStrength.selection,
-                  selected: danmaku,
-                  onPressed: () => _preferences.toggle(Option.danmaku, !danmaku),
-                  iconSize: 21,
-                  child: Icon(danmaku ? Icons.subtitles_rounded : Icons.subtitles_off_rounded),
-                ),
-              ],
-              if (pip &&
-                  p.ready &&
-                  !p.audioOnly &&
-                  width >= (full ? 520 : 300) &&
-                  !p.controller!.value.size.isEmpty)
-                PlayerControlButton(
-                  key: const ValueKey('enter-pip'),
-                  label: context.l10n.systemPip,
-                  onPressed: () => enterSystemPip(context),
-                  iconSize: 21,
-                  child: const Icon(Icons.picture_in_picture_alt_rounded),
-                ),
-              if (_preferences.on(Option.playerBulletSettings) && video && width >= 325)
-                PlayerControlButton(
-                  label: context.l10n.bulletSettings,
-                  onPressed: () => _options(PlayerMenu.danmaku),
-                  iconSize: 20,
-                  child: const Icon(Icons.tune_rounded),
-                ),
-              PlayerControlButton(
-                key: const ValueKey('player-options'),
-                label: context.l10n.playbackOptions,
-                onPressed: _options,
-                iconSize: 21,
-                child: const Icon(Icons.more_vert_rounded),
-              ),
-            ],
+          PlayerToolbar(
+            full: full,
+            large: large,
+            title: title ? item?.title ?? '' : null,
+            clock: large && _visible
+                ? _Clock(battery: !_preferences.tv && width >= 680, tv: tv)
+                : null,
+            onBack: widget.onBack,
+            onHome: () => Navigator.of(context).popUntil((route) => route.isFirst),
+            onListen: p.canToggleListening ? p.toggleListening : null,
+            loading: p.loading,
+            onSend: video && item != null && full ? () => writeBullet(context, item) : null,
+            onPip: pip && p.ready && !p.audioOnly && !p.controller!.value.size.isEmpty
+                ? () => enterSystemPip(context)
+                : null,
+            onBulletSettings: video ? () => _options(PlayerMenu.danmaku) : null,
+            onOptions: _options,
           ),
           if (full &&
               video &&
@@ -186,60 +124,6 @@ extension _PlayerBars on _PlayerSurfaceState {
       ),
     ),
   );
-
-  Widget _resume(bool large) {
-    final ended = _playback.controller?.value.isCompleted == true;
-    return Center(
-      child: IconButton.filled(
-        tooltip: ended ? context.l10n.playAgain : context.l10n.resume,
-        icon: Icon(ended ? Icons.replay_rounded : Icons.play_arrow_rounded),
-        style: IconButton.styleFrom(
-          sizeVariant: ButtonSizeVariant.medium,
-          shapeVariant: ButtonShapeVariant.square,
-          animationDuration: _preferences.timing(context, 180),
-          backgroundColor: Colors.black45,
-          foregroundColor: playerAccent(Theme.of(context).colorScheme),
-          minimumSize: Size.square(large ? 72 : 56),
-          padding: EdgeInsets.zero,
-          side: const BorderSide(color: Colors.white24),
-        ),
-        iconSize: large ? 48 : 38,
-        onPressed: context.touchAction(_toggle, TouchStrength.medium),
-      ),
-    );
-  }
-
-  Widget _progressHint(Color accent) => Positioned(
-    left: 0,
-    right: 0,
-    bottom: 0,
-    child: Listener(
-      onPointerDown: (_) => _show(),
-      child: SizedBox(
-        height: 10,
-        child: Align(
-          alignment: Alignment.bottomCenter,
-          child: Builder(
-            builder: (context) {
-              final (position, buffer) = _progress(context);
-              final total = _playback.duration.inMilliseconds.clamp(1, 1 << 53);
-              final played = (position.inMilliseconds / total).clamp(0.0, 1.0);
-              return PlayerProgressHint(
-                played: played,
-                buffered: (buffer.inMilliseconds / total).clamp(played, 1.0),
-                accent: accent,
-              );
-            },
-          ),
-        ),
-      ),
-    ),
-  );
-
-  (Duration, Duration) _progress(BuildContext context) =>
-      context.select<Playback, (Duration, Duration)>(
-        (p) => (p.position, p.controller?.value.buffered.lastOrNull?.end ?? Duration.zero),
-      );
 
   Widget _footer(double width, bool large, bool short, bool timeline, Color accent) {
     final tv = _preferences.tv && large;
@@ -343,7 +227,7 @@ extension _PlayerBars on _PlayerSurfaceState {
         : p.duration.inHours > 0
         ? 128.0
         : 90.0;
-    final button = tv ? 56.0 : 44.0;
+    final button = PlayerControlButton.extent(_preferences.tv);
     var space = width - 2 * button - timeWidth - (tv ? 56 : 0);
     bool reserve(double size) {
       if (space < size) return false;
@@ -358,7 +242,6 @@ extension _PlayerBars on _PlayerSurfaceState {
         : 50.0;
     final speedWidth = tv ? 76.0 : 56.0;
     final sourceWidth = tv ? 110.0 : 70.0;
-    final switchAudio = p.canToggleListening && reserve(button);
     final speed = !p.live && reserve(speedWidth);
     final line = extensive && (sources?.length ?? 0) > 1 && reserve(sourceWidth);
     final fit = extensive && !p.audioOnly && reserve(fitWidth);
@@ -424,13 +307,6 @@ extension _PlayerBars on _PlayerSurfaceState {
                     },
                   ),
           ),
-          if (switchAudio)
-            PlayerControlButton(
-              key: const ValueKey('player-toggle-audio'),
-              label: context.l10n.listenToVideo,
-              onPressed: p.loading ? null : p.toggleListening,
-              child: const Icon(Icons.headphones_rounded),
-            ),
           if (fit)
             label(context.l10n.aspectRatio, _fit.label(context), PlayerMenu.picture, fitWidth),
           if (speed)
@@ -452,6 +328,11 @@ extension _PlayerBars on _PlayerSurfaceState {
       ),
     );
   }
+
+  (Duration, Duration) _progress(BuildContext context) =>
+      context.select<Playback, (Duration, Duration)>(
+        (p) => (p.position, p.controller?.value.buffered.lastOrNull?.end ?? Duration.zero),
+      );
 }
 
 class _TvHints extends StatelessWidget {
@@ -461,6 +342,7 @@ class _TvHints extends StatelessWidget {
     required this.live,
     required this.step,
   });
+
   final FocusNode focus;
   final bool playing, live;
   final int step;

@@ -10,6 +10,22 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get errorLog => 'Error log';
+
+  @override
+  String get errorLogHint =>
+      'The last 100 errors stay on this device. Logs exclude accounts, request content and full links. Nothing is uploaded automatically.';
+
+  @override
+  String get recordErrors => 'Record errors';
+
+  @override
+  String get emptyErrors => 'No errors recorded';
+
+  @override
+  String get clearErrorsQuestion => 'Clear the error log on this device?';
+
+  @override
   String get playerControlsPreview => 'Playback controls preview';
 
   @override
@@ -191,7 +207,31 @@ class AppLocalizationsEn extends AppLocalizations {
       'Background audio is unavailable. Playback will pause when you leave the app.';
 
   @override
-  String get notifications => 'Notices';
+  String get notifications => 'System';
+
+  @override
+  String get siteChat => 'Site chat';
+
+  @override
+  String get moderationLog => 'Moderation';
+
+  @override
+  String get staffInvites => 'Cast invites';
+
+  @override
+  String get noModerationLogs => 'No moderation records';
+
+  @override
+  String get noStaffInvites => 'No cast invitations';
+
+  @override
+  String get auditReported => 'Reported';
+
+  @override
+  String get auditAppealed => 'Appealed';
+
+  @override
+  String get auditAvatar => 'Avatar';
 
   @override
   String get loginExpired => 'Sign in again from your profile.';
@@ -1202,7 +1242,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get followingHelp => 'See what everyone else is sharing.';
 
   @override
-  String get messagesHelp => 'Choose Message on someone\'s profile to start chatting.';
+  String get messagesHelp => 'Private conversations and system messages appear here.';
 
   @override
   String get browseAll => 'All posts';
@@ -1697,6 +1737,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get messages => 'Messages';
+
+  @override
+  String get recipientId => 'Enter recipient ID';
+
+  @override
+  String get startConversation => 'Start a chat';
+
+  @override
+  String get followingAutoReply => 'Following auto-reply';
+
+  @override
+  String get autoReplyEnabled => 'Enable auto-reply';
+
+  @override
+  String get followingAutoReplyHint => 'Turn off to keep the text or clear it to delete the reply.';
 
   @override
   String get switchLight => 'Light mode';
@@ -4258,4 +4313,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationsUnread => 'Unread messages';
+
+  @override
+  String get markAllRead => 'Mark all read';
 }

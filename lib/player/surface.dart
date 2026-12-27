@@ -497,12 +497,6 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
               final large = wide && widget.full && height >= 285;
               final short = height < (widget.full ? 260 : 200);
               final timeline = !p.live && p.duration > Duration.zero && height >= 125;
-              final progress = switch (prefs.value(Choice.progressHint)) {
-                1 => !widget.full,
-                2 => widget.full,
-                3 => false,
-                _ => true,
-              };
               final lock = prefs.value(Choice.lockPosition);
               final sides = widget.full && !prefs.tv && p.ready && show;
               return FocusTraversalGroup(
@@ -515,16 +509,7 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
                     fit: StackFit.expand,
                     children: [
                       _gestures(box.biggest),
-                      if (p.error != null || p.loading || p.waitingForMedia)
-                        const PlayerStatus()
-                      else if (p.ready &&
-                          !hidden &&
-                          !p.playing &&
-                          !p.live &&
-                          height >= 200 &&
-                          !_seeking &&
-                          _hint == null)
-                        _resume(large),
+                      if (p.error != null || p.loading || p.waitingForMedia) const PlayerStatus(),
                       _panel(top: true, hidden: hidden, child: _header(width, large, short)),
                       if (p.ready)
                         _panel(
@@ -532,8 +517,6 @@ class _PlayerSurfaceState extends State<PlayerSurface> {
                           hidden: hidden,
                           child: _footer(width, large, short, timeline, accent),
                         ),
-                      if (progress && p.ready && timeline && !show && !_locked)
-                        _progressHint(accent),
                       if (sides && (_locked || lock != 2 && height >= 175))
                         _sideButton(
                           large: large,

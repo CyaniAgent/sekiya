@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ottohub_sdk_dart/ottohub_sdk_dart.dart';
 import 'package:provider/provider.dart';
@@ -12,6 +11,7 @@ import '../data/submission.dart';
 import '../domain/content.dart';
 import '../l10n/strings.dart';
 import 'core.dart';
+import 'photo_picker.dart';
 
 class ProfileImagesPage extends StatefulWidget {
   const ProfileImagesPage({super.key});
@@ -68,16 +68,7 @@ class _ProfileImagesPageState extends State<ProfileImagesPage> {
       _error = null;
     });
     try {
-      final picked = await openFile(
-        acceptedTypeGroups: [
-          XTypeGroup(
-            label: l.image,
-            extensions: const ['jpg', 'jpeg', 'png', 'webp', 'gif'],
-            mimeTypes: const ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
-            uniformTypeIdentifiers: const ['public.image'],
-          ),
-        ],
-      );
+      final picked = await pickDevicePhoto(l.image);
       if (!_active || picked == null) return;
       final file = await SelectedMedia.read(picked, cover: true);
       if (!_active) return;

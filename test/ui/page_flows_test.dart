@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -389,6 +390,94 @@ void main() {
     expect(find.text('未读联系人'), findsNothing);
   });
 
+  testWidgets('关注自动回复回填停用的原文，按官网长度限制保存', (t) async {
+    final writes = <http.Request>[];
+    await login(t, (r) async {
+      if (r.url.path != '/api/following/auto_reply') return null;
+      if (r.method != 'GET') writes.add(r);
+      return response({'configured': true, 'enabled': 0, 'message': '谢谢关注'});
+    });
+    await tap(t, find.byTooltip('消息').first);
+    await tap(t, find.byTooltip('更多操作'));
+    await tap(t, find.text('关注自动回复'));
+    final input = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+    expect(t.widget<TextField>(input).controller!.text, '谢谢关注');
+    expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
+    await t.enterText(input, '🎬' * 112);
+    await t.pump();
+    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, '保存')).onPressed, isNull);
+    await t.enterText(input, '欢迎来访');
+    await t.pump();
+    await tap(t, find.text('保存'));
+    expect(writes.single.method, 'PUT');
+    expect(jsonDecode(utf8.decode(writes.single.bodyBytes)), {
+      'token': 'fake',
+      'enabled': 0,
+      'message': '欢迎来访',
+    });
+  });
+
+  testWidgets('窄屏四个消息入口同排，打开聊天只清该会话，全部已读清除其余角标', (t) async {
+    var next = false;
+    final writes = <String>[];
+    await login(t, (r) async {
+      final path = r.url.path;
+      if (r.method != 'GET' && path.startsWith('/api/im/')) {
+        writes.add(path);
+        return response({});
+      }
+      return switch (path) {
+        '/api/im/unread-count' => response({'new_message_num': next ? 6 : 5}),
+        '/api/im/comment-replies/unread-count' => response({'unread_count': 4}),
+        '/api/im/conversations' => response({
+          'user_list': [
+            {'uid': 42, 'username': '甲', 'new_message_num': 2, 'last_message': '第一条'},
+            {
+              'uid': 43,
+              'username': '乙',
+              'new_message_num': next ? 4 : 3,
+              'last_message': next ? '新消息' : '第二条',
+            },
+          ],
+        }),
+        '/api/im/conversations/42/messages' => response({'message_list': <Object?>[]}),
+        _ => null,
+      };
+    }, size: const Size(320, 640));
+    final unread = shell(t).read<Unread>();
+    await tap(t, find.byTooltip('消息').first);
+    final y = t.getCenter(find.text('评论我的')).dy;
+    for (final name in ['@我的', '审核日志', '参演邀请']) {
+      expect(t.getCenter(find.text(name).hitTestable()).dy, y);
+    }
+    expect(find.byType(Badge), findsNWidgets(3));
+    await tap(t, find.byTooltip('更多操作'));
+    expect(find.text('发起聊天'), findsOneWidget);
+    expect(find.text('关注自动回复'), findsOneWidget);
+    await pop(t);
+    await tap(t, find.text('甲'));
+    expect(unread.count(Feed.inbox), 3);
+    await pop(t);
+    expect(find.text('2'), findsNothing);
+    expect(find.text('3'), findsOneWidget);
+    expect(writes, isEmpty);
+    await tap(t, find.byTooltip('全部已读'));
+    expect(unread.count(null), 0);
+    expect(find.byType(Badge), findsNothing);
+    expect(
+      writes,
+      unorderedEquals(['/api/im/comment-replies/read-all', '/api/im/mentions/read-all']),
+    );
+    next = true;
+    await t.drag(find.text('第一条'), const Offset(0, 360));
+    await t.pumpAndSettle();
+    await unread.refresh();
+    await t.pumpAndSettle();
+    expect(find.text('新消息'), findsOneWidget);
+    expect(unread.count(Feed.inbox), 1);
+    expect(find.widgetWithText(Badge, '1'), findsOneWidget);
+  });
+
   testWidgets('长按底页置顶仅保存在当前账号，读详情后刷新未读并保留会话', (t) async {
     var allowRead = false, read = false;
     await login(t, (r) async {
@@ -431,7 +520,7 @@ void main() {
     await tap(t, find.text('置顶联系人'));
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
-    expect(badge.count(Feed.inbox), 1);
+    expect(badge.count(Feed.inbox), 0);
     expect(find.text('置顶联系人'), findsOneWidget);
     expect(find.text('另一个联系人'), findsOneWidget);
     allowRead = true;

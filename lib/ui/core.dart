@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -111,6 +113,70 @@ class IconAction extends StatelessWidget {
   }
 }
 
+/// A compact progress track used for upload and download status. The filled
+/// portion has a gentle wave so long-running tasks feel more alive without
+/// adding another control to the page.
+class WaveProgressIndicator extends StatelessWidget {
+  const WaveProgressIndicator({this.value, this.height = 7, super.key});
+
+  final double? value;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: height,
+      child: CustomPaint(
+        painter: _WaveProgressPainter(
+          value: value,
+          background: colors.surfaceContainerHighest,
+          foreground: colors.primary,
+        ),
+      ),
+    );
+  }
+}
+
+class _WaveProgressPainter extends CustomPainter {
+  const _WaveProgressPainter({
+    required this.value,
+    required this.background,
+    required this.foreground,
+  });
+
+  final double? value;
+  final Color background, foreground;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final radius = Radius.circular(size.height / 2);
+    final track = RRect.fromRectAndRadius(Offset.zero & size, radius);
+    canvas.drawRRect(track, Paint()..color = background);
+    final fraction = (value ?? .34).clamp(.02, 1.0);
+    canvas.save();
+    canvas.clipRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size.width * fraction, size.height), radius),
+    );
+    final path = Path()..moveTo(0, size.height);
+    for (double x = 0; x <= size.width; x += 2) {
+      final wave = math.sin(x / math.max(size.width, 1) * math.pi * 4) * size.height * .18;
+      path.lineTo(x, size.height * .36 + wave);
+    }
+    path
+      ..lineTo(size.width, size.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = foreground);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_WaveProgressPainter oldDelegate) =>
+      oldDelegate.value != value ||
+      oldDelegate.background != background ||
+      oldDelegate.foreground != foreground;
+}
+
 class StatusPanel extends StatelessWidget {
   const StatusPanel(
     this.text, {
@@ -205,7 +271,7 @@ class Photo extends StatelessWidget {
     if (webUri(url) == null) return backup;
     final cacheWidth = full
         ? null
-        : ((width ?? 250) * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(48, 1200);
+        : imageCacheWidth(width ?? 250, MediaQuery.devicePixelRatioOf(context));
     return Image(
       key: ValueKey(imageCacheKey(url)),
       image: networkImageProvider(url, cacheOnDisk: cacheOnDisk, cacheWidth: cacheWidth),
@@ -270,6 +336,7 @@ Future<String?> inputText(
   BuildContext context,
   String title, {
   String initial = '',
+  String? hint,
   int max = 500,
 }) async {
   final controller = TextEditingController(text: initial);
@@ -284,6 +351,7 @@ Future<String?> inputText(
           minLines: 1,
           maxLines: 5,
           maxLength: max,
+          decoration: InputDecoration(helperText: hint, helperMaxLines: 3),
         ),
         actions: [
           TextButton(

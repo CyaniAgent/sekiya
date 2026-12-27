@@ -6,7 +6,15 @@ import '../data/mapping.dart';
 import '../domain/content.dart';
 
 class FeedModel extends ChangeNotifier {
-  FeedModel(this.library, this.query, {this.parent = 0, this.ascending, this.onReplySent});
+  FeedModel(
+    this.library,
+    this.query, {
+    this.parent = 0,
+    this.ascending,
+    this.onReplySent,
+    this.onPage,
+  });
+  final ValueChanged<List<Entry>>? onPage;
   final VoidCallback? onReplySent;
   final _sentReplies = <String, int>{};
 
@@ -118,6 +126,7 @@ class FeedModel extends ChangeNotifier {
             ascending: ascending,
           );
       if (_request != request) return;
+      onPage?.call(result.entries);
       final entries = {
         if (!reset)
           for (final item in _items) item.key: item,

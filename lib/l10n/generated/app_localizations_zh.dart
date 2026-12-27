@@ -10,6 +10,21 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get errorLog => '错误日志';
+
+  @override
+  String get errorLogHint => '仅在本机保留最近 100 条错误，不自动上传。日志不包含账号、请求内容或完整链接。';
+
+  @override
+  String get recordErrors => '记录错误';
+
+  @override
+  String get emptyErrors => '暂无错误记录';
+
+  @override
+  String get clearErrorsQuestion => '清空本机错误日志？';
+
+  @override
   String get playerControlsPreview => '播放控件预览';
 
   @override
@@ -187,7 +202,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backgroundAudioFailed => '无法启动后台音频，离开应用时将暂停';
 
   @override
-  String get notifications => '系统通知';
+  String get notifications => '系统消息';
+
+  @override
+  String get siteChat => '全站聊天';
+
+  @override
+  String get moderationLog => '审核日志';
+
+  @override
+  String get staffInvites => '参演邀请';
+
+  @override
+  String get noModerationLogs => '暂无审核记录';
+
+  @override
+  String get noStaffInvites => '暂无参演邀请';
+
+  @override
+  String get auditReported => '举报';
+
+  @override
+  String get auditAppealed => '申诉';
+
+  @override
+  String get auditAvatar => '头像';
 
   @override
   String get loginExpired => '需要重新登录，请到「我的」检查账号';
@@ -358,10 +397,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inbox => '私信';
 
   @override
-  String get replies => '回复我的';
+  String get replies => '评论我的';
 
   @override
-  String get mentions => '提到我';
+  String get mentions => '@我的';
 
   @override
   String get manageVideos => '视频管理';
@@ -1167,7 +1206,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noMessages => '还没有私信';
 
   @override
-  String get noNotices => '暂无系统通知';
+  String get noNotices => '暂无系统消息';
 
   @override
   String get noReplies => '还没有收到回复';
@@ -1185,7 +1224,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get followingHelp => '也可以去全站动态看看。';
 
   @override
-  String get messagesHelp => '在用户主页点「私信」即可开始聊天。';
+  String get messagesHelp => '私信和系统消息会显示在此处。';
 
   @override
   String get browseAll => '浏览全站';
@@ -1675,6 +1714,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get messages => '消息';
+
+  @override
+  String get recipientId => '输入对方的 OID';
+
+  @override
+  String get startConversation => '发起聊天';
+
+  @override
+  String get followingAutoReply => '关注自动回复';
+
+  @override
+  String get autoReplyEnabled => '启用自动回复';
+
+  @override
+  String get followingAutoReplyHint => '关闭后保留内容，清空可删除。';
 
   @override
   String get switchLight => '切换浅色';
@@ -4138,4 +4192,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get notificationsUnread => '有未读消息';
+
+  @override
+  String get markAllRead => '全部已读';
 }

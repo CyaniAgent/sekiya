@@ -71,7 +71,7 @@ void main() {
     expect(events, ['HapticFeedbackType.lightImpact']);
     events.clear();
     await tap(t, find.byTooltip('暂停'));
-    await tap(t, find.byTooltip(t.element(find.byType(PlayerSurface)).l10n.resume));
+    await tap(t, find.byTooltip(t.element(find.byType(PlayerSurface)).l10n.play));
     expect(events, List.filled(2, 'HapticFeedbackType.mediumImpact'));
     events.clear();
     final track = find.byKey(const ValueKey('player-timeline'));
@@ -97,6 +97,36 @@ void main() {
     expect(events, ['HapticFeedbackType.selectionClick']);
   });
 
+  testWidgets('隐藏听视频时预览和播放器同步，更多菜单保留入口', (t) async {
+    await mountApp(t, size: const Size(320, 720));
+    await tap(t, find.text('片段 1'));
+    final surface = t.element(find.byType(PlayerSurface));
+    final prefs = surface.read<Preferences>();
+    final headphones = find.descendant(
+      of: find.byType(PlayerToolbar),
+      matching: find.byIcon(Icons.headphones_rounded),
+    );
+    expect(headphones, findsOneWidget);
+    unawaited(openPlaybackSettings(surface));
+    await t.pumpAndSettle();
+    final toggle = find.widgetWithText(SwitchListTile, surface.l10n.listenToVideo);
+    await t.scrollUntilVisible(toggle, 240, scrollable: find.byType(Scrollable).first);
+    await t.ensureVisible(find.byType(PlayerControlsPreview));
+    await t.pumpAndSettle();
+    expect(headphones, findsOneWidget);
+    expect(headphones.hitTestable(), findsNothing);
+    await t.ensureVisible(toggle);
+    await t.pumpAndSettle();
+    await tap(t, toggle);
+    expect(prefs.on(Option.playerListenButton), isFalse);
+    expect(headphones, findsNothing);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(headphones, findsNothing);
+    await tap(t, find.byKey(const ValueKey('player-options')));
+    expect(find.widgetWithText(ListTile, surface.l10n.listenToVideo), findsOneWidget);
+  });
+
   testWidgets('设置与播放共用分段轨道和拖柄，示例跳转不改变播放器进度', (t) async {
     await mountApp(t);
     await tap(t, find.text('片段 1'));
@@ -116,6 +146,7 @@ void main() {
     final preview = find.byType(PlayerControlsPreview);
     await t.ensureVisible(preview);
     await t.pumpAndSettle();
+    expect(find.descendant(of: preview, matching: find.byType(PlayerToolbar)), findsOneWidget);
     expect(theme().trackShape, isA<GappedSliderTrackShape>());
     final before = theme().trackHeight!;
     final drag = await t.startGesture(t.getCenter(track));
@@ -599,7 +630,7 @@ void main() {
     expect(find.byTooltip('锁定'), findsNothing);
     await t.pump(const Duration(seconds: 4));
     await t.pumpAndSettle();
-    expect(find.byType(PlayerProgressHint), findsOneWidget);
+    expect(find.byType(PlayerProgressHint), findsNothing);
     prefs.select(Choice.progressHint, 1);
     await t.pumpAndSettle();
     expect(find.byType(PlayerProgressHint), findsNothing);
@@ -607,7 +638,7 @@ void main() {
     await tap(t, find.byTooltip('退出全屏'));
     await t.pump(const Duration(seconds: 4));
     await t.pumpAndSettle();
-    expect(find.byType(PlayerProgressHint), findsOneWidget);
+    expect(find.byType(PlayerProgressHint), findsNothing);
   });
 
   testWidgets('鼠标双击切换全屏，键盘退出，画面尺寸变化和大字体下控件仍可用', (t) async {
