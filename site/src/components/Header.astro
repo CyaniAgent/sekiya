@@ -1,0 +1,75 @@
+---
+import Search from '@astrojs/starlight/components/Search.astro';
+import siteData from '../generated/site-data.json';
+import { repoUrl } from '../../site.config.mjs';
+
+const { entry } = Astro.locals.starlightRoute;
+const id = entry.id;
+const base = siteData.base;
+
+const navLinks = [
+  {
+    label: '文档',
+    href: siteData.readmeUrl,
+    active: id.startsWith('docs/') && !id.startsWith('docs/release-') && id !== 'docs/meme-chinese',
+  },
+  {
+    label: '更新日志',
+    href: `${base}/docs/release-${siteData.latestRelease.replaceAll('.', '-')}/`,
+    active: id.startsWith('docs/release-'),
+  },
+  {
+    label: '梗体中文',
+    href: `${base}/docs/meme-chinese/`,
+    active: id === 'docs/meme-chinese',
+  },
+];
+---
+
+<header class="m3e-header sl-flex">
+  <a class="site-brand" href={`${base}/`} aria-label="Sekiya 文档首页">
+    <img src={`${base}/sekiya-mark.svg`} alt="" width="32" height="32" />
+    <span class="site-brand__name">Sekiya</span>
+    <span class="site-brand__tag">Docs</span>
+  </a>
+
+  <nav class="top-nav" aria-label="主导航">
+    {
+      navLinks.map((link) => (
+        <a
+          class:list={['top-nav__link', { 'is-active': link.active }]}
+          href={link.href}
+          aria-current={link.active ? 'page' : undefined}
+        >
+          {link.label}
+        </a>
+      ))
+    }
+  </nav>
+
+  <div class="header-actions">
+    <Search />
+    <a
+      class="header-icon-link"
+      href={repoUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="GitHub 仓库"
+    >
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path
+          fill="currentColor"
+          d="M12 .7a11.3 11.3 0 0 0-3.57 22.02c.56.1.77-.24.77-.54v-2.1c-3.14.68-3.8-1.33-3.8-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.03-.7.08-.69.08-.69 1.13.08 1.73 1.17 1.73 1.17 1.01 1.73 2.65 1.23 3.3.94.1-.73.4-1.23.72-1.51-2.5-.28-5.14-1.25-5.14-5.57 0-1.23.44-2.24 1.16-3.03-.12-.29-.5-1.43.11-2.99 0 0 .95-.3 3.1 1.16a10.8 10.8 0 0 1 5.64 0c2.15-1.46 3.1-1.16 3.1-1.16.61 1.56.23 2.7.11 2.99.72.79 1.16 1.8 1.16 3.03 0 4.33-2.64 5.28-5.16 5.56.4.35.77 1.04.77 2.1v3.11c0 .3.2.65.78.54A11.3 11.3 0 0 0 12 .7Z"
+        />
+      </svg>
+    </a>
+    <m3e-icon-button
+      id="theme-toggle"
+      class="theme-toggle"
+      variant="tonal"
+      aria-label="切换明暗主题"
+    >
+      <m3e-icon id="theme-toggle-icon" name="dark_mode" variant="rounded"></m3e-icon>
+    </m3e-icon-button>
+  </div>
+</header>

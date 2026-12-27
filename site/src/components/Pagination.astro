@@ -1,0 +1,32 @@
+---
+const { prev, next } = Astro.locals.starlightRoute.pagination;
+---
+
+{
+  (prev || next) && (
+    <nav class="m3e-pagination" aria-label="文档翻页">
+      {prev && (
+        <a class="m3e-pagination__link m3e-pagination__link--prev" href={prev.href} rel="prev">
+          <span class="m3e-pagination__icon">
+            <m3e-icon name="arrow_back" variant="rounded" />
+          </span>
+          <span class="m3e-pagination__copy">
+            <small>{Astro.locals.t('page.previousLink')}</small>
+            <strong>{prev.label}</strong>
+          </span>
+        </a>
+      )}
+      {next && (
+        <a class="m3e-pagination__link m3e-pagination__link--next" href={next.href} rel="next">
+          <span class="m3e-pagination__copy">
+            <small>{Astro.locals.t('page.nextLink')}</small>
+            <strong>{next.label}</strong>
+          </span>
+          <span class="m3e-pagination__icon">
+            <m3e-icon name="arrow_forward" variant="rounded" />
+          </span>
+        </a>
+      )}
+    </nav>
+  )
+}

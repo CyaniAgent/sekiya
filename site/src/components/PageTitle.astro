@@ -1,0 +1,13 @@
+---
+const { entry } = Astro.locals.starlightRoute;
+const hidePageTitle = entry.id === '' || entry.id === 'docs/readme';
+---
+
+{
+  !hidePageTitle && (
+    <div class="m3e-page-heading">
+      <span class="m3e-page-heading__kicker">SEKIYA DOCS</span>
+      <h1 id="_top">{entry.data.title}</h1>
+    </div>
+  )
+}
