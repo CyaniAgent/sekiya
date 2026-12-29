@@ -2106,6 +2106,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeMode => '主题模式';
 
   @override
+  String themeModeCurrent(String mode) {
+    return '主题模式：$mode';
+  }
+
+  @override
   String get tvTheme => '电视默认（深色）';
 
   @override
@@ -3517,7 +3522,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get themeShortcut => '显示明暗切换按钮';
+  String get themeShortcut => '显示主题切换按钮';
 
   @override
   String get showSearchAvatar => '搜索栏显示头像';

@@ -4275,6 +4275,12 @@ abstract class AppLocalizations {
   /// **'主题模式'**
   String get themeMode;
 
+  /// No description provided for @themeModeCurrent.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题模式：{mode}'**
+  String themeModeCurrent(String mode);
+
   /// No description provided for @tvTheme.
   ///
   /// In zh, this message translates to:
@@ -6708,7 +6714,7 @@ abstract class AppLocalizations {
   /// No description provided for @themeShortcut.
   ///
   /// In zh, this message translates to:
-  /// **'显示明暗切换按钮'**
+  /// **'显示主题切换按钮'**
   String get themeShortcut;
 
   /// No description provided for @showSearchAvatar.
