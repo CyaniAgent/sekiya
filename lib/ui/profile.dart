@@ -254,45 +254,25 @@ class _ThemeModeButton extends StatelessWidget {
     ThemeMode.dark => Icons.dark_mode_outlined,
   };
 
+  ThemeMode _next(ThemeMode mode) => prefs.tv
+      ? (mode == ThemeMode.light ? ThemeMode.system : ThemeMode.light)
+      : switch (mode) {
+          ThemeMode.system => ThemeMode.light,
+          ThemeMode.light => ThemeMode.dark,
+          ThemeMode.dark => ThemeMode.system,
+        };
+
   @override
   Widget build(BuildContext context) {
     final tooltip = context.l10n.themeModeCurrent(_label(context, prefs.theme));
-    if (prefs.tv) {
-      return IconButton(
-        key: const ValueKey('profile-theme-mode'),
-        tooltip: tooltip,
-        onPressed: context.touchAction(
-          () => prefs.select(Choice.theme, prefs.theme == ThemeMode.light ? 0 : 1),
-          TouchStrength.selection,
-        ),
-        icon: Icon(_icon(prefs.theme)),
-      );
-    }
-    return PopupMenuButton<ThemeMode>(
+    return IconButton(
       key: const ValueKey('profile-theme-mode'),
       tooltip: tooltip,
-      initialValue: prefs.theme,
-      icon: Icon(_icon(prefs.theme)),
-      onOpened: context.touch,
-      onSelected: context.touchChange(
-        (mode) => prefs.select(Choice.theme, mode.index),
+      onPressed: context.touchAction(
+        () => prefs.select(Choice.theme, _next(prefs.theme).index),
         TouchStrength.selection,
       ),
-      itemBuilder: (context) => [
-        for (final mode in ThemeMode.values)
-          CheckedPopupMenuItem(
-            value: mode,
-            checked: prefs.theme == mode,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(_icon(mode), size: 20),
-                const SizedBox(width: 12),
-                Text(_label(context, mode)),
-              ],
-            ),
-          ),
-      ],
+      icon: Icon(_icon(prefs.theme)),
     );
   }
 }

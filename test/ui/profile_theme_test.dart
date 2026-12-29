@@ -20,22 +20,13 @@ IconData _icon(WidgetTester tester) => tester
     .widget<Icon>(find.descendant(of: find.byKey(_buttonKey), matching: find.byType(Icon)).first)
     .icon!;
 
-CheckedPopupMenuItem<ThemeMode> _item(WidgetTester tester, ThemeMode mode) =>
-    tester.widget<CheckedPopupMenuItem<ThemeMode>>(
-      find.byWidgetPredicate(
-        (widget) => widget is CheckedPopupMenuItem<ThemeMode> && widget.value == mode,
-      ),
-    );
-
-Future<void> _choose(WidgetTester tester, String label) async {
-  await tester.tap(
-    find.ancestor(of: find.text(label), matching: find.byType(CheckedPopupMenuItem<ThemeMode>)),
-  );
+Future<void> _tapButton(WidgetTester tester) async {
+  await tester.tap(find.byKey(_buttonKey));
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('主题快捷菜单显示三种模式，并保留跟随系统的响应', (tester) async {
+  testWidgets('主题快捷按钮按三态循环，并保留跟随系统的响应', (tester) async {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await mountApp(tester, values: {'preferences': '{"language":0}'});
@@ -43,28 +34,17 @@ void main() {
 
     expect(find.byTooltip('主题模式：跟随系统'), findsOneWidget);
     expect(_icon(tester), Icons.brightness_auto_outlined);
-    await tester.tap(find.byKey(_buttonKey));
-    await tester.pumpAndSettle();
-    expect(find.byType(CheckedPopupMenuItem<ThemeMode>), findsNWidgets(3));
-    expect(_item(tester, ThemeMode.system).checked, isTrue);
-    expect(_item(tester, ThemeMode.light).checked, isFalse);
-    expect(_item(tester, ThemeMode.dark).checked, isFalse);
-
-    await _choose(tester, '浅色');
+    await _tapButton(tester);
     expect(_prefs(tester).theme, ThemeMode.light);
     expect(_icon(tester), Icons.light_mode_outlined);
     expect(find.byTooltip('主题模式：浅色'), findsOneWidget);
 
-    await tester.tap(find.byKey(_buttonKey));
-    await tester.pumpAndSettle();
-    await _choose(tester, '深色');
+    await _tapButton(tester);
     expect(_prefs(tester).theme, ThemeMode.dark);
     expect(_icon(tester), Icons.dark_mode_outlined);
     expect(find.byTooltip('主题模式：深色'), findsOneWidget);
 
-    await tester.tap(find.byKey(_buttonKey));
-    await tester.pumpAndSettle();
-    await _choose(tester, '跟随系统');
+    await _tapButton(tester);
     expect(_prefs(tester).theme, ThemeMode.system);
     expect(_icon(tester), Icons.brightness_auto_outlined);
     expect(find.byTooltip('主题模式：跟随系统'), findsOneWidget);
@@ -79,16 +59,17 @@ void main() {
     expect(_icon(tester), Icons.brightness_auto_outlined);
   });
 
-  testWidgets('固定主题不随系统明暗变化，重选跟随系统后恢复响应', (tester) async {
+  testWidgets('固定主题不随系统明暗变化，切回跟随系统后恢复响应', (tester) async {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await mountApp(tester, values: {'preferences': '{"language":0}'});
     await _openProfile(tester);
     expect(_icon(tester), Icons.brightness_auto_outlined);
 
-    await tester.tap(find.byKey(_buttonKey));
-    await tester.pumpAndSettle();
-    await _choose(tester, '深色');
+    await _tapButton(tester);
+    expect(_prefs(tester).theme, ThemeMode.light);
+    await _tapButton(tester);
+    expect(_prefs(tester).theme, ThemeMode.dark);
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
     await tester.pumpAndSettle();
     expect(_prefs(tester).theme, ThemeMode.dark);
@@ -97,9 +78,7 @@ void main() {
       Brightness.dark,
     );
 
-    await tester.tap(find.byKey(_buttonKey));
-    await tester.pumpAndSettle();
-    await _choose(tester, '跟随系统');
+    await _tapButton(tester);
     expect(_prefs(tester).theme, ThemeMode.system);
     expect(
       Theme.of(tester.element(find.byType(ProfilePage, skipOffstage: false))).brightness,
