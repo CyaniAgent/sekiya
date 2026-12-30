@@ -1,0 +1,22 @@
+---
+import Pagination from './Pagination.astro';
+import { repoUrl } from '../../site.config.mjs';
+
+const { entry } = Astro.locals.starlightRoute;
+const isHome = entry.id === '';
+---
+
+{
+  !isHome && (
+    <footer class="m3e-footer">
+      <Pagination />
+      <div class="m3e-footer__meta">
+        <span>Sekiya 文档 · 内容来自主仓库的 docs/ 与 README</span>
+        <a href={repoUrl} target="_blank" rel="noopener noreferrer">
+          在 GitHub 上查看
+          <m3e-icon name="open_in_new" variant="rounded" />
+        </a>
+      </div>
+    </footer>
+  )
+}

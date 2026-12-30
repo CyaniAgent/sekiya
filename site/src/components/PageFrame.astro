@@ -1,0 +1,28 @@
+---
+import Default from '@astrojs/starlight/components/PageFrame.astro';
+import '@fontsource-variable/roboto/wght.css';
+
+const { entry } = Astro.locals.starlightRoute;
+const isHome = entry.id === '';
+---
+
+<m3e-theme
+  id="m3e-theme"
+  color="#7352AB"
+  variant="vibrant"
+  scheme="auto"
+  motion="expressive"
+  strong-focus
+>
+  <div class:list={['m3e-page', { 'm3e-page--home': isHome }]}>
+    <Default>
+      <Fragment slot="header"><slot name="header" /></Fragment>
+      <Fragment slot="sidebar"><slot name="sidebar" /></Fragment>
+      <slot />
+    </Default>
+  </div>
+</m3e-theme>
+
+<script>
+  import '../scripts/m3e-runtime';
+</script>
