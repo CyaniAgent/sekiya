@@ -144,6 +144,11 @@ class Playback extends ChangeNotifier {
   bool _listenInPlace = false;
   bool get _audioSource => item != null && !live && line == Playable.audioSource;
   bool get audioOnly => _audioSource || _listenInPlace;
+  bool get canReturnToVideo =>
+      audioOnly &&
+      item?.kind == Kind.video &&
+      !live &&
+      (_listenInPlace || _audioSource && listenTarget != null);
   bool get canToggleListening =>
       item?.kind == Kind.video && ready && (!_audioSource || listenTarget != null);
   String? get listenTarget {
@@ -156,14 +161,30 @@ class Playback extends ChangeNotifier {
   }
 
   Future<void> toggleListening() async {
-    if (_closed || _suspended || loading || !canToggleListening) return;
+    if (_closed || _suspended) return;
+    if (audioOnly) {
+      if (canReturnToVideo) await returnToVideo();
+      return;
+    }
+    if (loading || !canToggleListening) return;
     if (listenTarget case final target?) {
       await changeLine(target);
       return;
     }
-    _listenInPlace = !_listenInPlace;
-    if (_wasPlaying) unawaited(_wake(!audioOnly));
+    _listenInPlace = true;
+    if (_wasPlaying) unawaited(_wake(false));
     _changed();
+  }
+
+  Future<void> returnToVideo() async {
+    if (_closed || _suspended || !canReturnToVideo) return;
+    if (_listenInPlace) {
+      _listenInPlace = false;
+      if (_wasPlaying) unawaited(_wake(true));
+      _changed();
+      return;
+    }
+    if (listenTarget case final target?) await _changeLine(target, replace: true);
   }
 
   bool loading = false, mini = false, _liked = false, favorited = false;
@@ -385,8 +406,15 @@ class Playback extends ChangeNotifier {
     }
   }
 
-  Future<void> changeLine(String name) async {
-    if (_closed || _suspended || loading || !(details?.sources.containsKey(name) ?? false)) return;
+  Future<void> changeLine(String name) => _changeLine(name);
+
+  Future<void> _changeLine(String name, {bool replace = false}) async {
+    if (_closed ||
+        _suspended ||
+        loading && !replace ||
+        !(details?.sources.containsKey(name) ?? false)) {
+      return;
+    }
     final resume = position;
     final oldVolume = _volume;
     final oldRate = _speed;
@@ -852,6 +880,7 @@ class Playback extends ChangeNotifier {
 
   void leave() {
     if (willMinimize) {
+      if (canReturnToVideo) unawaited(returnToVideo());
       unawaited(holdSpeed(false));
       mini = true;
       _changed();

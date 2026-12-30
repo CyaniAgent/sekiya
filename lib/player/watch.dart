@@ -140,7 +140,9 @@ class _WatchPageState extends State<WatchPage> {
   }
 
   void _back() {
-    if (_full && !_tv && !_player.audioOnly) {
+    if (_player.canReturnToVideo) {
+      unawaited(_player.returnToVideo());
+    } else if (_full && !_tv && !_player.audioOnly) {
       _toggleFull();
     } else {
       Navigator.of(context).maybePop();
@@ -166,6 +168,7 @@ class _WatchPageState extends State<WatchPage> {
     final separate = _tv || context.select<Preferences, bool>((s) => s.on(Option.relatedTab));
     final local = context.select<Playback, bool>((p) => p.local);
     final listening = context.select<Playback, bool>((p) => p.audioOnly);
+    final returningVideo = context.select<Playback, bool>((p) => p.canReturnToVideo);
     final showDetails = !_full && !listening;
     Widget player() => SharedVisual(
       key: _surfaceKey,
@@ -192,11 +195,17 @@ class _WatchPageState extends State<WatchPage> {
           : PlayerSurface(full: _full, onFull: _toggleFull, onBack: _back),
     );
     return PopScope(
-      canPop: !_full || _tv || listening,
+      canPop: !returningVideo && (!_full || _tv || listening),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _full && !_tv && !listening) {
-          _toggleFull();
-          return;
+        if (!didPop) {
+          if (_player.canReturnToVideo) {
+            unawaited(_player.returnToVideo());
+            return;
+          }
+          if (_full && !_tv && !listening) {
+            _toggleFull();
+            return;
+          }
         }
         if (!didPop || _leaving) return;
         _outgoing = item;
