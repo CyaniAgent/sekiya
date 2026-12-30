@@ -2131,6 +2131,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeMode => 'Theme';
 
   @override
+  String themeModeCurrent(String mode) {
+    return 'Theme: $mode';
+  }
+
+  @override
   String get tvTheme => 'TV default (dark)';
 
   @override
@@ -3622,7 +3627,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get themeShortcut => 'Show theme toggle';
+  String get themeShortcut => 'Show theme switch';
 
   @override
   String get showSearchAvatar => 'Show profile in the search bar';

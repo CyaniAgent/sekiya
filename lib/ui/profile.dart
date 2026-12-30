@@ -131,24 +131,7 @@ class ProfilePage extends StatelessWidget {
               () => prefs.toggle(Option.privateMode, !prefs.on(Option.privateMode)),
             ),
           ),
-          if (prefs.on(Option.showThemeShortcut))
-            IconButton(
-              tooltip: Theme.of(context).brightness == Brightness.dark
-                  ? context.l10n.switchLight
-                  : context.l10n.switchDark,
-              onPressed: context.touchAction(
-                () => prefs.select(
-                  Choice.theme,
-                  Theme.of(context).brightness == Brightness.dark ? 1 : 2,
-                ),
-                TouchStrength.selection,
-              ),
-              icon: Icon(
-                Theme.of(context).brightness == Brightness.dark
-                    ? Icons.light_mode_outlined
-                    : Icons.dark_mode_outlined,
-              ),
-            ),
+          if (prefs.on(Option.showThemeShortcut)) _ThemeModeButton(prefs),
           IconButton(
             tooltip: context.l10n.settings,
             onPressed: context.touchAction(() => open(const SettingsPage())),
@@ -249,6 +232,47 @@ class ProfilePage extends StatelessWidget {
           },
         ),
       ),
+    );
+  }
+}
+
+class _ThemeModeButton extends StatelessWidget {
+  const _ThemeModeButton(this.prefs);
+  final Preferences prefs;
+
+  String _label(BuildContext context, ThemeMode mode) => prefs.tv && mode == ThemeMode.system
+      ? context.l10n.tvTheme
+      : switch (mode) {
+          ThemeMode.system => context.l10n.systemDefault,
+          ThemeMode.light => context.l10n.lightMode,
+          ThemeMode.dark => context.l10n.darkMode,
+        };
+
+  IconData _icon(ThemeMode mode) => switch (mode) {
+    ThemeMode.system => prefs.tv ? Icons.dark_mode_outlined : Icons.brightness_auto_outlined,
+    ThemeMode.light => Icons.light_mode_outlined,
+    ThemeMode.dark => Icons.dark_mode_outlined,
+  };
+
+  ThemeMode _next(ThemeMode mode) => prefs.tv
+      ? (mode == ThemeMode.light ? ThemeMode.system : ThemeMode.light)
+      : switch (mode) {
+          ThemeMode.system => ThemeMode.light,
+          ThemeMode.light => ThemeMode.dark,
+          ThemeMode.dark => ThemeMode.system,
+        };
+
+  @override
+  Widget build(BuildContext context) {
+    final tooltip = context.l10n.themeModeCurrent(_label(context, prefs.theme));
+    return IconButton(
+      key: const ValueKey('profile-theme-mode'),
+      tooltip: tooltip,
+      onPressed: context.touchAction(
+        () => prefs.select(Choice.theme, _next(prefs.theme).index),
+        TouchStrength.selection,
+      ),
+      icon: Icon(_icon(prefs.theme)),
     );
   }
 }
