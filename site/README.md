@@ -15,7 +15,7 @@ pnpm install
 pnpm dev
 ```
 
-打开 <http://localhost:4321/sekiya/>。开发模式不显示站内搜索结果；需要验证搜索时使用完整构建：
+打开 <http://localhost:4321/>。开发模式不显示站内搜索结果；需要验证搜索时使用完整构建：
 
 ```sh
 pnpm build
@@ -45,15 +45,16 @@ pnpm preview
 
 ## 内容映射规则
 
-- `docs/*.md` 生成到站点 `/sekiya/docs/<name>/`，正文第一个 H1 会变成页面标题，正文中不再重复显示。
-- `docs/release-x.y.z.md` 生成到 `/sekiya/docs/release-x-y-z/`，侧栏标签显示为 `x.y.z`；新版本发布说明放进 `docs/` 后会自动出现在“更新日志”中。
-- 根目录 `README.md` 原样生成到 `/sekiya/docs/readme/`，侧栏第一项显示为“项目说明”。不再解析 README 的章节、列表或链接数量，README 任意增删章节都只会反映在文档页里。
+- `docs/*.md` 生成到站点 `/docs/<name>/`，正文第一个 H1 会变成页面标题，正文中不再重复显示。
+- `docs/release-x.y.z.md` 生成到 `/docs/release-x-y-z/`，侧栏标签显示为 `x.y.z`；新版本发布说明放进 `docs/` 后会自动出现在“更新日志”中。
+- 根目录 `README.md` 原样生成到 `/docs/readme/`，侧栏第一项显示为“项目说明”。不再解析 README 的章节、列表或链接数量，README 任意增删章节都只会反映在文档页里。
 - README 里的 Markdown 相对链接和原始 HTML 相对路径会转换为站点地址；顶部 `<picture>` 字标会转换为跟随站点明暗主题的两个 `<img>`；README 新引用的仓库本地文件会自动复制到站点中。
 - 文档里的 Markdown 相对链接会转换为站点路由；`../LICENSE`、`../pubspec.lock`、图片、视频和品牌 SVG 都会复制到站点中。
 - 首页只包含 hero（字标、简介、下载与阅读文档按钮、最新版本链接和宣传图），内容写在 `home.md` 中；构建时替换 `{{BASE}}`、`{{RELEASES_URL}}`、`{{README_URL}}`、`{{LATEST_RELEASE}}`、`{{LATEST_RELEASE_URL}}` 这些占位符，因此最新版本链接会自动跟随 `docs/release-*.md`。
 - 新增普通文档页面会自动进入“更多”分组；如果需要固定顺序或单独分组，在 `scripts/prepare-content.mjs` 的 `buildSidebar()` 中调整。
 
-## 尚未包含
+## 部署
 
-- GitHub Actions 部署和 Pages 配置尚未添加，等原型确认后再补。
-- 当前按项目站点部署假设使用 `base: '/sekiya'`；改用自定义域名时需要同时修改 `site.config.mjs` 和压缩后的路径假设。
+- 正式站点地址为 <https://sekiya.skono.dev>，`site.config.mjs` 中 `site` 指向该域名、`base` 为 `/`，`public/CNAME` 随构建产物一起发布。
+- `.github/workflows/docs.yml` 在 `main` 分支的文档相关文件（`site/**`、`docs/**`、`README.md`、`LICENSE`、`pubspec.lock` 和工作流文件本身）更新时自动构建 `site/`，并通过 GitHub Actions 部署到 GitHub Pages；也可以在 Actions 页面手动触发 `workflow_dispatch`。
+- 首次部署前需要仓库管理员在 **Settings → Pages** 把 Source 设为 **GitHub Actions**，配置自定义域名并启用 HTTPS。
