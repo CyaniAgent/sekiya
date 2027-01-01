@@ -7,7 +7,7 @@
 
 Sekiya 是面向 Android 手机、平板和 Android TV 的第三方 Flutter 客户端，用于浏览与播放 OTTOhub 内容，也支持单独登录 otoo.live。
 
-[下载最新版本](https://github.com/CyaniAgent/sekiya/releases/latest) · [功能与数据说明](docs/coverage.md) · [0.4.2 更新说明](docs/release-0.4.2.md)
+[下载最新版本](https://github.com/CyaniAgent/sekiya/releases/latest) · [功能与数据说明](docs/coverage.md) · [0.4.3 更新说明](docs/release-0.4.3.md)
 
 ## 功能
 
@@ -63,7 +63,7 @@ flutter build apk --release --flavor mobile
 flutter build apk --release --flavor tv
 ```
 
-输出位于 `build/app/outputs/flutter-apk/`。手机版应用 ID 为 `dev.skono.sekiya`，电视版应用 ID 为 `dev.skono.sekiya.tv`。当前版本为 `0.4.2+4002`。
+输出位于 `build/app/outputs/flutter-apk/`。手机版应用 ID 为 `dev.skono.sekiya`，电视版应用 ID 为 `dev.skono.sekiya.tv`。当前版本为 `0.4.3+4003`。
 
 ## 目录
 

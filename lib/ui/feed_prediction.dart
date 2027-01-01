@@ -18,6 +18,7 @@ class FeedPrediction {
     required double delta,
     required double remaining,
     required double viewport,
+    required Duration leadTime,
   }) {
     if (delta <= 0 || viewport <= 0) {
       reset();
@@ -35,7 +36,7 @@ class FeedPrediction {
 
     // Keep demand paging independent of the optional look-ahead.
     if (remaining <= 450) return PageDemand.next;
-    final lead = math.max(delta, _speed * .55);
+    final lead = math.max(delta, _speed * leadTime.inMilliseconds / 1000);
     final window = math.max(450.0, viewport * .85) + math.min(lead, viewport * 2);
     return remaining <= window ? PageDemand.preload : PageDemand.none;
   }

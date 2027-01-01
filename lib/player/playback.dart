@@ -22,7 +22,7 @@ bool shouldMinimize(
 }) => !tv && ready && (mode == ReturnMode.minimize || mode == ReturnMode.playing && playing);
 
 /// Navigation can pass through search, a profile or a new incoming link.
-/// Keep one playback state per watch route, but only one active decoder.
+/// Keep one playback state per watch route and suspend decoders on covered routes.
 class WatchStack {
   WatchStack(this._system);
   final SystemPlayback _system;
@@ -83,6 +83,7 @@ class Playback extends ChangeNotifier {
 
   void bindAccount(Shelf shelf, Downloads files) {
     if (_shelf == shelf && downloads == files) return;
+    _cancelAudioHandoff();
     final leavingAccount = _shelf.owner != 'guest';
     _shelf = shelf;
     downloads = files;
@@ -142,6 +143,7 @@ class Playback extends ChangeNotifier {
   // Listening can be a presentation change only. Keep the real video decoder
   // and source across renewals and nested pages so the picture can come back.
   bool _listenInPlace = false;
+  Completer<void>? _audioHandoff;
   bool get _audioSource => item != null && !live && line == Playable.audioSource;
   bool get audioOnly => _audioSource || _listenInPlace;
   bool get canReturnToVideo =>
@@ -167,24 +169,100 @@ class Playback extends ChangeNotifier {
       return;
     }
     if (loading || !canToggleListening) return;
-    if (listenTarget case final target?) {
-      await changeLine(target);
-      return;
-    }
+    final target = listenTarget;
     _listenInPlace = true;
     if (_wasPlaying) unawaited(_wake(false));
     _changed();
+    if (target != null && _listenInPlace && !_closed && !_suspended) {
+      await _prepareListeningAudio(target);
+    }
   }
 
   Future<void> returnToVideo() async {
     if (_closed || _suspended || !canReturnToVideo) return;
     if (_listenInPlace) {
+      _cancelAudioHandoff();
       _listenInPlace = false;
       if (_wasPlaying) unawaited(_wake(true));
       _changed();
       return;
     }
     if (listenTarget case final target?) await _changeLine(target, replace: true);
+  }
+
+  void _cancelAudioHandoff() {
+    final handoff = _audioHandoff;
+    _audioHandoff = null;
+    handoff?.complete();
+  }
+
+  Future<void> _prepareListeningAudio(String target) async {
+    final video = controller;
+    if (video == null || !ready) return;
+    final handoff = _audioHandoff = Completer<void>();
+    bool current() => _audioHandoff == handoff && identical(controller, video);
+    PlaybackEngine? pending;
+    var pausedForHandoff = false;
+    try {
+      Playable? fresh;
+      var uri = details?.sources[target];
+      if (needsRenewal(uri)) {
+        fresh = await _library.resolve(item!, private: true);
+        if (!current()) return;
+        uri = fresh.sources[target];
+      }
+      if (uri == null || needsRenewal(uri)) return;
+      final audio = pending = await _createEngine(uri, audioOnly: true);
+      if (!current()) return;
+      await Future.any([audio.initialize(), handoff.future]).timeout(const Duration(seconds: 18));
+      if (!current() || !audio.value.isInitialized || audio.value.hasError) return;
+
+      await audio.setVolume(_volume);
+      if (!current()) return;
+      await audio.setPlaybackSpeed(_speed);
+      if (!current()) return;
+      final resume = position;
+      if (resume > audio.value.duration || resume == audio.value.duration && _wantPlay) return;
+      if (resume > Duration.zero) await audio.seekTo(resume);
+      if (!current() || audio.value.hasError) return;
+
+      // If a slow seek fell behind the live position, keep listening in place.
+      if ((position - resume).abs() > const Duration(seconds: 1)) return;
+      pausedForHandoff = playing;
+      if (pausedForHandoff) await video.pause();
+      if (!current() || audio.value.hasError) return;
+      if ((position - resume).abs() > const Duration(seconds: 1)) return;
+      if (audio.value.volume != _volume) await audio.setVolume(_volume);
+      if (!current()) return;
+      if (audio.value.playbackSpeed != _speed) await audio.setPlaybackSpeed(_speed);
+      if (!current() || audio.value.hasError) return;
+
+      _audioHandoff = null;
+      _release();
+      if (fresh != null) {
+        details = fresh;
+        item = fresh.item;
+      }
+      line = target;
+      _listenInPlace = false;
+      _checkpoint = resume;
+      controller = audio;
+      pending = null;
+      _observeEngine(audio);
+      if (_wantPlay && _allowPlayback) await setPlaying(true);
+    } catch (e) {
+      if (current() && kDebugMode) debugPrint('独立音轨预加载失败 · ${e.runtimeType}');
+    } finally {
+      if (_audioHandoff == handoff) _cancelAudioHandoff();
+      if (pausedForHandoff &&
+          controller == video &&
+          _audioHandoff == null &&
+          _wantPlay &&
+          _allowPlayback) {
+        unawaited(setPlaying(true));
+      }
+      if (pending != null) await pending.dispose();
+    }
   }
 
   bool loading = false, mini = false, _liked = false, favorited = false;
@@ -232,8 +310,9 @@ class Playback extends ChangeNotifier {
   bool _boosting = false;
   int _healthyTicks = 0;
   Duration _lastTickPosition = Duration.zero, _bufferEnd = Duration.zero;
+  // A new decoder reports zero until initialization and the resume seek finish.
   Duration get position =>
-      controller?.value.hasError == false ? controller!.value.position : _checkpoint;
+      !loading && controller?.value.hasError == false ? controller!.value.position : _checkpoint;
   Duration get duration => controller?.value.duration ?? Duration.zero;
   double get rate => controller?.value.playbackSpeed ?? 1;
   bool _current(int n) => !_closed && n == _generation;
@@ -421,7 +500,7 @@ class Playback extends ChangeNotifier {
     _attempts = 0;
     notice = null;
     final n = ++_generation;
-    _release();
+    _release(save: !loading);
     if (!live && !local && name != Playable.audioSource && bullets.isEmpty) {
       unawaited(_loadBullets(n, item!.id));
     }
@@ -480,32 +559,7 @@ class Playback extends ChangeNotifier {
       } else if (uri == null && !local) {
         throw const FormatException();
       }
-      final options = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-          ? VideoPlayerOptions(allowBackgroundPlayback: true)
-          : null;
-      final next = _useMpv
-          ? MpvEngine(
-              uri ?? await downloads.fileUri(item!),
-              live: live,
-              audioOnly: _audioSource,
-              bufferMiB: prefs.value(live ? Choice.mpvLiveBuffer : Choice.mpvVodBuffer),
-              timeoutSeconds: prefs.value(Choice.mpvNetworkTimeout),
-              prefetch:
-                  !live &&
-                  uri != null &&
-                  !_audioSource &&
-                  !uri.path.toLowerCase().endsWith('.m3u8') &&
-                  prefs.on(Option.videoBuffer),
-            )
-          : PlatformEngine(
-              uri == null
-                  ? await downloads.controller(item!, options: options)
-                  : VideoPlayerController.networkUrl(
-                      uri,
-                      videoPlayerOptions: options,
-                      formatHint: uri.path.endsWith('.m3u8') ? VideoFormat.hls : null,
-                    ),
-            );
+      final next = await _createEngine(uri, audioOnly: _audioSource);
       if (!_current(n)) {
         await next.dispose();
         return;
@@ -540,17 +594,7 @@ class Playback extends ChangeNotifier {
       if (_wantPlay && _allowPlayback) await next.play();
       if (!_current(n)) return;
       if (next.value.hasError) throw StateError('播放初始化失败');
-      next.addListener(_observe);
-      _observe();
-      _lastTickPosition = next.value.position;
-      _progress = Timer.periodic(const Duration(seconds: 15), (_) {
-        if (playing && !next.value.isBuffering) {
-          if (live || position > _lastTickPosition && ++_healthyTicks >= 2) _attempts = 0;
-          _lastTickPosition = position;
-          _save();
-        }
-      });
-      _armStallTimer();
+      _observeEngine(next);
       if (playing) _save();
     } catch (e) {
       if (_current(n)) {
@@ -560,6 +604,50 @@ class Playback extends ChangeNotifier {
         _release(save: false);
       }
     }
+  }
+
+  Future<PlaybackEngine> _createEngine(Uri? uri, {required bool audioOnly}) async {
+    if (_useMpv) {
+      return MpvEngine(
+        uri ?? await downloads.fileUri(item!),
+        live: live,
+        audioOnly: audioOnly,
+        bufferMiB: prefs.value(live ? Choice.mpvLiveBuffer : Choice.mpvVodBuffer),
+        timeoutSeconds: prefs.value(Choice.mpvNetworkTimeout),
+        prefetch:
+            !live &&
+            uri != null &&
+            !audioOnly &&
+            !uri.path.toLowerCase().endsWith('.m3u8') &&
+            prefs.on(Option.videoBuffer),
+      );
+    }
+    final options = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+        ? VideoPlayerOptions(allowBackgroundPlayback: true)
+        : null;
+    return PlatformEngine(
+      uri == null
+          ? await downloads.controller(item!, options: options)
+          : VideoPlayerController.networkUrl(
+              uri,
+              videoPlayerOptions: options,
+              formatHint: uri.path.endsWith('.m3u8') ? VideoFormat.hls : null,
+            ),
+    );
+  }
+
+  void _observeEngine(PlaybackEngine engine) {
+    engine.addListener(_observe);
+    _lastTickPosition = engine.value.position;
+    _progress = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (playing && !engine.value.isBuffering) {
+        if (live || position > _lastTickPosition && ++_healthyTicks >= 2) _attempts = 0;
+        _lastTickPosition = position;
+        _save();
+      }
+    });
+    _armStallTimer();
+    _observe();
   }
 
   Future<void> _firstFrame(PlaybackEngine engine) async {
@@ -903,6 +991,7 @@ class Playback extends ChangeNotifier {
   }
 
   void _release({bool save = true}) {
+    _cancelAudioHandoff();
     _progress?.cancel();
     _stall?.cancel();
     _healthyTicks = 0;

@@ -74,20 +74,26 @@ class TestVideo extends VideoPlayerPlatform {
   final events = <int, StreamController<VideoEvent>>{};
   Duration position = Duration.zero;
   int created = 0, disposed = 0, failedStarts = 0;
-  bool playing = false;
+  Future<void>? nextCreation;
+  final _playingPlayers = <int>{};
+  bool get playing => _playingPlayers.isNotEmpty;
   @override
   Future<void> init() async {}
   @override
   Future<void> dispose(int playerId) async {
     disposed++;
-    playing = false;
+    _playingPlayers.remove(playerId);
     await events.remove(playerId)?.close();
   }
 
   @override
   Future<int?> createWithOptions(VideoCreationOptions options) async {
-    if (++created <= failedStarts) throw StateError('模拟线路不可用');
-    return created;
+    final id = ++created;
+    if (id <= failedStarts) throw StateError('模拟线路不可用');
+    final pending = nextCreation;
+    nextCreation = null;
+    if (pending != null) await pending;
+    return id;
   }
 
   @override
@@ -105,12 +111,12 @@ class TestVideo extends VideoPlayerPlatform {
 
   @override
   Future<void> play(int playerId) async {
-    playing = true;
+    _playingPlayers.add(playerId);
   }
 
   @override
   Future<void> pause(int playerId) async {
-    playing = false;
+    _playingPlayers.remove(playerId);
   }
 
   @override

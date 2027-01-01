@@ -47,6 +47,7 @@ void main() {
           delta: delta,
           remaining: remaining,
           viewport: viewport,
+          leadTime: const Duration(milliseconds: 550),
         );
     expect(move(0, 2), PageDemand.none);
     expect(move(16, 4), PageDemand.none);
@@ -71,18 +72,84 @@ void main() {
       delta: 3,
       viewport: height,
       remaining: remaining,
+      leadTime: const Duration(milliseconds: 550),
     );
     expect(move(600, 600), PageDemand.none);
     expect(move(900, 600), PageDemand.preload);
     expect(move(320, 0), PageDemand.next);
   });
 
-  Future<FeedModel> ready(_Pages pages, [Feed feed = Feed.latest]) async {
-    final model = FeedModel(pages, (feed: feed, argument: ''));
+  test('慢请求延长预取提前量，接近页尾时仍直接翻页', () {
+    PageDemand predict(Duration leadTime, {double remaining = 1600}) {
+      final prediction = FeedPrediction();
+      prediction.update(
+        now: Duration.zero,
+        delta: 4,
+        remaining: remaining,
+        viewport: 800,
+        leadTime: leadTime,
+      );
+      return prediction.update(
+        now: const Duration(milliseconds: 16),
+        delta: 48,
+        remaining: remaining,
+        viewport: 800,
+        leadTime: leadTime,
+      );
+    }
+
+    expect(predict(const Duration(milliseconds: 250)), PageDemand.none);
+    expect(predict(const Duration(milliseconds: 1200)), PageDemand.preload);
+    expect(predict(const Duration(milliseconds: 1200), remaining: 400), PageDemand.next);
+  });
+
+  Future<FeedModel> ready(
+    _Pages pages, [
+    Feed feed = Feed.latest,
+    Duration Function()? time,
+  ]) async {
+    final model = FeedModel(pages, (feed: feed, argument: ''), elapsed: time);
     addTearDown(model.dispose);
     await model.refresh();
     return model;
   }
+
+  test('继续下滑可换掉过期预取，翻页复用新的结果', () async {
+    var now = Duration.zero;
+    final pages = _Pages();
+    final model = await ready(pages, Feed.latest, () => now);
+    model.preload();
+    now += const Duration(seconds: 29);
+    model.preload();
+    expect(pages.offsets, [0, 1]);
+    now += const Duration(seconds: 1);
+    model.preload();
+    expect(pages.requests[1].isCancelled, isTrue);
+    await model.next();
+    expect(pages.offsets, [0, 1, 1]);
+    expect(model.items.map((e) => e.id), ['1', '3']);
+  });
+
+  test('分页耗时由实际请求更新，取消的慢请求不影响提前量', () async {
+    var now = Duration.zero;
+    final pages = _Pages();
+    final model = await ready(pages, Feed.latest, () => now);
+    final initial = model.preloadLeadTime;
+    final slow = pages.wait = Completer<void>();
+    model.preload();
+    now += const Duration(seconds: 10);
+    model.cancelPreload();
+    slow.complete();
+    await pumpEventQueue();
+    expect(model.preloadLeadTime, initial);
+    final page = pages.wait = Completer<void>();
+    model.preload();
+    now += const Duration(seconds: 1);
+    page.complete();
+    await model.next();
+    expect(model.preloadLeadTime, greaterThan(initial));
+    expect(model.preloadLeadTime, lessThan(const Duration(seconds: 1)));
+  });
 
   test('个人列表、搜索、评论、无痕均不发出预取', () async {
     for (final feed in [

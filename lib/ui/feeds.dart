@@ -473,6 +473,7 @@ class _FeedListState extends State<FeedList>
       delta: bound(metrics.pixels) - bound(before),
       viewport: metrics.viewportDimension,
       remaining: metrics.extentAfter,
+      leadTime: model.preloadLeadTime,
     );
     switch (demand) {
       case PageDemand.none:

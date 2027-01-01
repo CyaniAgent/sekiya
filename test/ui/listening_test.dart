@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -97,7 +99,7 @@ void main() {
     expect(player.controller, same(engine));
   });
 
-  testWidgets('独立音频线路听视频返回切回视频线路并保留进度', (t) async {
+  Future<TestVideo> openWithAudio(WidgetTester t) async {
     final backend = await mountApp(
       t,
       values: {'preferences': '{"back":0}'},
@@ -113,6 +115,11 @@ void main() {
       ),
     );
     await _open(t, '片段 1');
+    return backend;
+  }
+
+  testWidgets('独立音频线路听视频返回切回视频线路并保留进度', (t) async {
+    final backend = await openWithAudio(t);
     final player = t.element(find.byType(WatchPage)).read<Playback>();
     await player.seek(const Duration(seconds: 24));
     await t.pumpAndSettle();
@@ -143,29 +150,71 @@ void main() {
     expect(backend.playing, isTrue);
   });
 
-  testWidgets('音频线路初始化失败后仍可从听视频返回视频', (t) async {
-    final backend = await mountApp(
-      t,
-      client: fakeApi(
-        handler: (r) async => response(switch (r.url.path) {
-          '/api/video/1' => {...video(1), 'audio_url': 'https://example.org/listen.aac'},
-          '/api/danmaku/1' => <Object>[],
-          _ => {
-            'video_list': [video(1)],
-            'total_count': 1,
-          },
-        }),
-      ),
-    );
-    await _open(t, '片段 1');
+  testWidgets('独立音轨加载时仍能播放，返回后迟到的音轨不覆盖视频', (t) async {
+    final backend = await openWithAudio(t);
     final player = t.element(find.byType(WatchPage)).read<Playback>();
+    const progress = Duration(seconds: 24);
+    await player.seek(progress);
+    await t.pumpAndSettle();
+    expect(player.position, progress);
+    final video = player.controller;
+
+    final audio = Completer<void>();
+    backend.nextCreation = audio.future;
+    await t.tap(find.byKey(const ValueKey('player-toggle-audio')));
+    await t.pump();
+    expect(find.byType(ListeningPage), findsOneWidget);
+    expect(player.controller, same(video));
+    expect(player.ready, isTrue);
+    expect(player.playing, isTrue);
+    expect(player.position, progress);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byType(ListeningPage), findsNothing);
+    expect(player.ready, isTrue);
+    expect(player.position, progress);
+
+    audio.complete();
+    await t.pumpAndSettle();
+    expect(player.controller, same(video));
+    expect(player.audioOnly, isFalse);
+    expect(player.playing, isTrue);
+    expect(player.position, progress);
+  });
+
+  testWidgets('独立音轨接管时读取最新进度并保留暂停状态', (t) async {
+    final backend = await openWithAudio(t);
+    final player = t.element(find.byType(WatchPage)).read<Playback>();
+    final video = player.controller;
+    final audio = Completer<void>();
+    backend.nextCreation = audio.future;
+    await t.tap(find.byKey(const ValueKey('player-toggle-audio')));
+    await t.pump();
+    expect(player.controller, same(video));
+    await player.setPlaying(false);
+    await player.seek(const Duration(seconds: 47));
+    audio.complete();
+    await t.pumpAndSettle();
+    expect(player.controller, isNot(same(video)));
+    expect(player.line, Playable.audioSource);
+    expect(player.position, const Duration(seconds: 47));
+    expect(player.playing, isFalse);
+    expect(player.wantsPlayback, isFalse);
+  });
+
+  testWidgets('独立音轨初始化失败后沿用原视频声音并可立即返回', (t) async {
+    final backend = await openWithAudio(t);
+    final player = t.element(find.byType(WatchPage)).read<Playback>();
+    final video = player.controller;
     backend.failedStarts = backend.created + 1;
 
     await _enterListening(t);
-    expect(player.line, Playable.audioSource);
+    expect(player.controller, same(video));
+    expect(player.line, isNot(Playable.audioSource));
     expect(player.audioOnly, isTrue);
-    expect(player.ready, isFalse);
-    expect(player.error, isNotNull);
+    expect(player.ready, isTrue);
+    expect(player.playing, isTrue);
+    expect(player.error, isNull);
     expect(player.canReturnToVideo, isTrue);
 
     await t.binding.handlePopRoute();
@@ -176,6 +225,7 @@ void main() {
     expect(player.audioOnly, isFalse);
     expect(player.ready, isTrue);
     expect(player.playing, isTrue);
+    expect(player.controller, same(video));
   });
 
   testWidgets('全屏听视频返回先恢复全屏视频，再退出全屏', (t) async {

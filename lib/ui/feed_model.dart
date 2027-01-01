@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'package:flutter/foundation.dart';
 import 'package:ottohub_sdk_dart/ottohub_sdk_dart.dart';
 
@@ -13,6 +15,7 @@ class FeedModel extends ChangeNotifier {
     this.ascending,
     this.onReplySent,
     this.onPage,
+    this._elapsed,
   });
   final ValueChanged<List<Entry>>? onPage;
   final VoidCallback? onReplySent;
@@ -36,8 +39,22 @@ class FeedModel extends ChangeNotifier {
   String? error;
   OttohubCancellationToken? _request;
 
+  final _clock = Stopwatch()..start();
+  final Duration Function()? _elapsed;
+  Duration get _now => _elapsed?.call() ?? _clock.elapsed;
+  static const _preloadLifetime = Duration(seconds: 30);
+  Duration _preloadLeadTime = const Duration(milliseconds: 550);
+  Duration get preloadLeadTime => _preloadLeadTime;
   bool _failedRefresh = false;
-  ({int epoch, Stopwatch age, OttohubCancellationToken token, Future<PageData?> page})? _ahead;
+  ({int epoch, Duration started, OttohubCancellationToken token, Future<PageData?> page})? _ahead;
+
+  void _discardExpiredPreload() {
+    final ahead = _ahead;
+    if (ahead != null &&
+        (ahead.epoch != library.preloadEpoch || _now - ahead.started >= _preloadLifetime)) {
+      cancelPreload();
+    }
+  }
 
   /// Paint the last public page immediately and revalidate in the background.
   Future<void> open({required bool cache}) {
@@ -47,6 +64,7 @@ class FeedModel extends ChangeNotifier {
   }
 
   void preload() {
+    _discardExpiredPreload();
     final epoch = library.preloadEpoch;
     if (epoch == null ||
         _ahead != null ||
@@ -72,25 +90,35 @@ class FeedModel extends ChangeNotifier {
       return;
     }
     final token = OttohubCancellationToken();
-    _ahead = (
-      epoch: epoch,
-      age: Stopwatch()..start(),
-      token: token,
-      page: _prepare(_offset, token),
-    );
+    _ahead = (epoch: epoch, started: _now, token: token, page: _prepare(_offset, token));
   }
 
   Future<PageData?> _prepare(int offset, OttohubCancellationToken token) async {
     try {
-      return await library.load(query, offset, token, parent: parent, ascending: ascending);
+      return await _load(offset, token);
     } on Exception {
       return null;
     }
   }
 
+  Future<PageData> _load(int offset, OttohubCancellationToken token) async {
+    final started = _now;
+    final result = await library.load(query, offset, token, parent: parent, ascending: ascending);
+    if (!token.isCancelled) {
+      final sample = (_now - started).inMilliseconds.clamp(250, 1500);
+      _preloadLeadTime = Duration(
+        milliseconds: (_preloadLeadTime.inMilliseconds * .7 + sample * .3).round(),
+      );
+    }
+    return result;
+  }
+
   void cancelPreload() {
-    _ahead?.token.cancel();
+    final ahead = _ahead;
     _ahead = null;
+    if (ahead == null) return;
+    ahead.token.cancel();
+    if (!kReleaseMode) developer.Timeline.instantSync('Feed preload discarded');
   }
 
   Future<void> refresh() => _fetch(true);
@@ -101,10 +129,10 @@ class FeedModel extends ChangeNotifier {
 
   Future<void> _fetch(bool reset) async {
     _request?.cancel();
-    if (reset ||
-        _ahead?.epoch != library.preloadEpoch ||
-        (_ahead?.age.elapsed ?? Duration.zero) > const Duration(seconds: 30)) {
+    if (reset) {
       cancelPreload();
+    } else {
+      _discardExpiredPreload();
     }
     final ahead = _ahead;
     final request = _request = ahead?.token ?? OttohubCancellationToken();
@@ -112,20 +140,19 @@ class FeedModel extends ChangeNotifier {
     busy = true;
     error = null;
     notifyListeners();
+    final started = _now;
     try {
       final prepared = ahead == null ? null : await ahead.page;
       if (_request != request) return;
       if (ahead != null && ahead.epoch != library.preloadEpoch) return;
-      final result =
-          prepared ??
-          await library.load(
-            query,
-            reset ? 0 : _offset,
-            request,
-            parent: parent,
-            ascending: ascending,
-          );
+      final result = prepared ?? await _load(reset ? 0 : _offset, request);
       if (_request != request) return;
+      if (!kReleaseMode && !reset) {
+        developer.Timeline.instantSync(
+          'Feed next page',
+          arguments: {'usedPreload': prepared != null, 'waitMs': (_now - started).inMilliseconds},
+        );
+      }
       onPage?.call(result.entries);
       final entries = {
         if (!reset)
